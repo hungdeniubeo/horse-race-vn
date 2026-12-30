@@ -1,4 +1,6 @@
-const segment = [[8,1],[8,2],[8,3],[8,4],[8,5],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7],[14,8]];
+// Release is on the outer corner directly beneath the diamond entry gate.
+const segment = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7]];
+export const GATE_PROGRESS=51;
 export const COLORS = [
   {name:'Đỏ',hex:'#d84f58',soft:'#fbe1df',home:[9,0]},
   {name:'Vàng',hex:'#d99a24',soft:'#fff0c8',home:[9,9]},

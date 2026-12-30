@@ -1,4 +1,4 @@
-import {makeHorseArt} from './horse-art.js';
+import {makeHorseArt,yawForStep,YARD_YAW} from './horse-art.js';
 import {COLORS} from './board.js';
 import {stepSound,releaseSound,captureSound,homeSound} from './effects.js';
 const pct=n=>((n+.5)/15*100)+'%';
@@ -10,7 +10,7 @@ function ghost(board,piece){
  const el=document.createElement('div');el.className='horse motion-ghost';el.setAttribute('aria-hidden','true');
  el.style.setProperty('--team',COLORS[piece.color].hex);el.style.setProperty('--soft',COLORS[piece.color].soft);el.append(makeHorseArt(piece.color));
  const number=document.createElement('span');number.className='horse-num';number.textContent=piece.horse+1;el.append(number);
- setFrame(el,piece.from);board.append(el);return el;
+ el.setAttribute('data-yaw',String(YARD_YAW));setFrame(el,piece.from);board.append(el);return el;
 }
 async function animate(el,frames,options,signal){
  if(signal.aborted)return;
@@ -19,6 +19,7 @@ async function animate(el,frames,options,signal){
  try{await anim.finished;}catch{}finally{signal.removeEventListener('abort',cancel);anim.cancel();}
 }
 async function hop(el,a,b,duration,high,signal){
+ el.setAttribute('data-yaw',String(yawForStep(a.position,b.position)));
  const start=styleFrame(a),end=styleFrame(b),mid={left:pct((a.position[1]+b.position[1])/2),top:pct((a.position[0]+b.position[0])/2),width:a.zone===b.zone?start.width:'7%'};
  await animate(el,[{...start,transform:transform()},{...mid,transform:transform(-high,1.14,-4),offset:.47},{...end,transform:transform(0,.94,0),offset:.88},{...end,transform:transform()}],{duration,easing:'linear',fill:'none'},signal);
  if(!signal.aborted)setFrame(el,b);
@@ -34,9 +35,10 @@ function impact(board,at,signal){
  return shake;
 }
 async function retreat(el,piece,signal){
+ el.setAttribute('data-spin','1');
  const a=styleFrame(piece.from),b=styleFrame(piece.to);
  const mid={left:pct(piece.from.position[1]*.46+piece.to.position[1]*.54),top:pct(piece.from.position[0]*.46+piece.to.position[0]*.54),width:'7.5%'};
- await animate(el,[{...a,transform:transform()},{...a,transform:transform(-8,1.2,-18),offset:.12},{...mid,transform:transform(-35,.85,175),offset:.52},{...b,transform:transform(-6,1.08,355),offset:.88},{...b,transform:transform(0,1,360)}],{duration:520,easing:'cubic-bezier(.23,.65,.3,1)',fill:'none'},signal);
+ await animate(el,[{...a,transform:transform()},{...a,transform:transform(-8,1.2,0),offset:.12},{...mid,transform:transform(-35,.85,0),offset:.52},{...b,transform:transform(-6,1.08,0),offset:.88},{...b,transform:transform(0,1,0)}],{duration:520,easing:'cubic-bezier(.23,.65,.3,1)',fill:'none'},signal);
  if(!signal.aborted)setFrame(el,piece.to);
 }
 export async function playMotion(board,motion,signal){

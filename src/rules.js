@@ -1,3 +1,4 @@
+import {GATE_PROGRESS} from './board.js';
 // Keep house rules here, separate from board rendering and player controls.
 export const PRESETS = {
   vietnam: { dice: 2, horses: 4, targetSteps: [3,4,5,6], release: 'pair-or-one-six', bonusOnRelease: true },
@@ -10,7 +11,7 @@ export const DEFAULT_RULES = {
   // A horse at the gate enters on a 1; each subsequent step needs its matching face.
   homeMode: 'sequential-face',
   bonusOnCapture: false,
-  gateProgress: 50
+  gateProgress: GATE_PROGRESS
 };
 export function rulesFor(preset = 'vietnam', overrides = {}) {
   return { ...DEFAULT_RULES, ...PRESETS[preset], ...overrides };

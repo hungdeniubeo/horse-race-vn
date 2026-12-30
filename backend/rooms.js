@@ -1,5 +1,5 @@
 import {randomBytes,randomInt} from 'node:crypto';
-import {newGame,rollDice,applyMove,legalMoves,passTurn} from '../src/engine.js';
+import {newGame,rollDice,applyMove,legalMoves,passTurn,upgradeBoardState} from '../src/engine.js';
 import {describeMove} from '../src/motion.js';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const freshCode=()=>Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');
@@ -21,7 +21,7 @@ export function publicRoom(room,token,summary=false){
 function codeOf(value){const code=String(value||'').trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code))fail(400,'Mã phòng không hợp lệ.');return code;}
 function presetOf(value){if(value!=='vietnam'&&value!=='quick')fail(400,'Chọn kiểu luật hợp lệ.');return value;}
 export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
-  async function load(code){const room=await store.get(code);if(!room)fail(404,'Không tìm thấy phòng hoặc phòng đã hết hạn.');return room;}
+  async function load(code){const room=await store.get(code);if(!room)fail(404,'Không tìm thấy phòng hoặc phòng đã hết hạn.');const upgraded=upgradeBoardState(room.game);if(upgraded!==room.game){room.game=upgraded;room.events=[];}return room;}
   return async function service({method='GET',code,token,body={}}){
     if(method==='GET'){const room=await load(codeOf(code));if(token&&!playerOf(room,token))fail(401,'Phiên phòng không còn hợp lệ.');return {room:publicRoom(room,token)};}
     if(method!=='POST')fail(405,'Phương thức không được hỗ trợ.');

@@ -1,38 +1,85 @@
-// Original CSS 3D cubes. Rotation makes the server-selected pip face land forward.
-const pips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-const angles={1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
-const names={1:'front',2:'right',3:'top',4:'bottom',5:'left',6:'back'};
+// True WebGL dice: the entire rounded shape is one continuous indexed mesh.
+// The selected pips are engraved in the fragment shader on actual 3D faces.
+import {GLScene,roundedCube,rotations,mul,rx,ry,radians} from './webgl.js';
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+export const DICE_FACE_NORMALS={1:[0,0,1],2:[1,0,0],3:[0,1,0],4:[0,-1,0],5:[-1,0,0],6:[0,0,-1]};
+export const DICE_ANGLES={1:[0,0],2:[0,-90],3:[90,0],4:[-90,0],5:[0,90],6:[0,180]};
+export const faceRotation=n=>rotations(...DICE_ANGLES[n||1].map(radians));
+const VIEW=mul(rx(radians(18)),ry(radians(-23)));
+const cube=roundedCube();
+const easing=t=>1-Math.pow(1-t,3);
 export class DiceDisplay {
- constructor(el){this.el=el;this.count=0;this.items=[];this.animated=false;this.serial=0;this.values=[];}
+ constructor(el){
+  this.el=el;this.items=[];this.values=[];this.count=0;this.animated=false;this.serial=0;this.frame=0;
+  this.canvas=document.createElement('canvas');this.canvas.className='dice-mesh';this.canvas.setAttribute('aria-hidden','true');
+  this.scene=new GLScene(this.canvas);
+  this.canvas.addEventListener('webglcontextlost',()=>this.paint());this.canvas.addEventListener('webglcontextrestored',()=>this.paint());
+  if(globalThis.ResizeObserver){this.resize=new ResizeObserver(()=>this.paint(this.poses));this.resize.observe(el);}
+ }
  setup(count){
   if(this.count===count)return;
-  this.cancel();this.el.replaceChildren();this.count=count;this.items=[];this.values=[];
+  this.cancel();this.el.replaceChildren(this.canvas);this.items=[];this.values=[];this.count=count;
   for(let i=0;i<count;i++){
    const stage=document.createElement('div');stage.className='die-stage';stage.setAttribute('role','img');
-   const cube=document.createElement('div');cube.className='die-cube';
-   for(let n=1;n<=6;n++){const face=document.createElement('div');face.className='cube-face '+names[n];for(let j=0;j<9;j++){const pip=document.createElement('i');if(pips[n].includes(j))pip.className='on';face.append(pip);}cube.append(face);}
-   stage.append(cube);this.el.append(stage);this.items.push({stage,cube});
+   const fallback=document.createElement('div');fallback.className='die-fallback';
+   for(let j=0;j<9;j++)fallback.append(document.createElement('i'));
+   stage.append(fallback);this.el.append(stage);this.items.push({stage,fallback});
   }
  }
- pose(x,y,z=0,lift=0){return 'translateY('+lift+'px) rotateX(-13deg) rotateY(17deg) rotateX('+x+'deg) rotateY('+y+'deg) rotateZ('+z+'deg)';}
- transform(n){const [x,y]=angles[n||1];return this.pose(x,y);}
+ setLabel(n,i,rolling=false){
+  const {stage,fallback}=this.items[i];stage.classList.toggle('blank',!n&&!rolling);stage.setAttribute('aria-label',rolling?'Đang tung':n?'Mặt '+n:'Chưa tung');
+  Array.from(fallback.children).forEach((p,j)=>p.classList.toggle('on',PIPS[n||1].includes(j)));
+ }
+ paint(poses){
+  const ready=this.scene.ready;
+  this.el.classList.toggle('webgl-ready',ready);
+  if(!ready)return;
+  const r=this.scene.begin();if(!r)return;
+  this.items.forEach(({stage},i)=>{
+   const rect=stage.getBoundingClientRect(),pose=poses?.[i];
+   this.scene.draw('dice',cube,{
+     x:rect.left-r.left+rect.width/2+(pose?.dx||0),
+     y:rect.top-r.top+rect.height/2+(pose?.dy||0),
+     scale:Math.min(rect.width,rect.height)*.355,
+     rotation:pose?.rotation||mul(VIEW,faceRotation(this.values[i])),
+     opacity:this.animated||this.values[i]?1:.55,kind:1
+   });
+  });
+ }
  show(values,count){
   this.setup(count);if(this.animated)return;
-  this.items.forEach(({stage,cube},i)=>{const n=values[i];stage.classList.toggle('blank',!n);stage.setAttribute('aria-label',n?'Mặt '+n:'Chưa tung');cube.style.transform=this.transform(n);});
-  this.values=[...values];
+  this.values=[...values];this.poses=null;
+  this.items.forEach((_,i)=>this.setLabel(values[i],i));this.paint();
  }
- async roll(values,force=.45){
+ roll(values,force=.45){
   this.setup(values.length);this.cancel();this.animated=true;const serial=++this.serial;
-  const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const duration=reduce?80:650+force*850;
-  const jobs=this.items.map(({stage,cube},i)=>{
-   const n=values[i],from=this.transform(this.values[i]),to=this.transform(n);stage.classList.remove('blank');stage.setAttribute('aria-label','Đang tung');
-   const [x,y]=angles[n],spin=360*(1+Math.floor(force*3)),sign=i%2===0?1:-1;
-   const a=cube.animate([{transform:from},{transform:this.pose(sign*spin*.55,spin*.46,sign*75,-(18+force*25)),offset:.42},{transform:this.pose(x+sign*spin*.92,y+spin*.92,sign*12,-7),offset:.82},{transform:this.pose(x+sign*spin,y+spin,0,0),offset:1}],{duration:duration+i*70,easing:'cubic-bezier(.18,.65,.35,1)',fill:'forwards'});
-   cube.style.transform=to;return a.finished.catch(()=>{});
+  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const duration=reduced?80:750+force*920, start=performance.now(),previous=[...this.values];
+  this.items.forEach((_,i)=>this.setLabel(previous[i],i,true));
+  return new Promise(resolve=>{
+   this.finish=resolve;
+   const next=(now)=>{
+    if(serial!==this.serial)return;
+    let done=true;
+    this.poses=this.items.map((_,i)=>{
+      const t=Math.min(1,(now-start)/(duration+i*65)),ease=easing(t);if(t<1)done=false;
+      const [ax,ay]=DICE_ANGLES[previous[i]||1],[bx,by]=DICE_ANGLES[values[i]],sign=i%2?-1:1;
+      const spins=reduced?0:Math.PI*2*(1+Math.floor(force*2));
+      const x=radians(ax+(bx-ax)*ease)+sign*spins*ease,y=radians(ay+(by-ay)*ease)+spins*ease;
+      const z=Math.sin(t*Math.PI*2)*.6*(1-t);
+      if(!this.scene.ready){const n=t===1?values[i]:1+Math.floor((now/90+i*2)%6);this.setLabel(n,i,t!==1);}
+      return {rotation:mul(VIEW,rotations(x,y,z)),dy:reduced?0:-Math.abs(Math.sin(t*Math.PI*2.4))*32*(1-t),dx:reduced?0:sign*Math.sin(t*Math.PI)*10*(1-t)};
+    });
+    if(done){
+      this.values=[...values];this.animated=false;this.poses=null;
+      this.items.forEach((_,i)=>this.setLabel(values[i],i));this.paint();this.finish=null;resolve();
+    }else{this.paint(this.poses);this.frame=requestAnimationFrame(next);}
+   };
+   this.frame=requestAnimationFrame(next);
   });
-  await Promise.all(jobs);if(this.serial!==serial)return;
-  this.items.forEach(({stage,cube},i)=>{cube.getAnimations().forEach(a=>a.cancel());stage.setAttribute('aria-label','Mặt '+values[i]);});this.values=[...values];this.animated=false;
  }
- cancel(){this.serial++;this.animated=false;this.items.forEach(({cube})=>cube.getAnimations().forEach(a=>a.cancel()));}
+ cancel(){
+  this.serial++;this.animated=false;cancelAnimationFrame(this.frame);this.poses=null;
+  if(this.finish){const done=this.finish;this.finish=null;done();}
+ }
 }

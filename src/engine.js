@@ -1,5 +1,5 @@
 import { rulesFor,canRelease } from './rules.js';
-import {globalSquare} from './board.js';
+import {globalSquare,GATE_PROGRESS} from './board.js';
 export function newGame(seats, preset='vietnam', overrides={}) {
   const rules=rulesFor(preset,overrides);
   return {rules,players:seats.map((s,i)=>({...s, id:i,horses:Array.from({length:rules.horses},()=>({zone:'yard'}))})), turn:0,dice:[],phase:'roll',winner:null,round:1,log:['Ván mới bắt đầu.']};
@@ -42,6 +42,15 @@ export function legalMoves(state) {
     }
   });
   return moves;
+}
+// Old boards used the next square as progress zero. Preserve every horse's
+// physical square, scores and turns when opening a game created before v0.5.
+export function upgradeBoardState(state){
+ if(!state||state.rules?.gateProgress!==50)return state;
+ const s=structuredClone(state);s.rules.gateProgress=GATE_PROGRESS;
+ for(const p of s.players)for(const h of p.horses)if(h.zone==='track')h.progress++;
+ if(s.phase==='move'||s.phase==='pass'){s.phase='move';if(!legalMoves(s).length)s.phase='pass';}
+ return s;
 }
 function addLog(s,message){s.log.unshift(message);s.log=s.log.slice(0,35);}
 export function rollDice(state,rng=Math.random){
