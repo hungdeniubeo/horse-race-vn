@@ -35,7 +35,7 @@ test('server-owned dice, turn authorization, version CAS, legal movement',async(
 test('online server automatically rerolls qualifying no-move dice and advances, in one atomic request',async()=>{
  const faces=[1,1,1,6,2,3],c=ctx(()=>((faces.shift()||2)-1)/6+.01),{a,b,code}=await pair(c);
  await c.call('start',{},code,a.token);let raw=await c.store.get(code);
- raw.game.players[0].horses=[1,2,3,4].map(step=>({zone:'home',step}));const old=raw.version;raw.version++;assert.ok(await c.store.update(raw,old));
+ raw.game.players[0].horses=[1,2,3,6].map(step=>({zone:'home',step}));const old=raw.version;raw.version++;assert.ok(await c.store.update(raw,old));
  const rolled=(await c.call('roll',{version:raw.version},code,a.token)).room;
  assert.equal(rolled.game.turn,1);assert.equal(rolled.game.phase,'roll');
  const events=rolled.events.filter(e=>e.type==='roll');
@@ -129,5 +129,55 @@ test('four online members keep independent views and receive exactly the same re
     assert.equal(frame.top,((row+.5)/15*100)+'%');assert.equal(frame.left,((col+.5)/15*100)+'%');
    }
   }
+ }
+});
+
+test('four seats see the same double-one chain, with a red default host and explicit destination',async()=>{
+ const c=ctx(),host=await c.call('create',{name:'Host'}),code=host.room.code;
+ assert.equal(host.room.players[0].color,0);
+ const clients=[host];
+ for(const color of [1,2,3])clients.push(await c.call('join',{name:'P'+color,color},code));
+ await c.call('start',{},code,host.token);
+ const raw=await c.store.get(code),v=raw.version++;
+ raw.game.turn=1;
+ // Yellow on global 44, green on 45 and red on 46.
+ for(const [id,progress] of [[1,30],[3,3],[0,46]])raw.game.players[id].horses[0]={zone:'track',progress};
+ assert.ok(await c.store.update(raw,v));
+ const yellow=clients[1].token,roll=(await c.call('roll',{version:raw.version},code,yellow)).room;
+ assert.deepEqual(roll.game.dice,[1,1]);
+ const play=details=>c.call('move',{version:roll.version,horse:0,...details},code,yellow);
+ await assert.rejects(play({}),{status:409});
+ await assert.rejects(play({kind:'track',progress:33}),{status:409});
+ const next=(await play({kind:'track',progress:32,capture:[]})).room;
+ const event=next.events.at(-1);
+ assert.deepEqual(event.captures.map(piece=>piece.color),[3,0]);
+ assert.deepEqual(event.motion.path.slice(1).map(f=>f.position),event.captures.map(c=>c.from.position));
+ assert.equal(next.game.turn,1);assert.equal(next.game.phase,'roll');
+ for(const {token} of clients){
+  const {room}=await c.get(code,token);
+  assert.deepEqual(room.events.at(-1),event);
+  assert.deepEqual(room.game.players.map(p=>p.horses[0].zone),['yard','track','yard','yard']);
+  assert.equal(room.game.players[1].horses[0].progress,32);
+ }
+});
+test('the room honors short doubles and either home destination and rejects forged choices',async()=>{
+ for(const [position,dice,choice] of [
+  [{zone:'track',progress:8},[3,3],{kind:'track',progress:11}],
+  [{zone:'track',progress:51},[4,3],{kind:'track',progress:55}],
+  [{zone:'track',progress:55},[6,3],{kind:'home',step:3}],
+  [{zone:'track',progress:55},[6,3],{kind:'home',step:6}],
+  [{zone:'home',step:3},[5,6],{kind:'home',step:6}]
+ ]){
+  const c=ctx(),{a,b,code}=await pair(c);
+  await c.call('start',{},code,a.token);
+  const raw=await c.store.get(code),v=raw.version++;
+  raw.game.players[0].horses[0]=position;raw.game.phase='move';raw.game.dice=dice;
+  assert.ok(await c.store.update(raw,v));
+  const play=details=>c.call('move',{version:raw.version,horse:0,...details},code,a.token);
+  await assert.rejects(play({kind:'home',step:4}),{status:409});
+  const {room}=await play(choice);
+  const target=choice.step?{zone:'home',step:choice.step}:{zone:'track',progress:choice.progress};
+  assert.deepEqual(room.game.players[0].horses[0],target);
+  assert.deepEqual((await c.get(code,b.token)).room.game,room.game);
  }
 });

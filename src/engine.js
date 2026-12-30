@@ -1,4 +1,4 @@
-import { rulesFor,canRelease } from './rules.js';
+import { rulesFor,canRelease,DEFAULT_RULES } from './rules.js';
 import {globalSquare,GATE_PROGRESS} from './board.js';
 export function newGame(seats, preset='vietnam', overrides={}) {
   const rules=rulesFor(preset,overrides);
@@ -8,14 +8,17 @@ export function occupants(state,square) {
   return state.players.flatMap(p=>p.horses.flatMap((h,i)=>h.zone==='track'&&globalSquare(p.color,h.progress)===square?[{player:p.id,horse:i}]:[]));
 }
 function trackMove(state,p,h,index,to,release=false){
-  const start=release?to:h.progress+1;
+  const start=release?to:h.progress+1,capture=[];
+  // A full double is one choice with two landings by the same horse.
+  const [a,b]=state.dice;
+  const halfway=!release&&a===b&&to-h.progress===2*a?h.progress+a:null;
   for(let n=start;n<=to;n++){
     const occ=occupants(state,globalSquare(p.color,n)).filter(o=>o.player!==p.id||o.horse!==index);
-    if(n===to){
-      if(occ.some(o=>o.player===p.id)||(!state.rules.capture&&occ.length)) return null;
-      return {horse:index,kind:release?'release':'track',progress:to,capture:occ};
-    }
-    if(state.rules.blockPassing&&occ.length) return null;
+    if(n===halfway||n===to){
+      if(occ.some(o=>o.player===p.id)||(!state.rules.capture&&occ.length))return null;
+      capture.push(...occ);
+      if(n===to)return {horse:index,kind:release?'release':'track',progress:to,capture};
+    }else if(state.rules.blockPassing&&occ.length)return null;
   }
   return null;
 }
@@ -27,15 +30,17 @@ export function legalMoves(state) {
     if(h.zone==='yard'){
       if(canRelease(dice,r)){const m=trackMove(state,p,h,i,0,true);if(m)moves.push(m);}
     } else if(h.zone==='track'&&h.progress<r.gateProgress){
-      const target=h.progress+sum;
-      if(target<=r.gateProgress||!r.exactGate){
-        const m=trackMove(state,p,h,i,Math.min(target,r.gateProgress));if(m)moves.push(m);
+      const remaining=r.gateProgress-h.progress,distances=new Set();
+      if(sum<=remaining||!r.exactGate)distances.add(Math.min(sum,remaining));
+      if(dice.length===2&&dice[0]===dice[1]&&dice[0]<=remaining)distances.add(dice[0]);
+      if(dice.includes(remaining))distances.add(remaining);
+      for(const distance of distances){
+        const m=trackMove(state,p,h,i,h.progress+distance);if(m)moves.push(m);
       }
     } else {
       const current=h.zone==='home'?h.step:0;
-      const candidates=r.homeMode==='sequential-face'?(dice.includes(current+1)?[current+1]:[]):[current+sum];
-      for(const step of candidates){
-        if(step>6)continue;
+      for(const step of new Set(dice)){
+        if(step<=current||step>6)continue;
         if(p.horses.some((other,j)=>j!==i&&other.zone==='home'&&other.step>=current+1&&other.step<=step))continue;
         moves.push({horse:i,kind:'home',step,capture:[]});
       }
@@ -50,8 +55,10 @@ export function upgradeBoardState(state){
  const oldGate=state.rules?.gateProgress;
  const oldBoard=oldGate===50||oldGate===51;
  const oldInsurance=state.players.some(p=>!p.insuranceState);
- if(!oldBoard&&!oldInsurance)return state;
+ const oldHome=state.rules.homeMode!==DEFAULT_RULES.homeMode;
+ if(!oldBoard&&!oldInsurance&&!oldHome)return state;
  const s=structuredClone(state);
+ s.rules.homeMode=DEFAULT_RULES.homeMode;
  if(oldBoard){
   s.rules.gateProgress=GATE_PROGRESS;
   for(const p of s.players)for(const h of p.horses)if(h.zone==='track'){
@@ -141,14 +148,21 @@ export function resolveRolls(state,rng=Math.random,force=.4,maxRolls=6){
   }
   return {state:s,rolls};
 }
+// Older clients sent only the horse. Accept that only for a unique destination.
+export function resolveMove(state,choice){
+  const moves=legalMoves(state).filter(m=>m.horse===choice.horse);
+  if(choice.kind===undefined&&choice.progress===undefined&&choice.step===undefined)
+    return moves.length===1?moves[0]:null;
+  return moves.find(m=>m.kind===choice.kind&&m.progress===choice.progress&&m.step===choice.step)??null;
+}
 export function applyMove(state,choice){
-  const move=legalMoves(state).find(m=>m.horse===choice.horse&&m.kind===choice.kind&&m.progress===choice.progress&&m.step===choice.step);
+  const move=resolveMove(state,choice);
   if(!move)return state;
   const s=structuredClone(state),p=s.players[s.turn];
   p.horses[move.horse]=move.kind==='home'?{zone:'home',step:move.step}:{zone:'track',progress:move.progress};
   if(move.kind==='release'||!hasYard(p)){p.releaseMisses=0;p.insuranceState='done';}
   for(const c of move.capture){s.players[c.player].horses[c.horse]={zone:'yard'};}
-  addLog(s,p.name+' · Ngựa '+(move.horse+1)+(move.kind==='release'?' xuất chuồng':move.kind==='home'?' lên bậc '+move.step:' tiến '+s.dice.reduce((a,b)=>a+b,0)+' ô')+(move.capture.length?' và đá '+move.capture.length+' ngựa đối thủ':'')+'.');
+  addLog(s,p.name+' · Ngựa'+(move.kind==='release'?' xuất chuồng':move.kind==='home'?' lên bậc '+move.step:' tiến '+(move.progress-state.players[state.turn].horses[move.horse].progress)+' ô')+(move.capture.length?' và đá '+move.capture.length+' ngựa đối thủ':'')+'.');
   const home=p.horses.filter(h=>h.zone==='home').map(h=>h.step).sort((a,b)=>a-b);
   if(home.length===s.rules.targetSteps.length&&home.every((step,i)=>step===s.rules.targetSteps[i])){
     s.phase='finished';s.winner=p.id;addLog(s,p.name+' chiến thắng!');return s;

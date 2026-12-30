@@ -8,10 +8,10 @@ test('board has 56 unique track and 24 unique lane squares',()=>{assert.equal(ne
 test('no release with 2 and 3, pass turn',()=>{let s=newGame(seats);let values=[.2,.4];s=rollDice(s,()=>values.shift());assert.equal(s.phase,'pass');assert.equal(passTurn(s).turn,1);});
 test('double permits release and extra turn',()=>{let s=rolled(newGame(seats),[2,2]);assert.equal(legalMoves(s).length,4);s=applyMove(s,legalMoves(s)[0]);assert.deepEqual(s.players[0].horses[0],{zone:'track',progress:0});assert.equal(s.turn,0);});
 test('block passing, allow capture exactly at destination',()=>{let s=rolled(newGame(seats),[2,3]);s.players[0].horses[0]={zone:'track',progress:26};s.players[1].horses[0]={zone:'track',progress:1};assert.equal(legalMoves(s).length,0);s.players[1].horses[0].progress=3;let m=legalMoves(s)[0];assert.equal(m.capture.length,1);s=applyMove(s,m);assert.equal(s.players[1].horses[0].zone,'yard');assert.equal(s.turn,1);});
-test('must land at gate and climb sequentially',()=>{let s=rolled(newGame(seats),[2,3]);s.players[0].horses[0]={zone:'track',progress:51};assert.equal(legalMoves(s).length,0);s.players[0].horses[0].progress=50;assert.equal(legalMoves(s)[0].progress,55);s.players[0].horses[0].progress=55;s.dice=[1,4];assert.equal(legalMoves(s)[0].step,1);});
+test('must land exactly at gate before using either face to enter',()=>{let s=rolled(newGame(seats),[2,3]);s.players[0].horses[0]={zone:'track',progress:51};assert.equal(legalMoves(s).length,0);s.players[0].horses[0].progress=50;assert.equal(legalMoves(s)[0].progress,55);s.players[0].horses[0].progress=55;s.dice=[1,4];assert.deepEqual(legalMoves(s).map(m=>m.step),[1,4]);});
 test('winning positions finish the game',()=>{let s=rolled(newGame(seats,'quick'),[5]);s.players[0].horses=[{zone:'home',step:6},{zone:'home',step:4}];s=applyMove(s,legalMoves(s)[0]);assert.equal(s.winner,0);assert.equal(s.phase,'finished');});
 test('bots choose legal moves',()=>{let s=rolled(newGame(seats),[1,6]);for(const level of ['easy','medium','hard']){const chosen=botMove(s,level);assert.ok(legalMoves(s).some(m=>m.horse===chosen.horse));}});
-test('no legal move on a double still grants extra roll',()=>{let s=newGame(seats);s.players[0].horses=[1,2,3,4].map(step=>({zone:'home',step}));s=rollDice(s,()=>.99);assert.equal(s.phase,'pass');assert.deepEqual(s.dice,[6,6]);s=passTurn(s);assert.equal(s.turn,0);assert.equal(s.phase,'roll');assert.deepEqual(s.dice,[]);});
+test('no legal move on a double still grants extra roll',()=>{let s=newGame(seats);s.players[0].horses=[1,2,3,6].map(step=>({zone:'home',step}));s=rollDice(s,()=>.99);assert.equal(s.phase,'pass');assert.deepEqual(s.dice,[6,6]);s=passTurn(s);assert.equal(s.turn,0);assert.equal(s.phase,'roll');assert.deepEqual(s.dice,[]);});
 test('no legal move on 1–6 still grants extra roll',()=>{let s=newGame(seats);s.players[0].horses=[2,3,4,6].map(step=>({zone:'home',step}));let values=[0,.99];s=rollDice(s,()=>values.shift());assert.equal(s.phase,'pass');assert.deepEqual(s.dice,[1,6]);s=passTurn(s);assert.equal(s.turn,0);assert.equal(s.phase,'roll');});
 test('quick mode grants extra roll with no valid move on 1',()=>{let s=newGame(seats,'quick');s.players[0].horses=[4,5].map(step=>({zone:'home',step}));s=rollDice(s,()=>0);assert.equal(s.phase,'pass');assert.equal(passTurn(s).turn,0);});
 
@@ -41,8 +41,8 @@ test('no move on ordinary roll automatically advances without a pass command',()
  assert.equal(r.state.players[0].releaseMisses,1);
 });
 test('no moves on qualifying results automatically rerolls until a normal no-move roll',()=>{
- const s=newGame(seats);s.players[0].horses=[1,2,3,4].map(step=>({zone:'home',step}));
- const r=resolveRolls(s,diceRng(1,1,1,6,2,4));
+ const s=newGame(seats);s.players[0].horses=[1,2,3,6].map(step=>({zone:'home',step}));
+ const r=resolveRolls(s,diceRng(1,1,1,6,2,3));
  assert.deepEqual(r.rolls.map(x=>x.outcome),['reroll','reroll','advance']);
  assert.ok(r.rolls.every(x=>x.player===0));
  assert.equal(r.state.turn,1);assert.equal(r.state.phase,'roll');
@@ -144,4 +144,61 @@ test('old saves never fabricate first-roll entitlement for people who have alrea
  const upgraded=upgradeBoardState(s);
  assert.deepEqual(upgraded.players.map(p=>p.insuranceState),['done','done']);
  assert.deepEqual(upgraded.players.map(p=>p.releaseMisses),[0,0]);
+});
+
+test('one horse can use either one leg or both legs of each double',()=>{
+ for(let face=1;face<=6;face++){
+  const s=rolled(newGame(seats),[face,face]);
+  s.players[0].horses[0]={zone:'track',progress:8};
+  const options=legalMoves(s).filter(m=>m.horse===0);
+  assert.deepEqual(options.map(m=>m.progress),[8+2*face,8+face]);
+  assert.equal(applyMove(s,{horse:0}),s);
+  const after=applyMove(s,options[1]);
+  assert.match(after.log[0],new RegExp('tiến '+face+' ô'));
+  assert.equal(after.turn,0);assert.equal(after.phase,'roll');
+  assert.deepEqual(after.dice,[]);
+  s.dice=[3,4];assert.deepEqual(legalMoves(s).map(m=>m.progress),[15]);
+ }
+});
+test('doubles capture only at landings, with no partial capture for a blocked full move',()=>{
+ const s=rolled(newGame(seats),[2,2]),mine=s.players[0].horses,theirs=s.players[1].horses;
+ mine[0]={zone:'track',progress:27};
+ theirs[0]={zone:'track',progress:1};theirs[1]={zone:'track',progress:3};
+ const options=()=>legalMoves(s).filter(m=>m.horse===0);
+ assert.deepEqual(options().map(m=>m.capture.length),[2,1]);
+ const short=applyMove(s,options()[1]);
+ assert.equal(short.players[1].horses[0].zone,'yard');assert.equal(short.players[1].horses[1].zone,'track');
+ theirs[1].progress=2;assert.deepEqual(options().map(m=>m.progress),[29]);
+ assert.equal(applyMove(s,{horse:0,kind:'track',progress:31}),s);
+ assert.equal(theirs[0].zone,'track');
+ theirs[1].progress=0;assert.deepEqual(options(),[]);
+ theirs[1].progress=3;s.rules.capture=false;assert.deepEqual(options(),[]);
+ s.rules.capture=true;theirs[0]={zone:'yard'};mine[1]={zone:'track',progress:29};
+ assert.deepEqual(options(),[]);
+});
+test('gate accepts a single exact die or sum, never overshoot or climb in the same choice',()=>{
+ const s=newGame(seats);s.players[0].horses[0]={zone:'track',progress:GATE_PROGRESS-4};
+ for(const [dice,expected] of [[[4,3],[55]],[[3,4],[55]],[[2,2],[55,53]],[[4,4],[55]],[[1,3],[55]],[[3,2],[]],[[6,6],[]]]){
+  const moves=legalMoves(rolled(s,dice)).filter(m=>m.horse===0);
+  assert.deepEqual(moves.map(m=>m.progress),expected);
+  if(expected.length)assert.deepEqual(applyMove(s,moves[0]).players[0].horses[0],{zone:'track',progress:55});
+ }
+});
+test('all dice combinations at gate and in lane allow only distinct higher faces, subject to blocking',()=>{
+ const s=newGame(seats),horses=s.players[0].horses;
+ const steps=(a,b)=>legalMoves(rolled(s,[a,b])).filter(m=>m.horse===0).map(m=>m.step);
+ for(let at=0;at<=6;at++){
+  horses[0]=at?{zone:'home',step:at}:{zone:'track',progress:55};
+  for(let a=1;a<=6;a++)for(let b=1;b<=6;b++)
+    assert.deepEqual(steps(a,b).sort((x,y)=>x-y),Array.from({length:6},(_,i)=>i+1).filter(n=>n>at&&(a===n||b===n)),`at ${at} dice ${a},${b}`);
+ }
+ horses[0]={zone:'home',step:3};horses[1]={zone:'home',step:5};
+ assert.deepEqual(steps(4,6),[4]);assert.deepEqual(steps(2,2),[]);
+});
+test('old saved no-move turn becomes playable when the new rules permit a jump',()=>{
+ const s=newGame(seats);s.phase='pass';s.dice=[6,3];s.rules.homeMode='sequential-face';
+ s.players[0].horses[0]={zone:'track',progress:55};
+ const next=upgradeBoardState(s);assert.equal(next.phase,'move');
+ assert.deepEqual(legalMoves(next).map(m=>m.step),[6,3]);assert.equal(s.phase,'pass');
+ assert.equal(upgradeBoardState(next),next);
 });

@@ -8,8 +8,8 @@ export const DEFAULT_RULES = {
   blockPassing: true,
   capture: true,
   exactGate: true,
-  // A horse at the gate enters on a 1; each subsequent step needs its matching face.
-  homeMode: 'sequential-face',
+  // At the gate or in the lane, choose a higher face, never a sum.
+  homeMode: 'higher-face',
   bonusOnCapture: false,
   gateProgress: GATE_PROGRESS
 };

@@ -1,5 +1,6 @@
 import {randomBytes,randomInt} from 'node:crypto';
-import {newGame,resolveRolls,applyMove,legalMoves,upgradeBoardState} from '../src/engine.js';
+import {newGame,resolveRolls,applyMove,resolveMove,upgradeBoardState} from '../src/engine.js';
+import {DEFAULT_COLOR} from '../src/view.js';
 import {describeMove} from '../src/motion.js';
 import {CAPTURE_LEAD_MS} from '../src/timing.js';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -28,7 +29,7 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
     if(method!=='POST')fail(405,'Phương thức không được hỗ trợ.');
     const action=body.action;
     if(action==='create'){
-      const p=seat(nameOf(body.name),colorOf(body.color)),preset=presetOf(body.preset||'vietnam');
+      const p=seat(nameOf(body.name),colorOf(body.color===undefined?DEFAULT_COLOR:body.color)),preset=presetOf(body.preset||'vietnam');
       for(let i=0;i<8;i++){
         const room={code:freshCode(),version:1,status:'lobby',hostId:p.id,players:[p],preset,game:null,events:[],eventId:0};
         if(await store.create(room))return {room:publicRoom(room,p.token),token:p.token};
@@ -84,7 +85,7 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
             }
             if(!result.rolls.length)event(room,'pass',{actor:p.id});
           }else{
-            const move=legalMoves(game).find(m=>m.horse===body.horse);
+            const move=resolveMove(game,body);
             if(!move)fail(409,'Nước đi không hợp lệ.');
             room.game=applyMove(game,move);
             const motion=describeMove(game,move,room.game);

@@ -59,3 +59,40 @@ test('rotated clients see the capture impact and retreat at the same transformed
  assert.equal(calls[3].frames.at(-1).left,pct(vr));assert.equal(calls[3].frames.at(-1).top,pct(14-vc));
  controller.abort();assert.equal(board.children.length,0);
 });
+
+test('double capture contacts, audio and returns follow each landing in every perspective',async()=>{
+ const {perspectiveTurns,viewPosition}=await import('../src/view.js');
+ const {unlockSound}=await import('../src/effects.js');
+ const tones=[],param={setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){}};
+ globalThis.window={AudioContext:class{
+  state='running';currentTime=1;destination={};
+  createGain(){return {gain:param,connect(){}};}
+  createOscillator(){return {connect(){},start(){},stop(){},frequency:{...param,setValueAtTime(f){tones.push(f);}}};}
+ }};
+ unlockSound();
+ try{
+  const s=newGame([0,1,2,3].map(color=>({name:'P'+color,color})));
+  s.turn=1;s.phase='move';s.dice=[1,1];
+  for(const [id,progress] of [[1,30],[3,3],[0,46]])s.players[id].horses[0]={zone:'track',progress};
+  const move=legalMoves(s).find(m=>m.progress===32),motion=describeMove(s,move,applyMove(s,move));
+  const pct=n=>((n+.5)/15*100)+'%';
+  for(let color=0;color<4;color++){
+   const turns=perspectiveTurns(color),{board,calls}=mockBoard(),controller=new AbortController();
+   tones.length=0;
+   await playMotion(board,motion,controller.signal,turns,{id:42});
+   assert.deepEqual(calls.map(c=>c.duration),[175,220,240,680,175,220,240,680]);
+   const impacts=board.children.filter(e=>e.className==='motion-impact');
+   assert.equal(impacts.length,2);
+   for(const [i,victim] of motion.captures.entries()){
+    const [r,c]=viewPosition(victim.from.position,turns),[yr,yc]=viewPosition(victim.to.position,turns);
+    const hop=calls[4*i].frames.at(-1),retreat=calls[4*i+3].frames.at(-1);
+    assert.deepEqual([impacts[i].style.top,impacts[i].style.left],[pct(r),pct(c)]);
+    assert.deepEqual([hop.top,hop.left],[pct(r),pct(c)]);
+    assert.deepEqual([retreat.top,retreat.left],[pct(yr),pct(yc)]);
+   }
+   // One hit and one return per leg, in order, with no duplicate playback.
+   assert.deepEqual(tones.filter(f=>f===260||f===180),[260,180,260,180]);
+   controller.abort();assert.equal(board.children.length,0);
+  }
+ }finally{delete globalThis.window;}
+});

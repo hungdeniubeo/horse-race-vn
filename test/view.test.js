@@ -6,33 +6,33 @@ import {newGame,rollDice,legalMoves,applyMove} from '../src/engine.js';
 import {describeMove,previewMove} from '../src/motion.js';
 import {hopTimeline,restYaw,yawForStep,angleDelta} from '../src/hop-motion.js';
 
-test('yellow is the new default for every local player count and online color picker',()=>{
+test('red is the default for every local player count and online color picker',()=>{
  for(const count of [2,3,4]){
   const seats=localSeats(count),game=newGame(seats);
   assert.equal(seats.length,count);
   assert.equal(seats[0].color,DEFAULT_COLOR);
   assert.equal(seats[0].name,'Bạn');
   assert.equal(seats[0].bot,false);
-  assert.equal(game.players[game.turn].color,1);
+  assert.equal(game.players[game.turn].color,0);
   assert.equal(new Set(seats.map(p=>p.color)).size,count);
  }
- assert.deepEqual(localSeats(2).map(p=>p.color),[1,3]);
- assert.deepEqual(localSeats(4).map(p=>p.color),[1,2,3,0]);
- assert.equal(availableColor([]),1);
- assert.equal(availableColor([1]),2);
- assert.equal(availableColor([1,2,3,0]),-1);
+ assert.deepEqual(localSeats(2).map(p=>p.color),[0,2]);
+ assert.deepEqual(localSeats(4).map(p=>p.color),[0,1,2,3]);
+ assert.equal(availableColor([]),0);
+ for(let i=0;i<4;i++)assert.equal(availableColor([i]),(i+2)%4);
+ assert.equal(availableColor([0,1,2,3]),-1);
 });
 
-test('only untouched old local saves change from red to yellow; in-progress and online colors stay authentic',()=>{
- const old=newGame(COLORS.map((c,i)=>({color:i,name:i?'Máy '+c.name:'Bạn',bot:i!==0})));
+test('only untouched old local saves change from yellow to red; in-progress and online colors stay authentic',()=>{
+ const old=newGame([1,2,3,0].map((color,i)=>({color,name:i?'Máy '+COLORS[color].name:'Bạn',bot:i!==0})));
  const migrated=upgradeLocalDefault(old);
- assert.deepEqual(migrated.players.map(p=>p.color),[1,2,3,0]);
- assert.equal(migrated.players[3].name,'Máy Đỏ');
- assert.equal(old.players[0].color,0);
+ assert.deepEqual(migrated.players.map(p=>p.color),[0,1,2,3]);
+ assert.equal(migrated.players[3].name,'Máy Xanh lá');
+ assert.equal(old.players[0].color,1);
  assert.equal(upgradeLocalDefault(migrated),migrated);
  const started=rollDice(old,()=>0);
  assert.equal(upgradeLocalDefault(started),started);
- assert.equal(viewerColor(started,null),0);
+ assert.equal(viewerColor(started,null),1);
 });
 
 test('each client sees their real color bottom right, same launch, lane and upright arrow',()=>{

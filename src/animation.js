@@ -12,7 +12,6 @@ function setFrame(el,frame,turns){Object.assign(el.style,styleFrame(frame,turns)
 function ghost(board,piece,turns){
  const el=document.createElement('div');el.className='horse motion-ghost';el.setAttribute('aria-hidden','true');
  el.style.setProperty('--team',COLORS[piece.color].hex);el.style.setProperty('--soft',COLORS[piece.color].soft);el.append(makeHorseArt(piece.color));
- const number=document.createElement('span');number.className='horse-num';number.textContent=piece.horse+1;el.append(number);
  el.setAttribute('data-yaw',String(restYaw(piece.from,piece.color,turns)));setFrame(el,piece.from,turns);board.append(el);return el;
 }
 function applyFinal(el,frame){
@@ -86,14 +85,25 @@ export async function playMotion(board,motion,signal,turns=0,{id,startAt,now=Dat
   // timeline never makes a horse disappear from the board.
   if(victims.length&&startAt)await waitUntil(startAt,now,signal);
   if(signal.aborted)return;
-  await moveAlongPath(board,mover,motion,signal,turns,victims.length&&startAt?Math.max(0,now()-startAt):0);
-  if(victims.length&&!signal.aborted){
+  // Split only at actual impacts. A full double can hit at either or both stops.
+  const path=motion.path;
+  let start=0;
+  for(let end=1;end<path.length&&!signal.aborted;end++){
+   const to=path[end],[r,c]=to.position;
+   const hit=victims.filter(({piece})=>piece.from.position[0]===r&&piece.from.position[1]===c);
+   if(!hit.length&&end<path.length-1)continue;
+   const leg={...motion,from:path[start],to,path:path.slice(start,end+1)};
+   const late=start===0&&victims.length&&startAt?Math.max(0,now()-startAt):0;
+   if(start)mover.classList.remove?.('motion-landing');
+   await moveAlongPath(board,mover,leg,signal,turns,late);
+   start=end;
+   if(!hit.length||signal.aborted)continue;
    const sounded=captureSound(),sound=sounded?'scheduled':soundStatus();
    if(board.dataset){board.dataset.lastCaptureId=String(id??'local');board.dataset.lastCaptureAt=String(Math.round(now()));board.dataset.lastCaptureSound=sound;}
-   impact(board,motion.to.position,signal,turns,motion.color);
+   impact(board,to.position,signal,turns,motion.color);
    mover.classList.add('motion-landing');
    const bounce=animate(mover,[{transform:transform()},{transform:transform(-3,1.07),offset:.43},{transform:transform(0,1)}],{duration:240,easing:'ease-out'},signal);
-   await Promise.all([bounce,...victims.map(({piece,element})=>retreat(board,element,piece,signal,turns))]);
+   await Promise.all([bounce,...hit.map(({piece,element})=>retreat(board,element,piece,signal,turns))]);
    if(!signal.aborted){
     const landed=captureLandingSound();
     if(board.dataset){board.dataset.lastCaptureLanded=String(id??'local');board.dataset.lastCaptureLandingSound=landed?'scheduled':soundStatus();}

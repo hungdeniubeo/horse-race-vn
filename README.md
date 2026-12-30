@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.13.1**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.14.0**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 
@@ -9,7 +9,7 @@
 
 - 🤖 Đấu với máy, hoặc nhiều người chơi chung một thiết bị
 - 🌐 Phòng online 2–4 người, vào bằng link hoặc mã phòng
-- 🟡 Ván mới mặc định màu vàng; mỗi máy tự xoay bàn để chuồng của người chơi luôn nằm dưới bên phải, giữ nguyên màu và luật của ván online.
+- 🔴 Chơi trên máy và tạo phòng đều mặc định màu đỏ. Mỗi người nhìn thấy chuồng của mình ở góc dưới bên phải. Khi phòng có một người, khách tiếp theo được gợi ý màu ở góc đối diện.
 - 🐎 Đế quân 3D bám tâm ô khi xoay và nhảy; mẫu truyền thống có đế liền gọn. Kết quả không có nước đi được giữ 0,85–1,05 giây trước khi tự tiếp tục.
 - 💥 Đá ngựa: hiệu ứng va chạm, ngôi sao, âm thanh “bốp” và tiếng đáp chuồng. Cả phòng dùng chung mốc trình diễn theo giờ server (đồng bộ gần đúng theo độ trễ mạng).
 - 🎲 Xúc xắc 2D một mặt và quân ngựa 3D, có hiệu ứng nhảy và đá ngựa
@@ -38,7 +38,7 @@ Mở http://localhost:5173. Thiết bị khác trong cùng mạng LAN thì mở 
 1. Bấm **Chơi online**, nhập tên, chọn màu rồi **Tạo phòng online**.
 2. Gửi link hoặc mã phòng cho bạn bè.
 3. Đủ 2–4 người thì chủ phòng bắt đầu. Người tham gia trước giữ màu đã chọn. Tên có thể đổi trong phòng chờ hoặc khi đang chơi; màu khóa sau khi bắt đầu.
-4. Đến lượt: **giữ nút để tung**, thả ra, rồi chọn ngựa đang sáng vàng.
+4. Đến lượt: **giữ nút để tung**, thả ra, rồi chọn ngựa đang sáng vàng. Nếu có nhiều đích, bấm vào ô sáng hoặc nút chọn bên dưới bàn cờ.
 
 Lỡ đóng trình duyệt? Mở lại link trên đúng trình duyệt đó để vào tiếp. Phòng hết hạn sau 24 giờ không hoạt động.
 Nếu cần thử nhiều người trên cùng trình duyệt, mở trang chủ ở tab mới, nhập mã phòng rồi chọn **Vào bằng người chơi khác trên tab này**. Mỗi tab giữ một phiên riêng.
@@ -51,11 +51,12 @@ Nếu cần thử nhiều người trên cùng trình duyệt, mở trang chủ 
 | Được tung thêm khi tung | Đôi hoặc 1 và 6 | 1 hoặc 6 |
 | Thắng khi ngựa đứng đủ ở bậc | 3, 4, 5, 6 | 5, 6 |
 
-- Ngựa đi số ô bằng **tổng xúc xắc**, trên đường chạy 56 ô gồm cả bốn ô góc sát trung tâm.
+- Thông thường, ngựa đi theo **tổng xúc xắc** trên đường chạy 56 ô gồm cả bốn ô góc sát trung tâm.
+- Khi **tung đôi**, chọn một ngựa đi một hoặc cả hai chặng bằng nhau. Với đôi 1, đi một ô để đá quân đầu hoặc đi hai ô để đá lần lượt hai quân ở hai ô liền nhau. Không chia lượt cho hai ngựa.
 - **Không được nhảy qua** ngựa khác, kể cả ngựa của mình.
 - Dừng đúng ô đối thủ thì **đá ngựa đó về chuồng** (không được thêm lượt).
-- Phải đến **đúng cửa chuồng**, tung dư thì không đi được.
-- Leo chuồng từng bậc: cần mặt **1** để lên bậc 1, mặt **2** để lên bậc 2, cứ thế đến 6.
+- Đến **đúng cửa chuồng** bằng một viên hoặc tổng hai viên. Còn 4 ô thì 4 và 3 dùng viên 4, đôi 2 dùng tổng 4. Dừng tại cửa, chưa leo trong cùng nước.
+- Từ cửa, chọn bậc theo **một viên**. Ra 6 và 3 được chọn bậc 3 hoặc 6. Những lần sau, chỉ được chọn mặt cao hơn bậc hiện tại. Đang ở bậc 3 thì đôi 2 không lên được bậc 4. Vẫn áp dụng luật chặn quân.
 - Không có nước đi hợp lệ: hệ thống **tự động tung tiếp** nếu đủ điều kiện thêm lượt; nếu không, tự động chuyển sang người kế tiếp.
 - **Bảo hiểm ra quân:** chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi trong ván không có nước đi hợp lệ và còn ngựa trong chuồng. Mỗi người đếm riêng; sau 5 lần không có nước đi, lần 6 được bảo đảm kết quả ra quân nếu ô xuất phát hợp lệ. Chọn ngựa ra quân rồi nhận thêm lượt tung. Ngay khi ra quân thành công (tự nhiên hoặc bảo hiểm), quyền bảo hiểm hết hiệu lực suốt ván, kể cả khi bị đá về chuồng. Nếu ô xuất phát bị chặn, quyền bảo hiểm được giữ đến khi có thể ra quân. Ván lưu từ bản cũ giữ vị trí quân; tạo ván mới để dùng đầy đủ quy tắc bảo hiểm mới.
 - Sau khi tung, mọi ô đích hợp lệ phát sáng. Rê chuột hoặc focus vào ngựa để xem đường đi; có thể chọn ngựa hoặc ô đích nếu chỉ có một nước đi tới ô đó.

@@ -1,6 +1,6 @@
 import {COLORS,TRACK,LANE,position,SEGMENT_LENGTH} from './board.js';
 import {DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,viewArrow,localSeats,availableColor,upgradeLocalDefault} from './view.js';
-import {newGame,legalMoves,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
+import {newGame,legalMoves,resolveMove,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
 import {PACE,revealDelay,captureStartAt} from './timing.js';
@@ -20,7 +20,7 @@ $('brandArt').append(makeHorseArt(1));
 function localGame(){try{const saved=JSON.parse(localStorage.getItem('horse-race-vn-v1')||'null');if(saved?.state?.players?.length)return {...saved,state:upgradeLocalDefault(upgradeBoardState(saved.state))};}catch{}return {state:newGame(localSeats(),'vietnam'),preset:'vietnam'};}
 let {state,preset}=localGame(),timer=null,busy=false,pending=false;
 let frontPoll=null;
-let playError='',room=null,frontRoom=null,frontColor=DEFAULT_COLOR,lobbyColor=DEFAULT_COLOR,lobbyIdentity='',pollTimer=null,epoch=0,frontRequest=0,boardSignature='';
+let playError='',room=null,frontRoom=null,frontColor=DEFAULT_COLOR,frontPicked=false,lobbyColor=DEFAULT_COLOR,lobbyIdentity='',pollTimer=null,epoch=0,frontRequest=0,boardSignature='';
 const client=new OnlineClient(),diceDisplay=new DiceDisplay($('dice'));
 let animationId=0,animationQueue=[],currentJob=null,animationAbort=null,lastTurn=null,lastWin=false;
 const save=()=>{if(room)return;try{localStorage.setItem('horse-race-vn-v1',JSON.stringify({state,preset}));}catch{}};
@@ -54,16 +54,44 @@ function myTurn(){return room?room.status==='playing'&&state.players[state.turn]
 function canAct(){return myTurn()&&!busy&&!pending;}
 // Show every legal destination, and the full path for a focused/hovered
 // horse (or the only possible path). Uses the same validated move as execution.
-let previewHorse=null;
-function chooseMove(move){
- if(!canAct()||!legalMoves(state).some(m=>m.horse===move.horse))return;
- unlockSound();if(room)send('move',{horse:move.horse});else localMove(move);
+let previewHorse=null,selectedHorse=null;
+function moveLabel(move){
+ const p=state.players[state.turn],distance=move.progress-p.horses[move.horse].progress;
+ const label=move.kind==='home'?'Lên bậc '+move.step:move.kind==='release'?'Ra quân':
+   move.progress===state.rules.gateProgress?'Vào cửa · '+distance+' ô':'Đi '+distance+' ô';
+ return label+(move.capture.length?' · Đá '+move.capture.length:'');
+}
+function chooseMove(choice){
+ if(!canAct())return;
+ const move=resolveMove(state,choice);
+ if(!move)return;
+ selectedHorse=previewHorse=null;
+ const {horse,kind,progress,step}=move;
+ unlockSound();if(room)send('move',{horse,kind,progress,step});else localMove(move);
+}
+function selectHorse(index){
+ selectedHorse=index;
+ const panel=$('moveChoices');panel.replaceChildren();panel.hidden=index===null;
+ if(index!==null){
+  const options=legalMoves(state).filter(m=>m.horse===index);
+  options.sort((a,b)=>(a.step??a.progress)-(b.step??b.progress));
+  for(const move of options){
+   const button=make('button','choice',panel,moveLabel(move));
+   button.type='button';button.onclick=()=>chooseMove(move);
+  }
+  const cancel=make('button','text-button',panel,'Hủy');
+  cancel.type='button';cancel.onclick=()=>selectHorse(null);
+ }
+ renderPreviews();
 }
 function renderPreviews(){
  const board=$('board');board.querySelectorAll('.move-preview').forEach(el=>el.remove());
- if(!canAct()||state.phase!=='move'){previewHorse=null;return;}
- const moves=legalMoves(state),p=state.players[state.turn],groups=new Map(),turns=turnsForView();
- const focused=moves.find(m=>m.horse===previewHorse);
+ if(!canAct()||state.phase!=='move'){
+  previewHorse=selectedHorse=null;$('moveChoices').hidden=true;return;
+ }
+ const moves=legalMoves(state).filter(m=>selectedHorse===null||m.horse===selectedHorse);
+ const p=state.players[state.turn],groups=new Map(),turns=turnsForView();
+ const focused=moves.find(m=>m.horse===(selectedHorse??previewHorse));
  for(const move of moves){
    const preview=previewMove(state,move),key=preview.to.position.join(',');
    if(!groups.has(key))groups.set(key,{preview,moves:[]});
@@ -78,8 +106,7 @@ function renderPreviews(){
    const single=options.length===1,marker=make(single?'button':'span','move-preview move-target'+(focused&&options.some(m=>m.horse===focused.horse)?' focused':''),board);
    css(marker,COLORS[p.color]);placeAtCenter(marker,preview.to.position,turns);
    const mark=make('span','target-ring',marker);mark.setAttribute('aria-hidden','true');
-   if(groups.size>1){const label=make('small','target-number',marker,options.map(m=>m.horse+1).join('/'));label.setAttribute('aria-hidden','true');}
-   if(single){marker.type='button';marker.setAttribute('aria-label','Đi ngựa '+(options[0].horse+1)+' đến ô đích'+(options[0].capture.length?' (đá ngựa)':''));marker.onclick=()=>chooseMove(options[0]);}
+   if(single){marker.type='button';marker.setAttribute('aria-label','Ngựa '+(options[0].horse+1)+' · '+moveLabel(options[0]));marker.onclick=()=>chooseMove(options[0]);}
    else marker.setAttribute('aria-hidden','true');
  }
 }
@@ -89,17 +116,21 @@ function renderHorses(){
  const hidden=new Set(currentJob?.type==='move'?motionPieces(currentJob.motion).map(p=>pieceKey(p.player,p.horse)):[]);
  state.players.forEach(p=>p.horses.forEach((h,i)=>{
    const key=pieceKey(p.id,i);activeKeys.add(key);let token=board.querySelector('[data-horse="'+key+'"]');
-   if(!token){token=make('button','horse',board);token.append(makeHorseArt(p.color));token.dataset.horse=key;token.type='button';make('span','horse-num',token,String(i+1));}
+   if(!token){token=make('button','horse',board);token.append(makeHorseArt(p.color));token.dataset.horse=key;token.type='button';}
    const visual=overrides.get(key);
    token.className='horse'+((visual?.zone||h.zone)==='yard'?' yardpiece':'')+(visual?' motion-wait':'')+(hidden.has(key)?' motion-hidden':'');css(token,COLORS[p.color]);
-   const move=p.id===state.turn&&valid.find(m=>m.horse===i);
+   const options=p.id===state.turn?valid.filter(m=>m.horse===i):[],move=options[0];
    if(move&&human)token.classList.add('valid');
    token.disabled=!(move&&human);token.setAttribute('aria-label',p.name+' - Ngựa '+(i+1)+(move?' (nước đi hợp lệ)':''));
    const pos=visual?.position||position(p,h,i),[r,c]=viewPosition(pos,turns);place(token,r+.5,c+.5);
    token.setAttribute('data-yaw',String(restYaw({zone:visual?.zone||h.zone,position:pos},p.color,turns)));token.style.zIndex=String(move&&human?35:5+Math.floor(r));
-   token.onclick=()=>{if(move)chooseMove(move);};
-   const showPath=()=>{if(move&&canAct()){previewHorse=i;renderPreviews();}};
-   const clearPath=()=>{if(previewHorse===i){previewHorse=null;renderPreviews();}};
+   token.onclick=()=>{
+    if(!move||!canAct())return;
+    if(options.length===1)chooseMove(move);
+    else selectHorse(selectedHorse===i?null:i);
+   };
+   const showPath=()=>{if(move&&canAct()&&selectedHorse===null){previewHorse=i;renderPreviews();}};
+   const clearPath=()=>{if(previewHorse===i){previewHorse=null;if(selectedHorse===null)renderPreviews();}};
    token.onpointerenter=showPath;token.onpointerleave=clearPath;token.onfocus=showPath;token.onblur=clearPath;
  }));
  board.querySelectorAll('[data-horse]').forEach(el=>{if(!activeKeys.has(el.dataset.horse))el.remove();});
@@ -226,7 +257,10 @@ function openSetup(){clearTimeout(timer);$('setup').showModal();$('preset').valu
 $('count').onchange=seats;$('new').onclick=()=>{if(room){if(confirm('Rời chế độ online và trở về chơi trên máy?'))leave();}else openSetup();};$('closeSetup').onclick=()=>$('setup').close();
 $('setup').addEventListener('close',render);
 $('setupForm').onsubmit=e=>{e.preventDefault();clearTimeout(timer);stopAnimations();preset=$('preset').value;const config=[...$('seatSettings').children].map(row=>({color:Number(row.dataset.color),name:row.querySelector('input').value.trim()||COLORS[Number(row.dataset.color)].name,bot:row.querySelector('select').value==='bot',level:$('difficulty').value}));state=newGame(config,preset);buildBoard();$('setup').close();render();};
-$('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Ra quân khi tung đôi hoặc cặp 1 và 6.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt.':'Không có lượt thêm.','Bảo hiểm ra quân chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi không có nước đi hợp lệ. Sau 5 lần không có nước đi, lần thứ 6 được bảo đảm ra quân nếu ô xuất phát hợp lệ, rồi tung tiếp. Ra quân thành công thì hết bảo hiểm suốt ván.','Đi theo tổng số nút, ngược chiều kim đồng hồ. Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.','Phải dừng đúng cửa chuồng. Lên các bậc theo thứ tự, cần mặt xúc xắc tương ứng.','Thắng khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};
+$('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Ra quân khi tung đôi hoặc cặp 1 và 6.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt.':'Không có lượt thêm.','Bảo hiểm ra quân chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi không có nước đi hợp lệ. Sau 5 lần không có nước đi, lần thứ 6 được bảo đảm ra quân nếu ô xuất phát hợp lệ, rồi tung tiếp. Ra quân thành công thì hết bảo hiểm suốt ván.','Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',
+ ...(r.dice===2?['Đi theo tổng hai viên. Khi ra đôi, chọn một ngựa đi một hoặc hai chặng bằng số trên mỗi viên. Đôi 1 có thể đá liên tiếp ở ô thứ nhất và thứ hai.']:[]),
+ r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.',r.dice===2?'Đến cửa chuồng bằng một viên hoặc tổng hai viên vừa đủ số ô còn lại.':'Phải dừng đúng cửa chuồng.',
+ 'Từ cửa chuồng, chọn bậc theo mặt một viên. Khi đã ở trong chuồng, chỉ chọn mặt cao hơn bậc đang đứng. Không cộng hai viên để leo chuồng.','Thắng khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};
 $('closeRules').onclick=()=>$('rulesDialog').close();$('rulesDialog').addEventListener('close',render);
 
 // Online rooms
@@ -247,8 +281,8 @@ function renderFront(){
  $('joinOtherLabel').hidden=!savedToken;
  if(!savedToken)$('joinOther').checked=false;
  const rejoin=savedToken&&!$('joinOther').checked;
- if(frontColor<0||taken.includes(frontColor))frontColor=availableColor(taken);
- colorPicker('onlineColors',frontColor,taken,i=>{frontColor=i;renderFront();});
+ if(!frontPicked||taken.includes(frontColor)){frontPicked=false;frontColor=availableColor(taken);}
+ colorPicker('onlineColors',frontColor,taken,i=>{frontPicked=true;frontColor=i;renderFront();});
  $('joinRoom').disabled=pending||frontRoom?.status==='closed'||(!rejoin&&(frontColor===-1||frontRoom?.status==='playing'||frontRoom?.status==='finished'));
  $('createRoom').disabled=pending||frontColor===-1;
 }
@@ -265,7 +299,7 @@ function watchFront(){
  }watchFront();},1800);
 }
 function showFront(code=''){
- frontRoom=null;frontColor=DEFAULT_COLOR;$('joinOther').checked=false;$('createRoom').hidden=!!code;$('onlineFront').hidden=false;$('lobby').hidden=true;$('onlineTitle').textContent=code?'Vào phòng '+code:'Chơi cùng bạn bè';$('joinCode').value=code;$('onlineName').value=cachedName();error();renderFront();showDialog();if(code)inspectCode(code);watchFront();
+ frontRoom=null;frontPicked=false;frontColor=DEFAULT_COLOR;$('joinOther').checked=false;$('createRoom').hidden=!!code;$('onlineFront').hidden=false;$('lobby').hidden=true;$('onlineTitle').textContent=code?'Vào phòng '+code:'Chơi cùng bạn bè';$('joinCode').value=code;$('onlineName').value=cachedName();error();renderFront();showDialog();if(code)inspectCode(code);watchFront();
 }
 function drawLobby(){
  if(!room)return;const me=room.players.find(p=>p.id===room.me),isHost=room.hostId===room.me,lobby=room.status==='lobby';
@@ -309,7 +343,7 @@ function accept(next){
      // Old rooms may contain events sent by the prior deployment.
      let motion=e.motion;
      if(!motion&&events.length===1&&previous.phase==='move'){
-       const move=legalMoves(previous).find(m=>m.horse===e.horse);
+       const move=resolveMove(previous,e);
        if(move&&previous.players[previous.turn].memberId===e.actor)motion=describeMove(previous,move,state);
      }
      if(motion)jobs.push({type:'move',motion,id:e.id,startAt:motion.captures?.length?captureStartAt(e):0});
