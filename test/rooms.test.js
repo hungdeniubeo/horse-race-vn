@@ -48,7 +48,9 @@ test('online mercy uses authoritative counter, release-only moves, and extra rol
  await c.call('start',{},code,a.token);const raw=await c.store.get(code),old=raw.version;raw.version++;
  raw.game.players[0].insuranceState='active';raw.game.players[0].releaseMisses=5;raw.game.players[0].horses[0]={zone:'track',progress:10};await c.store.update(raw,old);
  const ready=(await c.call('roll',{version:raw.version,dice:[6,6],mercyRelease:false},code,a.token)).room;
- assert.equal(ready.game.mercyRelease,true);assert.deepEqual(ready.game.dice,[2,2]);assert.equal(ready.events.at(-1).mercy,true);
+ assert.equal(ready.game.mercyRelease,true);assert.deepEqual(ready.game.dice,[2,3]);assert.equal(ready.events.at(-1).mercy,true);
+ assert.deepEqual(ready.events.at(-1).dice,[2,3]);
+ assert.deepEqual((await c.get(code,b.token)).room.game.lastRoll.dice,[2,3]);
  await assert.rejects(c.call('move',{version:ready.version,horse:0},code,a.token),{status:409});
  const moved=(await c.call('move',{version:ready.version,horse:1},code,a.token)).room;
  assert.equal(moved.game.turn,0);assert.equal(moved.game.phase,'roll');assert.equal(moved.game.players[0].releaseMisses,0);
@@ -180,4 +182,23 @@ test('the room honors short doubles and either home destination and rejects forg
   assert.deepEqual(room.game.players[0].horses[0],target);
   assert.deepEqual((await c.get(code,b.token)).room.game,room.game);
  }
+});
+
+test('online double two cannot coast past a single kick, even with a forged capture list',async()=>{
+ const c=ctx(()=>.2),{a,b,code}=await pair(c);
+ await c.call('start',{},code,a.token);
+ const raw=await c.store.get(code),v=raw.version++;
+ raw.game.players[0].horses[0]={zone:'track',progress:28};
+ raw.game.players[1].horses[0]={zone:'track',progress:2};
+ assert.ok(await c.store.update(raw,v));
+ const rolled=(await c.call('roll',{version:raw.version},code,a.token)).room;
+ assert.deepEqual(rolled.game.dice,[2,2]);
+ const move=progress=>c.call('move',{version:rolled.version,horse:0,kind:'track',progress,capture:[{player:1,horse:0},{player:1,horse:1}]},code,a.token);
+ await assert.rejects(move(32),{status:409});
+ const {room}=await move(30);
+ assert.equal(room.game.players[0].horses[0].progress,30);
+ assert.equal(room.events.at(-1).captures.length,1);
+ assert.equal(room.events.at(-1).motion.path.length,3);
+ assert.equal(room.game.turn,0);assert.equal(room.game.phase,'roll');
+ assert.deepEqual((await c.get(code,b.token)).room.game,room.game);
 });

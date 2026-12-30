@@ -167,14 +167,14 @@ function render(){
  $('modeLabel').textContent=(room?'Online · ':'')+state.rules.dice+' xúc xắc · '+state.rules.horses+' ngựa';
  const resolving=currentJob?.type==='roll'&&currentJob.revealed;
  const rollMessage=resolving?(currentJob.outcome==='reroll'?'Không có nước đi · tự động tung tiếp…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.mercy?'Bảo hiểm ra quân · chọn ngựa trong chuồng.':''):'';
- $('hint').textContent=playError||(over?'Ván đấu đã kết thúc.':busy?(currentJob?.type==='move'?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.mercyRelease?'Bảo hiểm ra quân! Chọn ngựa trong chuồng, sau đó được tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
+ $('hint').textContent=playError||(over?'Ván đấu đã kết thúc.':busy?(currentJob?.type==='move'?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
  const action=$('action');action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(currentJob?.type==='move'?'Đang di chuyển…':resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':'Chọn ngựa trên bàn';
  action.disabled=busy||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
  $('powerArea').hidden=!(state.phase==='roll'&&mine&&!busy);
  const showMercy=!over&&p.insuranceState==='active'&&p.horses.some(h=>h.zone==='yard');
  const mercy=$('mercyStatus');
  mercy.hidden=!showMercy;
- mercy.textContent=showMercy?(state.mercyRelease&&state.turn===p.id&&!busy?'Bảo hiểm ra quân đã kích hoạt':(p.releaseMisses||0)>=MERCY_MISSES?(releaseAvailable(state,p)?'Bảo hiểm sẵn sàng · lần tung kế tiếp':'Ô xuất quân đang bị chặn · giữ bảo hiểm'):'Bảo hiểm ra quân: '+(p.releaseMisses||0)+'/'+MERCY_MISSES):'';
+ mercy.textContent=showMercy?(state.mercyRelease&&state.turn===p.id?'Bảo hiểm ra quân · giữ nguyên số vừa tung':(p.releaseMisses||0)>=MERCY_MISSES?(releaseAvailable(state,p)?'Bảo hiểm sẵn sàng · lần tung kế tiếp':'Ô xuất quân đang bị chặn · giữ bảo hiểm'):'Bảo hiểm ra quân: '+(p.releaseMisses||0)+'/'+MERCY_MISSES):'';
  $('players').replaceChildren();
  state.players.forEach((pl)=>{
    const row=make('div','player-card'+(pl.id===p.id?' active':''),$('players'));css(row,COLORS[pl.color]);
@@ -232,7 +232,7 @@ async function runAnimation(){
  }
 }
 function resolveLocal(force){
- const result=resolveRolls(state,Math.random,force);state=result.state;
+ const result=resolveRolls(state,undefined,force);state=result.state;
  enqueue(result.rolls.map(roll=>({type:'roll',...roll})));
 }
 function startRoll(force=.35){
@@ -270,8 +270,8 @@ function openSetup(){clearTimeout(timer);$('setup').showModal();$('preset').valu
 $('count').onchange=seats;$('new').onclick=()=>{if(room){if(confirm('Rời chế độ online và trở về chơi trên máy?'))leave();}else openSetup();};$('closeSetup').onclick=()=>$('setup').close();
 $('setup').addEventListener('close',render);
 $('setupForm').onsubmit=e=>{e.preventDefault();clearTimeout(timer);stopAnimations();preset=$('preset').value;const config=[...$('seatSettings').children].map(row=>({color:Number(row.dataset.color),name:row.querySelector('input').value.trim()||COLORS[Number(row.dataset.color)].name,bot:row.querySelector('select').value==='bot',level:$('difficulty').value}));state=newGame(config,preset);buildBoard();$('setup').close();render();};
-$('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Ra quân khi tung đôi hoặc cặp 1 và 6.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt.':'Không có lượt thêm.','Bảo hiểm ra quân chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi không có nước đi hợp lệ. Sau 5 lần không có nước đi, lần thứ 6 được bảo đảm ra quân nếu ô xuất phát hợp lệ, rồi tung tiếp. Ra quân thành công thì hết bảo hiểm suốt ván.','Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',
- ...(r.dice===2?['Đi theo tổng hai viên. Khi ra đôi, chọn một ngựa đi một hoặc hai chặng bằng số trên mỗi viên. Đôi 1 có thể đá liên tiếp ở ô thứ nhất và thứ hai.']:[]),
+$('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Hai viên được gieo độc lập, mỗi mặt có cơ hội như nhau. Ra đôi hoặc cặp 1 và 6 được ra quân (8/36, khoảng 22,22%). Lực tung chỉ thay đổi hiệu ứng.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt.':'Không có lượt thêm.','Bảo hiểm ra quân chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi không có nước đi hợp lệ. Sau 5 lần kẹt, lần thứ 6 được ra quân nếu ô xuất phát hợp lệ, rồi tung tiếp. Bảo hiểm giữ nguyên mặt xúc xắc. Ra quân thành công thì hết bảo hiểm suốt ván.','Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',
+ ...(r.dice===2?['Đi theo tổng hai viên. Khi ra đôi, chọn một ngựa đi một hoặc hai chặng bằng số trên mỗi viên. Đá ở chặng đầu thì dừng, trừ khi chặng hai cũng đá được. Ví dụ đôi 2, nếu ô +2 có đối thủ và ô +4 trống thì dừng ở +2. Nếu cả hai ô có đối thủ thì được chọn đá một hoặc cả hai.']:[]),
  r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.',r.dice===2?'Đến cửa chuồng bằng một viên hoặc tổng hai viên vừa đủ số ô còn lại.':'Phải dừng đúng cửa chuồng.',
  'Từ cửa chuồng, chọn bậc theo mặt một viên. Khi đã ở trong chuồng, chỉ chọn mặt cao hơn bậc đang đứng. Không cộng hai viên để leo chuồng.','Thắng khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};
 $('closeRules').onclick=()=>$('rulesDialog').close();$('rulesDialog').addEventListener('close',render);

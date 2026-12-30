@@ -60,7 +60,7 @@ test('sixth personal roll after five failed release conditions guarantees releas
   s=resolveRolls(s,diceRng(2,4)).state;assert.equal(s.turn,0);
  }
  const result=resolveRolls(s,diceRng(2,5));s=result.state;
- assert.equal(result.rolls[0].mercy,true);assert.deepEqual(s.dice,[2,2]);assert.equal(s.mercyRelease,true);
+ assert.equal(result.rolls[0].mercy,true);assert.deepEqual(s.dice,[2,5]);assert.equal(s.mercyRelease,true);
  assert.ok(legalMoves(s).every(m=>m.kind==='release'));assert.equal(s.players[0].releaseMisses,5);
  s=applyMove(s,legalMoves(s)[1]);assert.equal(s.players[0].horses[1].zone,'track');assert.equal(s.players[0].releaseMisses,0);assert.equal(s.players[0].insuranceState,'done');
  assert.equal(s.turn,0);assert.equal(s.phase,'roll');assert.equal(s.mercyRelease,false);
@@ -83,9 +83,11 @@ test('mercy entitlement waits if the starting cell is occupied by own horse',()=
  r.state.players[0].horses[0].progress=10;r.state.phase='roll';r.state.dice=[];
  r=resolveRolls(r.state,diceRng(2,3));assert.equal(r.state.mercyRelease,true);
 });
-test('quick mode sixth failed roll is guaranteed one or six',()=>{
+test('quick mode insurance lets a horse out without changing a three',()=>{
  const s=newGame(seats,'quick');s.players[0].insuranceState='active';s.players[0].releaseMisses=5;
- const r=resolveRolls(s,diceRng(3));assert.equal(r.state.dice[0],1);assert.equal(r.state.mercyRelease,true);
+ const r=resolveRolls(s,diceRng(3));assert.deepEqual(r.state.dice,[3]);assert.equal(r.state.mercyRelease,true);
+ const moves=legalMoves(r.state);assert.deepEqual(moves.map(m=>m.kind),['release','release']);
+ assert.equal(applyMove(r.state,moves[0]).turn,0);
 });
 test('pathological reroll sequence is bounded and resumes automatically',()=>{
  const s=newGame(seats);s.players[0].horses=[1,2,3,4].map(step=>({zone:'home',step}));
@@ -201,4 +203,50 @@ test('old saved no-move turn becomes playable when the new rules permit a jump',
  const next=upgradeBoardState(s);assert.equal(next.phase,'move');
  assert.deepEqual(legalMoves(next).map(m=>m.step),[6,3]);assert.equal(s.phase,'pass');
  assert.equal(upgradeBoardState(next),next);
+});
+
+test('all 36 results are preserved regardless of force, bot or insurance',()=>{
+ for(const insured of [false,true])for(const bot of [false,true]){
+  let qualifying=0;
+  for(let a=1;a<=6;a++)for(let b=1;b<=6;b++){
+   const s=newGame(seats);
+   Object.assign(s.players[0],{bot,insuranceState:insured?'active':'pending',releaseMisses:insured?5:0});
+   const {state,rolls}=resolveRolls(s,diceRng(a,b),bot?1:0);
+   assert.deepEqual(rolls[0].dice,[a,b]);
+   assert.deepEqual(state.lastRoll.dice,[a,b]);
+   assert.equal(state.mercyRelease,insured);
+   const natural=a===b||a+b===7&&Math.min(a,b)===1;
+   assert.equal(legalMoves(state).length,insured||natural?4:0);
+   if(rolls[0].outcome==='move')qualifying++;
+  }
+  assert.equal(qualifying,insured?36:8);
+ }
+});
+test('all doubles stop at the first capture unless the next landing is also a capture',()=>{
+ for(let n=1;n<=6;n++){
+  const s=rolled(newGame(seats),[n,n]);
+  s.players[0].horses[0]={zone:'track',progress:28};
+  const theirs=s.players[1].horses;
+  const choices=()=>legalMoves(s).filter(m=>m.horse===0).map(m=>[m.progress-28,m.capture.length]);
+  theirs[0]={zone:'track',progress:n};
+  assert.deepEqual(choices(),[[n,1]]);
+  assert.equal(applyMove(s,{horse:0,kind:'track',progress:28+2*n}),s);
+  const after=applyMove(s,{horse:0});
+  assert.equal(after.players[1].horses[0].zone,'yard');
+  assert.equal(after.players[0].horses[0].progress,28+n);
+  assert.deepEqual(after.dice,[]);assert.equal(after.turn,0);assert.equal(after.phase,'roll');
+  theirs[1]={zone:'track',progress:2*n};
+  assert.deepEqual(choices(),[[2*n,2],[n,1]]);
+  theirs[0]={zone:'yard'};
+  assert.deepEqual(choices(),[[2*n,1],[n,0]]);
+ }
+});
+test('offline dice discard excess byte values and distribute accepted bytes evenly',t=>{
+ const source=[252,253,254,255,...Array.from({length:252},(_,i)=>i)];
+ t.mock.method(globalThis.crypto,'getRandomValues',arr=>{
+  assert.ok(source.length);arr[0]=source.shift();return arr;
+ });
+ const counts=[0,0,0,0,0,0],s=newGame(seats);
+ for(let i=0;i<126;i++)for(const face of rollDice(s).dice)counts[face-1]++;
+ assert.deepEqual(counts,[42,42,42,42,42,42]);assert.equal(source.length,0);
 });

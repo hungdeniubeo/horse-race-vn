@@ -16,6 +16,8 @@ function trackMove(state,p,h,index,to,release=false){
     const occ=occupants(state,globalSquare(p.color,n)).filter(o=>o.player!==p.id||o.horse!==index);
     if(n===halfway||n===to){
       if(occ.some(o=>o.player===p.id)||(!state.rules.capture&&occ.length))return null;
+      // A kick ends the move unless the same horse can kick again at the second landing.
+      if(n===to&&capture.length&&!occ.length)return null;
       capture.push(...occ);
       if(n===to)return {horse:index,kind:release?'release':'track',progress:to,capture};
     }else if(state.rules.blockPassing&&occ.length)return null;
@@ -28,7 +30,7 @@ export function legalMoves(state) {
   const moves=[];
   p.horses.forEach((h,i)=>{
     if(h.zone==='yard'){
-      if(canRelease(dice,r)){const m=trackMove(state,p,h,i,0,true);if(m)moves.push(m);}
+      if(state.mercyRelease||canRelease(dice,r)){const m=trackMove(state,p,h,i,0,true);if(m)moves.push(m);}
     } else if(h.zone==='track'&&h.progress<r.gateProgress){
       const remaining=r.gateProgress-h.progress,distances=new Set();
       if(sum<=remaining||!r.exactGate)distances.add(Math.min(sum,remaining));
@@ -83,17 +85,19 @@ const hasYard=p=>p.horses.some(h=>h.zone==='yard');
 export function releaseAvailable(s,p){
   return p.horses.some((h,i)=>h.zone==='yard'&&trackMove(s,p,h,i,0,true));
 }
-function guaranteedRelease(dice,r){
-  if(r.dice===1)return [dice[0]<=3?1:6];
-  // Keep a natural qualifying result; otherwise make a fair double from the
-  // first randomly drawn face. This is a declared house rule, never a client input.
-  return canRelease(dice,r)?dice:[dice[0],dice[0]];
+function rollFace(rng){
+  // Online rooms supply a uniform draw from Node's randomInt. Offline, discard
+  // the last four byte values so each face has exactly 42 possible inputs.
+  if(rng)return Math.min(6,Math.max(1,Math.floor(rng()*6)+1));
+  const byte=new Uint8Array(1);
+  do{globalThis.crypto.getRandomValues(byte);}while(byte[0]>=252);
+  return 1+byte[0]%6;
 }
-export function rollDice(state,rng=Math.random){
+export function rollDice(state,rng){
   if(state.phase!=='roll')return state;
   const s=structuredClone(state),p=s.players[s.turn],yard=hasYard(p);
   s.mercyRelease=false;
-  s.dice=Array.from({length:s.rules.dice},()=>Math.min(6,Math.max(1,Math.floor(rng()*6)+1)));
+  s.dice=Array.from({length:s.rules.dice},()=>rollFace(rng));
   s.phase='move';
   // Eligibility is decided exactly once, on this player's first roll.
   if(p.insuranceState==='pending'){
@@ -103,7 +107,7 @@ export function rollDice(state,rng=Math.random){
   if(!yard){p.insuranceState='done';p.releaseMisses=0;}
   else if(p.insuranceState==='active'){
     if(missesOf(p)>=MERCY_MISSES&&releaseAvailable(s,p)){
-      s.dice=guaranteedRelease(s.dice,s.rules);s.mercyRelease=true;
+      s.mercyRelease=true;
       p.releaseMisses=MERCY_MISSES;
     }else if(!legalMoves(s).length){
       p.releaseMisses=Math.min(MERCY_MISSES,missesOf(p)+1);
@@ -128,7 +132,7 @@ export function passTurn(state){
 // Server and offline use exactly the same resolution. A bounded batch protects
 // requests from pathological RNG/blocked boards. If the entire batch qualifies
 // without a move, leave a resumable pass; clients automatically continue it.
-export function resolveRolls(state,rng=Math.random,force=.4,maxRolls=6){
+export function resolveRolls(state,rng,force=.4,maxRolls=6){
   let s=state,rolls=[];
   if(s.phase==='pass'){
     const bonus=s.rules.bonusOnRelease&&canRelease(s.dice,s.rules);

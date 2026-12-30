@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.17.0**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.17.1**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 
@@ -63,13 +63,13 @@ Nếu cần thử nhiều người trên cùng trình duyệt, mở trang chủ 
 | Thắng khi ngựa đứng đủ ở bậc | 3, 4, 5, 6 | 5, 6 |
 
 - Thông thường, ngựa đi theo **tổng xúc xắc** trên đường chạy 56 ô gồm cả bốn ô góc sát trung tâm.
-- Khi **tung đôi**, chọn một ngựa đi một hoặc cả hai chặng bằng nhau. Với đôi 1, đi một ô để đá quân đầu hoặc đi hai ô để đá lần lượt hai quân ở hai ô liền nhau. Không chia lượt cho hai ngựa.
+- Khi **tung đôi**, chọn một ngựa đi một hoặc cả hai chặng bằng nhau. Nếu đá ở chặng đầu thì phải dừng, trừ khi chặng hai cũng có quân đối thủ để đá. Với đôi 2, chỉ có đối thủ ở +2 thì dừng tại +2. Có đối thủ ở cả +2 và +4 thì được chọn đá một hoặc cả hai. Nếu +2 trống, có thể đi đủ 4 ô khi đường thông. Không chia lượt cho hai ngựa.
 - **Không được nhảy qua** ngựa khác, kể cả ngựa của mình.
 - Dừng đúng ô đối thủ thì **đá ngựa đó về chuồng** (không được thêm lượt).
 - Đến **đúng cửa chuồng** bằng một viên hoặc tổng hai viên. Còn 4 ô thì 4 và 3 dùng viên 4, đôi 2 dùng tổng 4. Dừng tại cửa, chưa leo trong cùng nước.
 - Từ cửa, chọn bậc theo **một viên**. Ra 6 và 3 được chọn bậc 3 hoặc 6. Những lần sau, chỉ được chọn mặt cao hơn bậc hiện tại. Đang ở bậc 3 thì đôi 2 không lên được bậc 4. Vẫn áp dụng luật chặn quân.
 - Không có nước đi hợp lệ: hệ thống **tự động tung tiếp** nếu đủ điều kiện thêm lượt; nếu không, tự động chuyển sang người kế tiếp.
-- **Bảo hiểm ra quân:** chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi trong ván không có nước đi hợp lệ và còn ngựa trong chuồng. Mỗi người đếm riêng; sau 5 lần không có nước đi, lần 6 được bảo đảm kết quả ra quân nếu ô xuất phát hợp lệ. Chọn ngựa ra quân rồi nhận thêm lượt tung. Ngay khi ra quân thành công (tự nhiên hoặc bảo hiểm), quyền bảo hiểm hết hiệu lực suốt ván, kể cả khi bị đá về chuồng. Nếu ô xuất phát bị chặn, quyền bảo hiểm được giữ đến khi có thể ra quân. Ván lưu từ bản cũ giữ vị trí quân; tạo ván mới để dùng đầy đủ quy tắc bảo hiểm mới.
+- **Bảo hiểm ra quân:** chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi trong ván không có nước đi hợp lệ và còn ngựa trong chuồng. Mỗi người đếm riêng; sau 5 lần không có nước đi, lần 6 được quyền ra quân nếu ô xuất phát hợp lệ, bất kể số vừa tung. Bảo hiểm không thay đổi mặt xúc xắc. Chọn ngựa ra quân rồi nhận thêm lượt tung. Ngay khi ra quân thành công (tự nhiên hoặc bảo hiểm), quyền bảo hiểm hết hiệu lực suốt ván, kể cả khi bị đá về chuồng. Nếu ô xuất phát bị chặn, quyền bảo hiểm được giữ đến khi có thể ra quân. Ván lưu từ bản cũ giữ vị trí quân; tạo ván mới để dùng đầy đủ quy tắc bảo hiểm mới.
 - Sau khi tung, mọi ô đích hợp lệ phát sáng. Rê chuột hoặc focus vào ngựa để xem đường đi; có thể chọn ngựa hoặc ô đích nếu chỉ có một nước đi tới ô đó.
 
 ## 📦 Deploy Vercel
@@ -110,7 +110,7 @@ Thiếu Redis thì bản đã deploy vẫn chơi offline được, chỉ không 
 
 - **Đồ họa:** vẽ bằng WebGL, máy không hỗ trợ sẽ dùng bộ vẽ 3D bằng CPU.
 - **Online:** đồng bộ qua HTTP (khoảng 1,1 giây khi đang chơi), không dùng WebSocket.
-- **Công bằng:** xúc xắc, tự động xử lý lượt trống, bộ đếm bảo hiểm và nước đi hợp lệ đều do server tính. Lực tung chỉ ảnh hưởng hoạt ảnh. Luật bảo hiểm là điều kiện đặc biệt công khai; không lấy kết quả xúc xắc từ client.
+- **Công bằng:** xúc xắc, tự động xử lý lượt trống, bộ đếm bảo hiểm và nước đi hợp lệ đều do server tính. Mỗi viên được gieo độc lập. Có 6 cặp đôi và 2 cặp 1–6 hoặc 6–1 trong 36 kết quả đồng xác suất (22,22%). Lực tung chỉ ảnh hưởng hoạt ảnh. Luật bảo hiểm là điều kiện đặc biệt công khai; không lấy kết quả xúc xắc từ client.
 - **Chạy trên máy:** phòng online lưu trong bộ nhớ, tắt server là mất. Muốn dùng Redis, tạo `.env.local` theo `.env.example` rồi chạy `node --env-file=.env.local server.mjs`.
 
 </details>
