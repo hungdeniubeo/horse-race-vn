@@ -1,4 +1,4 @@
-# Cờ Cá Ngựa VN · v0.4
+# Cờ Cá Ngựa VN · v0.4.1
 Game cờ cá ngựa độc lập chạy trên trình duyệt. HTML/CSS/JavaScript, không cần thư viện bên ngoài.
 
 ## Chạy thử
