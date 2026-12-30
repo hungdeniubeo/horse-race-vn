@@ -2,28 +2,23 @@
 // the actual indexed equine mesh using one transparent WebGL canvas.
 import {GLScene,decodeHorse,mul,rx,ry,rz,radians,transformVec} from './webgl.js';
 import {flightPose} from './kick-motion.js';
-import {HORSE_MESH} from './horse-mesh.js';
 import {CLASSIC_MESH} from './classic-mesh.js';
-import {SOURCE_MESH} from './source-mesh.js';
 import {COLORS} from './board.js';
-import {PIECE_LAYOUT,MODEL_STYLES,HORSE_COLORS} from './model-config.js';
+import {PIECE_LAYOUT,CLASSIC_STYLE,HORSE_COLORS} from './model-config.js';
 import {YARD_YAW,hopPose} from './hop-motion.js';
 export {YARD_YAW,yawForStep,restYaw} from './hop-motion.js';
 export {HORSE_COLORS} from './model-config.js';
-// The supplied Board.tsx silhouette also serves as an accessible 2D fallback
-// and consistent color-picker icon. The playing pieces use the solid mesh.
-export const SOURCE_HORSE_PATH='M31 86 C30 72 37 64 41 53 C35 55 28 62 21 58 C15 54 17 46 22 43 C31 36 36 25 45 20 L42 6 L54 16 C71 17 82 32 81 52 C80 66 73 74 73 86 Z';
-const iconMarkup='<svg viewBox="8 1 85 101" xmlns="http://www.w3.org/2000/svg"><path d="'+SOURCE_HORSE_PATH+'" fill="currentColor" stroke="var(--piece-edge)" stroke-width="3.5" stroke-linejoin="round"/><path d="M58 20 C70 26 75 40 72 56" fill="none" stroke="var(--piece-edge)" stroke-width="4.5" stroke-linecap="round"/><rect x="20" y="84" width="62" height="12" rx="6" fill="currentColor" stroke="var(--piece-edge)" stroke-width="3.5"/><circle cx="44" cy="31" r="3.2" fill="#fff9e9"/></svg>';
-
-export function makeHorseArt(color){
+// Flat emblem for the navigation and profile controls only.
+const iconMarkup='<svg viewBox="0 0 48 52" aria-hidden="true"><path fill="currentColor" stroke="var(--piece-edge)" stroke-width="2" stroke-linejoin="round" d="M11 43Q10 32 21 23L12 27Q8 29 5 24L17 9L15 3L24 8C38 10 43 26 38 43Z"/><path stroke="var(--piece-edge)" fill="none" stroke-width="2.4" stroke-linecap="round" d="M27 12Q36 18 35 30"/><rect x="8" y="41" width="33" height="7" rx="3" fill="currentColor" stroke="var(--piece-edge)" stroke-width="2"/><circle cx="18" cy="15" r="1.6" fill="#fff6e2"/></svg>';
+export function makeHorseArt(color,boardPiece=false){
  const el=document.createElement('span');
- el.className='horse-art';el.innerHTML=iconMarkup;el.style?.setProperty('--team',COLORS[color]?.hex||COLORS[0].hex);el.setAttribute('data-model-color',String(color));el.setAttribute('aria-hidden','true');
+ el.className='horse-art';if(!boardPiece)el.innerHTML=iconMarkup;el.style?.setProperty('--team',COLORS[color]?.hex||COLORS[0].hex);el.setAttribute('data-model-color',String(color));el.setAttribute('aria-hidden','true');
  return el;
 }
 // Keep the profile legible when moving directly up/down the board. This is
 // a visual-only camera bias, not a change to the movement direction.
-export function profileYaw(yaw,bias=MODEL_STYLES.source.profileBias){return yaw+bias*Math.sin(yaw);}
-const meshes=new Map();const controllers=new WeakMap();
+export function profileYaw(yaw,bias=CLASSIC_STYLE.profileBias){return yaw+bias*Math.sin(yaw);}
+const controllers=new WeakMap();
 // The base of each sculpt, not its bounding box, is the physical contact
 // point. Center that point on the square at every angle and during hops.
 export function meshFoot(mesh){
@@ -36,13 +31,8 @@ export function groundedOrigin(footX,footY,scale,rotation,foot){
  const [x,y]=transformVec(rotation,foot);
  return {x:footX-x*scale,y:footY+y*scale};
 }
-function modelFor(style){
- if(!meshes.has(style)){
-  const mesh=decodeHorse(style==='source'?SOURCE_MESH:style==='classic'?CLASSIC_MESH:HORSE_MESH);
-  meshes.set(style,{mesh,foot:meshFoot(mesh)});
- }
- return meshes.get(style);
-}
+const mesh=decodeHorse(CLASSIC_MESH),foot=meshFoot(mesh);
+const camera=rx(radians(PIECE_LAYOUT.cameraPitch));
 function canvas(cls){
  const el=document.createElement('canvas');el.className=cls;el.setAttribute('aria-hidden','true');return el;
 }
@@ -59,30 +49,19 @@ function drawShadows(layer,r,models,settings){
   ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
  }
 }
-export function attachHorseBoard(board){
-// Keep stationary hit areas and animated widths in sync with one setting.
- for(const [key,value] of Object.entries({'--track-piece-width':PIECE_LAYOUT.trackWidth,'--yard-piece-width':PIECE_LAYOUT.yardWidth,'--track-art-width':PIECE_LAYOUT.trackArtWidth,'--track-art-height':PIECE_LAYOUT.trackArtHeight,'--yard-art-width':PIECE_LAYOUT.yardArtWidth,'--yard-art-height':PIECE_LAYOUT.yardArtHeight}))board.style.setProperty(key,value+'%');
- let ctl=controllers.get(board);
- if(ctl){board.append(ctl.shadow,ctl.canvas);ctl.signature='';return ctl;}
- const shadow=canvas('board-shadow'),layer=canvas('board-mesh');board.append(shadow,layer);const scene=new GLScene(layer);
- ctl={canvas:layer,shadow,scene,signature:''};controllers.set(board,ctl);
- function paint(){
-  if(document.hidden||!board.isConnected){ctl.signature='';requestAnimationFrame(paint);return;}
-  const svgMode=board.dataset.pieceStyle==='svg';
-  board.classList.toggle('webgl-ready',scene.ready&&!svgMode);
-  if(svgMode){ctl.signature='';requestAnimationFrame(paint);return;}
-  if(!scene.ready){requestAnimationFrame(paint);return;}
-  const r=layer.getBoundingClientRect(),models=[],style=['full','classic'].includes(board.dataset.pieceStyle)?board.dataset.pieceStyle:'source';const settings=MODEL_STYLES[style],{mesh,foot}=modelFor(style);
-  for(const node of board.querySelectorAll('.horse > .horse-art')){
-   const token=node.parentElement;
+function poses(tokens,r){
+ const models=[],settings=CLASSIC_STYLE;
+  for(const token of tokens){
+   const node=token.firstElementChild;
    if(token.classList.contains('motion-hidden'))continue;
    const box=token.getBoundingClientRect(),c=Number(node.getAttribute('data-model-color'))||0;
    if(!box.width||!box.height)continue;
    let yaw=Number(token.getAttribute('data-yaw')??YARD_YAW),tilt=0,lift=0,yardWeight=token.classList.contains('yardpiece')?1:0;
    if(token.classList.contains('motion-ghost')){
-    const a=token.getAnimations?.()[0];
+    const a=token.motionAnimation;
     const p=a?.effect?.getComputedTiming()?.progress??0;
-    if(token.flight){({yaw,tilt,lift,yardWeight}=flightPose(token.flight,p));}
+    if(token.settling){lift=token.settling*Math.sin(Math.PI*p);}
+    else if(token.flight){({yaw,tilt,lift,yardWeight}=flightPose(token.flight,p));}
     else if(token.recoil){
      tilt=token.recoil.direction*.34*Math.sin(2*Math.PI*p)*(1-p);
      lift=token.recoil.height*Math.sin(Math.PI*Math.max(0,(p-.18)/.82));
@@ -91,20 +70,65 @@ export function attachHorseBoard(board){
    }
    const size=Math.min(box.width,box.height),scale=size*(settings.scale+(settings.yardScale-settings.scale)*yardWeight);
    const footX=box.left-r.left+box.width/2,footY=box.top-r.top+box.height/2+size*(.09+.22*yardWeight);
-   const rotation=mul(mul(rx(radians(PIECE_LAYOUT.cameraPitch)),ry(profileYaw(yaw,settings.profileBias))),rz(tilt));
+   const rotation=mul(mul(camera,ry(profileYaw(yaw,settings.profileBias))),rz(tilt));
    const origin=groundedOrigin(footX,footY,scale,rotation,foot);
    models.push({...origin,footX,footY,scale,c,rotation,lift,glow:token.classList.contains('valid')?1:0,z:+(token.style.zIndex||0)|| (token.classList.contains('motion-ghost')?50:5)});
   }
   models.sort((a,b)=>a.z-b.z||a.y-b.y);
-  const sig=JSON.stringify([scene.generation,r.width,r.height,style,models]);
-  if(sig!==ctl.signature){
-   ctl.signature=sig;
-   if(scene.begin()){
-    drawShadows(shadow,r,models,settings);
-    for(const m of models)scene.draw('horse-'+style,mesh,{...m,color:HORSE_COLORS[m.c]||HORSE_COLORS[0],highlight:m.glow});
-   }
-  }
-  requestAnimationFrame(paint);
+ return models;
+}
+export function attachHorseBoard(board){
+ for(const [key,value] of Object.entries({'--track-piece-width':PIECE_LAYOUT.trackWidth,'--yard-piece-width':PIECE_LAYOUT.yardWidth}))board.style.setProperty(key,value+'%');
+ const previous=controllers.get(board);
+ if(previous){board.append(...previous.layers);previous.refresh();return previous;}
+ // One GPU context. Snapshot stationary geometry only when its layout changes.
+ const shadow=canvas('board-shadow'),parked=canvas('board-mesh parked'),movingShadow=canvas('board-shadow moving'),layer=canvas('board-mesh moving');
+ const layers=[shadow,parked,movingShadow,layer];board.append(...layers);
+ const scene=new GLScene(layer),ctx=parked.getContext('2d');
+ let dirty=true,frame=0;
+ function schedule(){
+  if(!frame&&!document.hidden)frame=requestAnimationFrame(paint);
  }
- requestAnimationFrame(paint);return ctl;
+ function refresh(){dirty=true;schedule();}
+ function draw(models){
+  if(!scene.begin())return;
+  for(const m of models)scene.draw('classic',mesh,{...m,color:HORSE_COLORS[m.c],highlight:m.glow});
+ }
+ function paint(){
+  frame=0;
+  if(document.hidden||!board.isConnected||!scene.ready)return;
+  const r=layer.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  const ghosts=board.querySelectorAll('.motion-ghost');
+  if(dirty){
+   const still=poses(board.querySelectorAll('button.horse:not(.motion-hidden)'),r);
+   drawShadows(shadow,r,still,CLASSIC_STYLE);
+   draw(still);
+   const image=scene.cpuCanvas||layer;
+   if(parked.width!==image.width)parked.width=image.width;
+   if(parked.height!==image.height)parked.height=image.height;
+   ctx.clearRect(0,0,parked.width,parked.height);ctx.drawImage(image,0,0);
+   dirty=false;
+  }
+  const moving=poses(ghosts,r);
+  drawShadows(movingShadow,r,moving,CLASSIC_STYLE);
+  draw(moving);
+  if(ghosts.length)schedule();
+ }
+ // Ignore preview markers, particles and CSS animations on the surrounding UI.
+ new MutationObserver(changes=>{
+  for(const change of changes){
+   if(change.type==='childList'){
+    for(const node of [...change.addedNodes,...change.removedNodes]){
+     if(node.matches?.('button.horse')){refresh();return;}
+     if(node.matches?.('.motion-ghost'))schedule();
+    }
+   }else if(change.target.matches('button.horse')){refresh();return;}
+  }
+ }).observe(board,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','data-yaw']});
+ new ResizeObserver(refresh).observe(board);
+ document.addEventListener('visibilitychange',refresh);
+ layer.addEventListener('webglcontextrestored',refresh);
+ layer.addEventListener('webglcontextlost',refresh);
+ const ctl={layers,refresh};controllers.set(board,ctl);refresh();return ctl;
 }

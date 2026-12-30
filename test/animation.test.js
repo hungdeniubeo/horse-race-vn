@@ -34,7 +34,7 @@ test('capture animation performs all hops before impact and returns victim after
 
 test('continuous hop timeline lands at each real square and arcs up between them',()=>{
  const path=[[8,4],[8,5],[8,6],[9,6],[10,6]].map(frame),timeline=hopTimeline({kind:'track',color:0,path},42);
- assert.equal(timeline.duration,700);assert.equal(timeline.frames.length,33);
+ assert.equal(timeline.duration,700);assert.equal(timeline.frames.length,65);
  for(let i=0;i<=4;i++){const pose=hopPose(timeline,i/4);assert.ok(Math.abs(pose.lift)<1e-8);assert.ok(Math.abs(pose.tilt)<1e-8);}
  for(let i=0;i<4;i++)assert.ok(hopPose(timeline,(i+.5)/4).lift>12);
 });
@@ -105,4 +105,18 @@ test('aborting a scheduled online kick removes its warning and all pieces withou
  controller.abort();await job;
  assert.equal(calls.length,0);assert.equal(board.children.length,0);
  assert.equal(board.dataset.lastCaptureId,undefined);
+});
+
+test('release and top-rank animations arrive at their rotated tile and clear on abort',async()=>{
+ const {milestoneExample}=await import('../src/kick-demo.js');
+ const {viewPosition}=await import('../src/view.js');
+ for(const home of [false,true])for(let turns=0;turns<4;turns++){
+  const {motion}=milestoneExample(home),{board}=mockBoard(),controller=new AbortController();
+  await playMotion(board,motion,controller.signal,turns);
+  const effect=board.children.find(e=>e.className==='milestone'),[r,c]=viewPosition(motion.to.position,turns);
+  assert.equal(effect.style.left,((c+.5)/15*100)+'%');
+  assert.equal(effect.style.top,((r+.5)/15*100)+'%');
+  assert.equal(effect.innerHTML.includes('crown'),home);
+  controller.abort();assert.equal(board.children.length,0);
+ }
 });

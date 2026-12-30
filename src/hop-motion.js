@@ -31,19 +31,26 @@ const widthOf=frame=>frame.zone==='yard'?YARD_WIDTH:TRACK_WIDTH;
 export const motionTransform=(lift=0,scale=1)=>'translate(-50%, -50%) translateY('+lift+'px) scale('+scale+')';
 export function hopTimeline(motion,cell=44,turns=0,strike=false){
  const path=motion.path.map(frame=>({...frame,position:viewPosition(frame.position,turns)})),segments=Math.max(0,path.length-1);
- const duration=motion.kind==='release'?390:motion.kind==='home'?245:175;
- const height=cell*(motion.kind==='release' ? .68 : motion.kind==='home' ? .38 : .32);
+ const duration=motion.kind==='release'?450:motion.kind==='home'?218:175;
+ const height=cell*(motion.kind==='release' ? 1.02 : motion.kind==='home' ? .41 : .34);
  const directions=Array.from({length:segments},(_,i)=>yawForStep(path[i].position,path[i+1].position));
  const initial=restYaw(motion.path[0],motion.color,turns),final=restYaw(motion.path.at(-1),motion.color,turns);
  const finalHeight=strike?Math.max(height,Math.min(cell*.69,(path.at(-1).position[0]+.22)*cell)):height;
  const frames=[];
  // These samples approximate a smooth sine arc without enlarging/squashing
  // the physical figurine. Horizontal velocity stays almost constant.
- const samples=[0,.125,.25,.375,.5,.625,.75,.875,1];
+ const samples=Array.from({length:17},(_,i)=>i/16);
  for(let i=0;i<segments;i++)for(const t of samples){
   if(i&&t===0)continue;
-  const a=path[i],b=path[i+1],s=t-.07*Math.sin(2*Math.PI*t)/(2*Math.PI);
-  const r=a.position[0]+(b.position[0]-a.position[0])*s,c=a.position[1]+(b.position[1]-a.position[1])*s;
+  const a=path[i],b=path[i+1],s=motion.kind==='release'?smooth(t):t;
+  // Keep forward velocity between contacts and ease through the corners.
+  const coordinate=axis=>{
+   const u=a.position[axis],v=b.position[axis];
+   if(motion.kind==='release')return u+(v-u)*s;
+   const prev=path[i-1]?.position[axis]??(2*u-v),next=path[i+2]?.position[axis]??(2*v-u);
+   return u+(v-u)*smooth(t)+.5*t*(1-t)*((v-prev)*(1-t)-(next-u)*t);
+  };
+  const r=coordinate(0),c=coordinate(1);
   const lift=t===0||t===1?0:-(i===segments-1?finalHeight:height)*Math.pow(Math.sin(Math.PI*t),1.28);
   const width=widthOf(a)+(widthOf(b)-widthOf(a))*s;
   frames.push({left:pct(c),top:pct(r),width:width+'%',transform:motionTransform(lift),offset:(i+t)/segments});
@@ -57,7 +64,8 @@ export function hopPose(timeline,progress){
  const phase=p*segments,i=Math.min(segments-1,Math.floor(phase)),t=phase-i;
  const dir=directions[i];let yaw=dir;
  // Blend across the last/first 20% around each contact so a corner never snaps.
- if(t<.20)yaw=i===0?turn(initial,dir,t/.20):turn(directions[i-1],dir,(t+.20)/.40);
+ if(timeline.release)yaw=turn(initial,final,t);
+ else if(t<.20)yaw=i===0?turn(initial,dir,t/.20):turn(directions[i-1],dir,(t+.20)/.40);
  else if(t>.80)yaw=i===segments-1?turn(dir,final,(t-.80)/.20):turn(dir,directions[i+1],(t-.80)/.40);
  const last=i===segments-1;
  return {yaw,tilt:-Math.sin(2*Math.PI*t)*(last&&timeline.strike ? .26 : .065),lift:(last?timeline.finalHeight:timeline.height)*Math.pow(Math.sin(Math.PI*t),1.28)};

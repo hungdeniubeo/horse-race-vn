@@ -28,3 +28,9 @@ export function upgradeLocalDefault(state){
   return {...p,color,name:automaticName?'Máy '+COLORS[color].name:p.name};
  })};
 }
+
+export function turnTitle(name,over=false){
+ const title=over?name+' thắng!':'Tới lượt '+(name==='Bạn'?'bạn':name);
+ const length=Array.from(title).length;
+ return {title,size:length>24?'long':length>16?'medium':'short'};
+}

@@ -48,9 +48,9 @@ float pips(vec3 p){
  else {q=p.xz;n=p.y>0.0?3.0:4.0;}
  float d=4.0;
  if(n==1.0 || n==3.0 || n==5.0)d=pip(q,vec2(0.0));
- if(n>=2.0){d=min(d,pip(q,vec2(-.39,.39)));d=min(d,pip(q,vec2(.39,-.39)));}
- if(n>=4.0){d=min(d,pip(q,vec2(.39,.39)));d=min(d,pip(q,vec2(-.39,-.39)));}
- if(n==6.0){d=min(d,pip(q,vec2(-.39,0.0)));d=min(d,pip(q,vec2(.39,0.0)));}
+ if(n>=2.0){d=min(d,pip(q,vec2(-.47,.47)));d=min(d,pip(q,vec2(.47,-.47)));}
+ if(n>=4.0){d=min(d,pip(q,vec2(.47,.47)));d=min(d,pip(q,vec2(-.47,-.47)));}
+ if(n==6.0){d=min(d,pip(q,vec2(-.47,0.0)));d=min(d,pip(q,vec2(.47,0.0)));}
  return d;
 }
 void main(){
@@ -59,21 +59,24 @@ void main(){
  float gloss=45.0;float shine=.36;
  if(uKind>.5){
    float d=pips(vLocal);
-   float inPip=1.0-smoothstep(.111,.129,d);
-   float lip=(1.0-smoothstep(.14,.166,d))*(1.0-inPip);
+   bool ace=vLocal.z>0.88;
+   float inPip=1.0-(ace?smoothstep(.208,.234,d):smoothstep(.145,.165,d));
+   float lip=(1.0-smoothstep(.164,.19,d))*(1.0-inPip);
    color=mix(vec3(.985,.969,.925),vec3(.66,.62,.54),lip*.53);
-   color=mix(color,vec3(.075,.077,.074),inPip);
+   color=mix(color,ace?vec3(.80,.085,.10):vec3(.13,.08,.055),inPip);
    gloss=65.0;shine=mix(.28,.08,inPip);
  }else{
-   if(vPart>.5 && vPart<1.5)color*=.88;
-   if(vPart>1.5 && vPart<2.5){color*=.94;gloss=60.0;shine=.40;}
-   if(vPart>2.5){color*=.45;shine=.09;}
+   if(vPart>.5 && vPart<1.5)color*=.80;
+   if(vPart>1.5 && vPart<2.5){color*=.92;gloss=64.0;shine=.44;
+    float edge=1.0-smoothstep(.012,.032,abs(vLocal.y+.89));
+    color=mix(color,vec3(1.,.80,.42),.52*edge);}
+   if(vPart>2.5){color=vec3(.16,.08,.055);shine=.56;}
  }
  vec3 L=normalize(vec3(-.57,.78,.70));vec3 L2=normalize(vec3(.83,.32,-.32));
- float lit=(uKind>.5 ? .61 : .50)+.54*max(dot(n,L),0.0)+.20*max(dot(n,L2),0.0);
+ float lit=(uKind>.5 ? .66 : .52)+.54*max(dot(n,L),0.0)+.20*max(dot(n,L2),0.0);
  float spec=shine*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.0),gloss);
  float spec2=.12*pow(max(dot(n,normalize(L2+vec3(0.,0.,1.))),0.0),24.0);
- float rim=pow(1.0-max(n.z,0.0),3.0)*.08;
+ float rim=pow(1.0-max(n.z,0.0),3.0)*.105;
  vec3 rgb=color*lit+vec3(1.0,.96,.89)*(spec+spec2+rim);
  if(uHighlight>.5)rgb+=vec3(.12,.09,.015)*pow(1.0-max(n.z,0.0),2.0);
  gl_FragColor=vec4(clamp(rgb,0.0,1.0),uOpacity);

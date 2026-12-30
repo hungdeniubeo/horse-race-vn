@@ -9,13 +9,13 @@
 <header class="top"><div class="brand"><span class="brand-mark" id="brandArt"></span><div><strong>Cờ Cá Ngựa</strong><small>HORSE RACE VN</small></div></div><div class="head-actions"><button id="sound" class="outline icon-btn" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh">🔊</button><button id="onlineButton" class="outline online-btn">Chơi online</button><button id="new" class="outline">Ván mới</button></div></header>
 <main>
 <section class="play-area">
-<div class="board-head"><div><span class="eyebrow">BÀN CHƠI</span><h1>Đường đua về nhà</h1></div><div class="board-options"><label class="piece-style-label" for="pieceStyle">Quân cờ<select id="pieceStyle"><option value="source">Mẫu mới · 3D</option><option value="svg">Mẫu gốc · 2D</option><option value="classic">Truyền thống</option><option value="full">Nguyên thân</option></select></label><span id="round" class="pill">Vòng 1</span></div></div>
+<div class="board-head"><h1>Bàn cờ</h1><span id="round" class="pill">Vòng 1</span></div>
 <div id="board" class="board" aria-label="Bàn cờ cá ngựa"></div>
 <div id="moveChoices" class="move-choices" role="group" aria-label="Chọn điểm đến" hidden></div>
 <div class="board-foot"><span><i class="dot"></i> Ngựa có viền sáng là nước đi hợp lệ</span><button id="rulesButton" class="text-button">Xem luật chơi</button></div>
 </section>
 <aside class="side">
-<div class="turn-card" id="turnCard"><div id="turnLabel" class="eyebrow">ĐẾN LƯỢT</div><div class="turn-title" id="turnName">Người chơi</div><div id="dice" class="dice" aria-label="Xúc xắc"></div><div id="powerArea" class="power-area" hidden><div><span>LỰC TUNG</span><span id="powerPercent">0%</span></div><div class="power-track"><div id="powerBar"></div></div></div><div id="mercyStatus" class="mercy-status" hidden></div><div id="hint" aria-live="polite">Tung xúc xắc để bắt đầu.</div><button class="primary" id="action">Tung xúc xắc</button></div>
+<div class="turn-card" id="turnCard"><div class="turn-title" role="status"><span id="turnName">Tới lượt bạn</span></div><div id="dice" class="dice" aria-label="Xúc xắc"></div><div id="powerArea" class="power-area" hidden><div><span>LỰC TUNG</span><span id="powerPercent">0%</span></div><div class="power-track"><div id="powerBar"></div></div></div><div id="mercyStatus" class="mercy-status" hidden></div><div id="hint" aria-live="polite">Tung xúc xắc để bắt đầu.</div><button class="primary" id="action">Tung xúc xắc</button></div>
 <section class="panel"><div class="section-title"><h2>Người chơi</h2><span id="modeLabel"></span></div><div id="players"></div></section>
 <section class="panel log"><div class="section-title"><h2>Nhật ký ván</h2></div><div id="log"></div></section>
 </aside>
@@ -25,7 +25,7 @@
 <label>Số người chơi<select id="count"><option value="2">2 người</option><option value="3">3 người</option><option value="4" selected>4 người</option></select></label>
 <label>Độ khó máy<select id="difficulty"><option value="easy">Dễ</option><option value="medium" selected>Vừa</option><option value="hard">Khó</option></select></label>
 <div id="seatSettings"></div><button type="submit" class="primary">Bắt đầu ván</button></form></dialog>
-<dialog id="rulesDialog"><div class="dialog-head"><h2>Luật đang áp dụng</h2><button class="close" id="closeRules" aria-label="Đóng">×</button></div><div id="ruleText"></div><a class="demo-link" href="?demo=kick" target="_blank" rel="noopener">Thử đá một quân hoặc đá đôi ↗</a></dialog>
+<dialog id="rulesDialog"><div class="dialog-head"><h2>Luật đang áp dụng</h2><button class="close" id="closeRules" aria-label="Đóng">×</button></div><div id="ruleText"></div><a class="demo-link" href="?demo=kick" target="_blank" rel="noopener">Thử ra quân, đá ngựa và lên chuồng ↗</a></dialog>
 <dialog id="onlineDialog">
   <div class="dialog-head"><div><span class="eyebrow">MULTIPLAYER</span><h2 id="onlineTitle">Chơi cùng bạn bè</h2></div><button type="button" class="close" id="onlineClose" aria-label="Đóng">×</button></div>
   <div id="onlineFront"><p class="muted">Tạo phòng hoặc nhập mã phòng. Màu đã được người vào trước chọn sẽ khóa.</p><label>Tên của bạn<input id="onlineName" maxlength="25" placeholder="Tên hiển thị" autocomplete="nickname"></label><label>Chọn màu ngựa</label><div id="onlineColors" class="color-picker"></div><button id="createRoom" class="primary">Tạo phòng online</button><div class="join-row"><input id="joinCode" maxlength="6" placeholder="MÃ PHÒNG" aria-label="Mã phòng"><button id="joinRoom" class="outline">Vào phòng</button></div><label id="joinOtherLabel" class="join-other" hidden><input type="checkbox" id="joinOther"> Vào bằng người chơi khác trên tab này</label></div>

@@ -13,3 +13,11 @@ export function kickExample(double){
  const after=applyMove(before,move);
  return {before,after,motion:describeMove(before,move,after)};
 }
+
+export function milestoneExample(home){
+ const before=newGame(localSeats());before.phase='move';before.dice=[6,6];
+ if(home)before.players[0].horses[0]={zone:'track',progress:before.rules.gateProgress};
+ const move=legalMoves(before).find(m=>m.horse===0&&m.kind===(home?'home':'release'));
+ const after=applyMove(before,move);
+ return {before,after,motion:describeMove(before,move,after)};
+}
