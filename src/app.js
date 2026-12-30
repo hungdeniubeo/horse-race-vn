@@ -1,5 +1,5 @@
 import {COLORS,TRACK,LANE,position,SEGMENT_LENGTH} from './board.js';
-import {turnTitle,DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,viewArrow,localSeats,availableColor,upgradeLocalDefault} from './view.js';
+import {turnTitle,DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,localSeats,availableColor,upgradeLocalDefault} from './view.js';
 import {newGame,legalMoves,resolveMove,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
@@ -40,7 +40,7 @@ function buildBoard(){
  });
  TRACK.forEach((pos,i)=>{
    const team=Math.floor(i/SEGMENT_LENGTH),start=i%SEGMENT_LENGTH===0,gate=i%SEGMENT_LENGTH===SEGMENT_LENGTH-1;
-   const cell=make('div','tile'+(start?' start':gate?' gate':''),board,start?viewArrow(team,turns):'');place(cell,...viewPosition(pos,turns));css(cell,COLORS[team]);
+   const cell=make('div','tile'+(start?' start':gate?' gate':''),board);place(cell,...viewPosition(pos,turns));css(cell,COLORS[team]);
    if(start)cell.title='Ô xuất chuồng '+COLORS[team].name;
    if(gate)cell.title='Cửa chuồng '+COLORS[(team+1)%COLORS.length].name;
  });
@@ -183,7 +183,7 @@ function render(){
    if(pl.insuranceState==='active')make('small','player-insurance',info,'Bảo hiểm '+pl.releaseMisses+'/'+MERCY_MISSES);
    const prog=make('div','progress',row);for(let i=0;i<state.rules.horses;i++)make('span',i<home?'done':'',prog);
  });
- $('log').replaceChildren();state.log.forEach(s=>make('p','',$('log'),s));
+
  if(!busy&&room?.status!=='lobby'){
    const turnKey=(room?.code||'local')+':'+state.turn;
    if(lastTurn!==null&&turnKey!==lastTurn)turnEffect($('turnCard'));lastTurn=turnKey;
@@ -420,6 +420,7 @@ async function restore(){
 }
 function setupKickDemo(){
  document.body.classList.add('kick-demo');
+ document.querySelector('.board-head').append($('round'));
  $('round').textContent='Đôi 2';
  document.querySelector('h1').textContent='Bàn chơi thử';
  $('new').hidden=true;
@@ -431,7 +432,8 @@ function setupKickDemo(){
  const double=make('button','primary',controls,'Đá đôi');
  const release=make('button','outline',controls,'Ra quân');
  const home=make('button','outline',controls,'Lên bậc 6');
- const buttons=[single,double,release,home];
+ const strike=make('button','outline launch-example',controls,'Ra quân đá ngay');
+ const buttons=[single,double,release,home,strike];
  const caption=make('p','demo-caption',controls,'Chọn đi 2 hoặc 4 ô để xem ngựa đỏ ra đòn.');
  caption.setAttribute('role','status');
  state=kickExample(false).before;
@@ -440,10 +442,10 @@ function setupKickDemo(){
   if(busy)return;
   unlockSound();busy=true;buttons.forEach(button=>button.disabled=true);
   $('round').textContent=kind==='kick'?'Đôi 2':'Đôi 6';
-  const {before,after,motion}=kind==='kick'?kickExample(both):milestoneExample(kind==='home');
+  const {before,after,motion}=kind==='kick'?kickExample(both):milestoneExample(kind==='home',kind==='strike');
   const controller=new AbortController();
   state=before;currentJob={type:'move',motion};renderHorses();
-  caption.textContent=kind==='release'?'Đỏ ra quân!':kind==='home'?'Đỏ từ cửa chuồng lên bậc 6!':both?'Đỏ đi 4 ô, đá xanh dương rồi đá vàng!':'Đỏ đi 2 ô, đá xanh dương!';
+  caption.textContent=kind==='strike'?'Đỏ ra quân, đá vàng về chuồng!':kind==='release'?'Đỏ ra quân!':kind==='home'?'Đỏ từ cửa chuồng lên bậc 6!':both?'Đỏ đi 4 ô, đá xanh dương rồi đá vàng!':'Đỏ đi 2 ô, đá xanh dương!';
   try{
    await playMotion($('board'),motion,controller.signal,turnsForView(),{startAt:Date.now()+420});
   }finally{
@@ -452,7 +454,8 @@ function setupKickDemo(){
   }
  };
  single.onclick=()=>play(false);double.onclick=()=>play(true);
- release.onclick=()=>play(false,'release');home.onclick=()=>play(false,'home');
+ release.onclick=()=>play(false,'release');
+ strike.onclick=()=>play(false,'strike');home.onclick=()=>play(false,'home');
 }
 if(demo)setupKickDemo();
 else{buildBoard();render();restore();}

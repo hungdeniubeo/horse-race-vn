@@ -9,15 +9,14 @@
 <header class="top"><div class="brand"><span class="brand-mark" id="brandArt"></span><div><strong>Cờ Cá Ngựa</strong><small>HORSE RACE VN</small></div></div><div class="head-actions"><button id="sound" class="outline icon-btn" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh">🔊</button><button id="onlineButton" class="outline online-btn">Chơi online</button><button id="new" class="outline">Ván mới</button></div></header>
 <main>
 <section class="play-area">
-<div class="board-head"><h1>Bàn cờ</h1><span id="round" class="pill">Vòng 1</span></div>
+<div class="board-head"><h1>Bàn cờ</h1></div>
 <div id="board" class="board" aria-label="Bàn cờ cá ngựa"></div>
 <div id="moveChoices" class="move-choices" role="group" aria-label="Chọn điểm đến" hidden></div>
-<div class="board-foot"><span><i class="dot"></i> Ngựa có viền sáng là nước đi hợp lệ</span><button id="rulesButton" class="text-button">Xem luật chơi</button></div>
+<div class="board-foot"><span id="round" class="pill">Vòng 1</span><span class="legend"><i class="dot"></i> Ngựa có viền sáng là nước đi hợp lệ</span><button id="rulesButton" class="text-button">Xem luật chơi</button></div>
 </section>
 <aside class="side">
 <div class="turn-card" id="turnCard"><div class="turn-title" role="status"><span id="turnName">Tới lượt bạn</span></div><div id="dice" class="dice" aria-label="Xúc xắc"></div><div id="powerArea" class="power-area" hidden><div><span>LỰC TUNG</span><span id="powerPercent">0%</span></div><div class="power-track"><div id="powerBar"></div></div></div><div id="mercyStatus" class="mercy-status" hidden></div><div id="hint" aria-live="polite">Tung xúc xắc để bắt đầu.</div><button class="primary" id="action">Tung xúc xắc</button></div>
 <section class="panel"><div class="section-title"><h2>Người chơi</h2><span id="modeLabel"></span></div><div id="players"></div></section>
-<section class="panel log"><div class="section-title"><h2>Nhật ký ván</h2></div><div id="log"></div></section>
 </aside>
 </main>
 <dialog id="setup"><form id="setupForm"><div class="dialog-head"><div><span class="eyebrow">VÁN MỚI</span><h2>Thiết lập bàn chơi</h2></div><button type="button" class="close" id="closeSetup" aria-label="Đóng">×</button></div>

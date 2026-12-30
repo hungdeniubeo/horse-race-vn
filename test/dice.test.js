@@ -45,3 +45,26 @@ test('every numbered surface settles facing the viewer on either side of the tra
   }
  }
 });
+
+test('3D handoff matches the resting tilt, the previous result and both diagonal pip patterns',async()=>{
+ const {tossPose,meshOpacity}=await import('../src/dice.js');
+ const {transformVec}=await import('../src/webgl.js');
+ assert.equal(meshOpacity(0),0);assert.equal(meshOpacity(.5),1);assert.equal(meshOpacity(1),0);
+ assert.ok(meshOpacity(.88)>meshOpacity(.96));
+ for(const i of [0,1])for(let n=1;n<=6;n++){
+  const final=tossPose(n,i,1,.75);
+  const next=tossPose(7-n,i,0,.2,n);
+  for(let k=0;k<9;k++)assert.ok(Math.abs(final.rotation[k]-next.rotation[k])<1e-6);
+  const near=tossPose(n,i,.999,.75);
+  assert.ok(Math.abs(near.lift)<.00001);
+  for(let k=0;k<9;k++)assert.ok(Math.abs(final.rotation[k]-near.rotation[k])<.0001);
+  if(n===2||n===3){
+   const corner=n===2?[1,.47,-.47]:[-.47,1,.47];
+   const [x,y]=transformVec(final.rotation,corner);
+   assert.ok(x*y<0);
+   const angle=(i?1:-1)*6.5*Math.PI/180;
+   const a=x*Math.cos(angle)-y*Math.sin(angle),b=y*Math.cos(angle)+x*Math.sin(angle);
+   assert.ok(Math.abs(a+b)<1e-5);
+  }
+ }
+});

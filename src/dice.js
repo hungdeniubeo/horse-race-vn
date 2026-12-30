@@ -9,15 +9,23 @@ const half=Math.PI/2;
 export function faceUp(n){
  return [null,rx(0),ry(-half),rx(half),rx(-half),ry(half),rx(Math.PI)][n];
 }
-export function tossPose(n,index,t,force){
- const side=index?1:-1,spin=1-(1-t)**2;
- const b=t<.61?t/.61:t<.87?(t-.61)/.26:(t-.87)/.13;
- const lift=4*b*(1-b)*(t<.61?1:t<.87?.28:.07);
- const arc=(.14+.075*force)*lift;
- const lean=side*.115+side*.44*Math.sin(spin*Math.PI);
- const roll=mul(rx(.10+side*Math.PI*2*(1-spin)),ry(Math.PI*2*(force>.68?2:1)*(1-spin)));
- return {rotation:mul(rz(lean),mul(roll,faceUp(n))),lift:arc,dx:.13*side*Math.sin(2*Math.PI*t)*(1-t)};
+const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+const orientations=[null,[0,0,0],[0,-half,half],[half,0,half],[-half,0,0],[0,half,0],[Math.PI,0,0]];
+// Start on the previously displayed face. Align both diagonal pip patterns
+// and the direction of the CSS rotation before handing the final pose back.
+export function tossPose(n,index,t,force,previous=n){
+ const side=index?1:-1,u=Math.min(1,t/.88);
+ const spin=(1-u)**3*(1+3*u),blend=smooth((t-.055)/.48);
+ const [x,y,z]=orientations[n].map((v,i)=>orientations[previous][i]*(1-blend)+v*blend);
+ const b=t<.58?t/.58:t<.81?(t-.58)/.23:(t-.81)/.19;
+ const height=t<.58?1:t<.81?.26:.048*(1-b);
+ const lift=(.14+.075*force)*4*b*(1-b)*height;
+ const rock=t<.58?0:Math.sin((t-.58)*Math.PI*8)*.105*(1-smooth((t-.58)/.42));
+ const lean=side*(-6.5*Math.PI/180+.44*Math.sin(spin*Math.PI)+rock);
+ const roll=mul(rx(x+rock+side*2*Math.PI*spin),ry(y+2*Math.PI*(force>.68?2:1)*spin));
+ return {rotation:mul(rz(z+lean),roll),lift,dx:.13*side*Math.sin(2*Math.PI*t)*(1-t)};
 }
+export function meshOpacity(t){return smooth(t/.074)*(1-smooth((t-.835)/.165));}
 const cube=roundedCube(16,.36);
 export class DiceDisplay {
  constructor(el){
@@ -54,9 +62,9 @@ export class DiceDisplay {
   this.setup(values.length);this.cancel();this.animated=true;const serial=this.serial;
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if(!reduced)this.prepare();
-  const duration=reduced?70:565+force*270,start=performance.now();
-  const sizes=this.items.map(({stage})=>stage.clientWidth||76);
-  const gap=this.items.length===2?this.items[1].stage.offsetLeft-this.items[0].stage.offsetLeft:0;
+  const duration=reduced?70:710+force*270,start=performance.now();
+  const previous=this.items.map((_,i)=>this.values[i]||(i?5:6));
+  let facesReady=false;
   this.items.forEach(({stage})=>stage.setAttribute('aria-label','Đang tung'));
   return new Promise(resolve=>{
    this.finish=resolve;
@@ -65,30 +73,48 @@ export class DiceDisplay {
     let done=true;
     const rect=!reduced&&this.scene?.ready?this.scene.begin():null;
     this.el.classList.toggle('rolling',!!rect);
-    this.items.forEach(({stage},i)=>{
-     const t=Math.min(1,Math.max(0,(now-start)/(duration+i*35)));
-     if(t<1)done=false;
+    const elapsed=now-start;
+    const phase=Math.min(1,Math.max(0,elapsed/duration));
+    if(!facesReady&&phase>.45){
+     this.items.forEach((_,i)=>this.setLabel(values[i],i,true));
+     facesReady=true;
+    }
+    const size=this.items[0].stage.clientWidth||76;
+    const gap=this.items.length===2?this.items[1].stage.offsetLeft-this.items[0].stage.offsetLeft:0;
+    const opacity=rect?meshOpacity(phase):0;
+    const surface=this.scene?.cpuCanvas||this.canvas;
+    if(surface)surface.style.opacity=String(opacity);
+    this.items.forEach(({stage,face},i)=>{
+     const t=Math.min(1,Math.max(0,phase-(i*.038*Math.sin(Math.PI*phase))));
+     if(phase<1)done=false;
      if(reduced)return;
-     const pose=tossPose(values[i],i,t,force),size=sizes[i];
+     const pose=tossPose(values[i],i,t,force,previous[i]);
      const x=pose.dx*size,y=pose.lift*size;
      if(rect){
+      face.style.opacity=String(1-smooth((opacity-.42)/.56));
       this.scene.draw('dice',cube,{kind:1,rotation:pose.rotation,
        x:rect.width/2+(i-(values.length-1)/2)*gap+x,
-       y:rect.height/2-y-2,scale:size*.49});
+       y:rect.height/2-y-3,scale:size*.5});
       stage.style.transform='translateX('+x+'px) scale('+(1-pose.lift)+')';
      }else{
-      stage.style.transform='translate('+x+'px,'+(-y)+'px) rotate('+t*360+'deg)';
+      stage.style.transform='translate('+x+'px,'+(-y)+'px) rotate('+smooth(t)*360+'deg)';
      }
     });
     if(done){
      this.el.classList.toggle('rolling',false);
-     this.animated=false;this.finish=null;this.show(values,values.length);resolve();
+     this.clearFlight();this.animated=false;this.finish=null;this.show(values,values.length);resolve();
     }else this.frame=requestAnimationFrame(next);
    };
    this.frame=requestAnimationFrame(next);
   });
  }
+ clearFlight(){
+  if(this.canvas)this.canvas.style.opacity='';
+  if(this.scene?.cpuCanvas)this.scene.cpuCanvas.style.opacity='';
+  for(const {face} of this.items)if(face.style)face.style.opacity='';
+ }
  cancel(){
+  this.clearFlight();
   this.serial++;this.animated=false;cancelAnimationFrame(this.frame);
   this.el.classList.toggle('rolling',false);
   this.items.forEach(({stage})=>stage.style.transform='');

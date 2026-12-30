@@ -8,7 +8,6 @@ export const perspectiveTurns=color=>modulo(BOTTOM_RIGHT-color);
 export const viewQuadrant=(color,turns)=>modulo(color+turns);
 export const viewPosition=(pos,turns=0)=>rotate(pos,modulo(turns));
 export const viewYard=(color,turns)=>COLORS[viewQuadrant(color,turns)].home;
-export const viewArrow=(color,turns)=>['➜','⬆','⬅','⬇'][viewQuadrant(color,turns)];
 export function viewerColor(state,room){
  if(room)return room.players?.find(p=>p.id===room.me)?.color??DEFAULT_COLOR;
  // One shared screen stays in the first human's perspective throughout a game.

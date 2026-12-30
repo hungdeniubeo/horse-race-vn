@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {COLORS,TRACK,LANE,SEGMENT_LENGTH,position} from '../src/board.js';
-import {DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,viewArrow,localSeats,availableColor,upgradeLocalDefault} from '../src/view.js';
+import {DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,localSeats,availableColor,upgradeLocalDefault} from '../src/view.js';
 import {newGame,rollDice,legalMoves,applyMove} from '../src/engine.js';
 import {describeMove,previewMove} from '../src/motion.js';
 import {hopTimeline,restYaw,yawForStep,angleDelta} from '../src/hop-motion.js';
@@ -35,7 +35,7 @@ test('only untouched old local saves change from yellow to red; in-progress and 
  assert.equal(viewerColor(started,null),1);
 });
 
-test('each client sees their real color bottom right, same launch, lane and upright arrow',()=>{
+test('each client sees their real color bottom right, same launch and lane',()=>{
  const room={players:COLORS.map((_,color)=>({id:'member-'+color,color}))};
  const game=newGame(COLORS.map((_,color)=>({color,name:'P'+color,memberId:'member-'+color,bot:false})));
  for(let color=0;color<4;color++){
@@ -44,7 +44,7 @@ test('each client sees their real color bottom right, same launch, lane and upri
   assert.deepEqual(viewYard(color,turns),[9,9]);
   assert.deepEqual(viewPosition(TRACK[color*SEGMENT_LENGTH],turns),TRACK[SEGMENT_LENGTH]);
   assert.deepEqual(LANE[color].map(p=>viewPosition(p,turns)),LANE[1]);
-  assert.equal(viewArrow(color,turns),'⬆');
+
   // Every transformed yard horse still sits on one of its four physical slots.
   for(let i=0;i<4;i++){
    const [r,c]=viewPosition(position(game.players[color],game.players[color].horses[i],i),turns);

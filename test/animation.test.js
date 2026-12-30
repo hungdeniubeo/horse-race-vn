@@ -153,3 +153,18 @@ test('a delayed observer never rushes a capture at double speed',async()=>{
  assert.ok(calls[0].duration>=ideal*.88&&calls[0].duration<=ideal);
  controller.abort();
 });
+
+test('launching onto an occupied start plays the takeoff and capture together from each seat',async()=>{
+ const {milestoneExample}=await import('../src/kick-demo.js');
+ const {motion,after}=milestoneExample(false,true);
+ assert.equal(motion.kind,'release');assert.equal(motion.captures.length,1);
+ assert.equal(after.players[1].horses[0].zone,'yard');
+ for(let turns=0;turns<4;turns++){
+  const {board}=mockBoard(),ctrl=new AbortController();
+  await playMotion(board,motion,ctrl.signal,turns);
+  const find=cls=>board.children.find(el=>el.className===cls);
+  assert.ok(find('launch-pad'));assert.doesNotMatch(find('launch-trail').innerHTML,/NaN|undefined/);
+  assert.match(find('motion-impact').innerHTML,/ĐÁ NGAY!/);
+  assert.ok(find('capture-home'));ctrl.abort();assert.equal(board.children.length,0);
+ }
+});

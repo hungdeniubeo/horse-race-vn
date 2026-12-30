@@ -101,7 +101,9 @@ export function attachHorseBoard(board){
  // share one WebGL context and a single row of equally sized viewports.
  function renderPoses(models,r,moving){
   if(!models.length)return;
-  const size=r.width/1.16*PIECE_LAYOUT.yardWidth/100;
+  // Parked poses are reused. Supersample once to keep the edges sharp
+  // after downscaling to the individual yard or track footprint.
+  const size=r.width/1.16*PIECE_LAYOUT.yardWidth/100*(moving?1:1.5);
   const side=size*3;
   if(!scene.begin({width:side*models.length,height:side}))return;
   for(const [i,m] of models.entries()){
@@ -149,6 +151,7 @@ export function attachHorseBoard(board){
   if(parked.width!==w)parked.width=w;
   if(parked.height!==h)parked.height=h;
   ctx.setTransform(w/r.width,0,0,h/r.height,0,0);
+  ctx.imageSmoothingQuality='high';
   ctx.clearRect(0,0,r.width,r.height);
   for(const m of models){
    const image=restCache.get(m.key),side=3*m.size;
