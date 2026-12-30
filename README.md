@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.7**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.8**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 
@@ -34,7 +34,7 @@ Mở http://localhost:5173. Thiết bị khác trong cùng mạng LAN thì mở 
 
 1. Bấm **Chơi online**, nhập tên, chọn màu rồi **Tạo phòng online**.
 2. Gửi link hoặc mã phòng cho bạn bè.
-3. Đủ 2–4 người thì chủ phòng bắt đầu.
+3. Đủ 2–4 người thì chủ phòng bắt đầu. Người tham gia trước giữ màu đã chọn. Tên có thể đổi trong phòng chờ hoặc khi đang chơi; màu khóa sau khi bắt đầu.
 4. Đến lượt: **giữ nút để tung**, thả ra, rồi chọn ngựa đang sáng vàng.
 
 Lỡ đóng trình duyệt? Mở lại link trên đúng trình duyệt đó để vào tiếp. Phòng hết hạn sau 24 giờ không hoạt động.
@@ -52,7 +52,9 @@ Lỡ đóng trình duyệt? Mở lại link trên đúng trình duyệt đó đ�
 - Dừng đúng ô đối thủ thì **đá ngựa đó về chuồng** (không được thêm lượt).
 - Phải đến **đúng cửa chuồng**, tung dư thì không đi được.
 - Leo chuồng từng bậc: cần mặt **1** để lên bậc 1, mặt **2** để lên bậc 2, cứ thế đến 6.
-- Được tung thêm kể cả khi không có nước đi.
+- Không có nước đi hợp lệ: hệ thống **tự động tung tiếp** nếu đủ điều kiện thêm lượt; nếu không, tự động chuyển sang người kế tiếp.
+- **Bảo hiểm ra quân:** mỗi người có bộ đếm riêng. Còn ngựa trong chuồng, sau 5 lần tung liên tiếp không đủ điều kiện ra quân, lần 6 được bảo đảm kết quả ra quân; chọn một ngựa trong chuồng rồi nhận thêm lượt tung. Nếu ô xuất phát bị quân mình chặn, quyền bảo hiểm được giữ đến khi có thể ra quân. Hết ngựa trong chuồng thì bộ đếm về 0; lần tung tự nhiên đạt điều kiện cũng đặt lại bộ đếm.
+- Sau khi tung, mọi ô đích hợp lệ phát sáng. Rê chuột hoặc focus vào ngựa để xem đường đi; có thể chọn ngựa hoặc ô đích nếu chỉ có một nước đi tới ô đó.
 
 ## 📦 Deploy Vercel
 
@@ -84,7 +86,7 @@ Thiếu Redis thì bản đã deploy vẫn chơi offline được, chỉ không 
 - **Mẫu mới:** dựa trên đường viền ngựa SVG và bảng màu gỗ/kem từ source `co-ca-ngua` do chủ dự án cung cấp. Khối 3D có cạnh bo và đế tròn, dựng bằng `assets/model/create_source_mesh.py`. Có thể chọn chính mẫu SVG trong mục Quân cờ. Không thay backend hay lấy file `.env` từ source.
 - **Đồ họa:** vẽ bằng WebGL, máy không hỗ trợ sẽ dùng bộ vẽ 3D bằng CPU.
 - **Online:** đồng bộ qua HTTP (khoảng 1,1 giây khi đang chơi), không dùng WebSocket.
-- **Công bằng:** xúc xắc và nước đi hợp lệ do server tính. Lực tung chỉ ảnh hưởng hoạt ảnh.
+- **Công bằng:** xúc xắc, tự động xử lý lượt trống, bộ đếm bảo hiểm và nước đi hợp lệ đều do server tính. Lực tung chỉ ảnh hưởng hoạt ảnh. Luật bảo hiểm là điều kiện đặc biệt công khai; không lấy kết quả xúc xắc từ client.
 - **Chạy trên máy:** phòng online lưu trong bộ nhớ, tắt server là mất. Muốn dùng Redis, tạo `.env.local` theo `.env.example` rồi chạy `node --env-file=.env.local server.mjs`.
 
 </details>

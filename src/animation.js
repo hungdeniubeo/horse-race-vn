@@ -45,7 +45,11 @@ async function moveAlongPath(board,el,motion,signal){
 }
 function impact(board,at,signal){
  const el=document.createElement('div');el.className='motion-impact';el.style.left=pct(at[1]);el.style.top=pct(at[0]);
- el.innerHTML='<span class="motion-shock"></span><span class="motion-spark">✦</span><span class="motion-hit-label">BỊ ĐÁ!</span>';
+ el.innerHTML='<span class="motion-shock"></span>'+Array.from({length:5},(_,i)=>{
+  const angle=(i*72-90)*Math.PI/180;
+  return '<span class="capture-star" style="--sx:'+Math.cos(angle).toFixed(3)+';--sy:'+Math.sin(angle).toFixed(3)+';--spin:'+(i%2?75:-75)+'deg;--star-delay:'+i*18+'ms">✦</span>';
+ }).join('');
+ el.setAttribute('aria-hidden','true');
  board.append(el);
  // Small board shake only at contact, no layout shift.
  const shake=animate(board,[{transform:'translate(0,0)'},{transform:'translate(-3px,1px)'},{transform:'translate(3px,-2px)'},{transform:'translate(-2px,1px)'},{transform:'translate(0,0)'}],{duration:220,easing:'ease-out'},signal);

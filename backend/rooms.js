@@ -1,5 +1,5 @@
 import {randomBytes,randomInt} from 'node:crypto';
-import {newGame,rollDice,applyMove,legalMoves,passTurn,upgradeBoardState} from '../src/engine.js';
+import {newGame,resolveRolls,applyMove,legalMoves,upgradeBoardState} from '../src/engine.js';
 import {describeMove} from '../src/motion.js';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const freshCode=()=>Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');
@@ -46,7 +46,13 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
       }else{
         if(!p)fail(401,'Bạn chưa tham gia phòng.');
         if(action==='profile'){
-          ensureLobby(room);const color=colorOf(body.color);checkColor(room,color,p.id);p.name=nameOf(body.name);p.color=color;
+          const name=nameOf(body.name);
+          if(room.status==='lobby'){const color=colorOf(body.color);checkColor(room,color,p.id);p.color=color;}
+          else if(room.status==='playing'||room.status==='finished'){
+            if(body.color!==undefined&&body.color!==p.color)fail(409,'Không thể đổi màu khi ván đã bắt đầu.');
+            const gamePlayer=room.game?.players.find(x=>x.memberId===p.id);if(gamePlayer)gamePlayer.name=name;
+          }else fail(409,'Phòng đã đóng.');
+          p.name=name;
         }else if(action==='leave'){
           ensureLobby(room);room.players=room.players.filter(x=>x.id!==p.id);if(room.hostId===p.id)room.hostId=room.players[0]?.id||null;
           if(!room.players.length)room.status='closed';
@@ -65,13 +71,17 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
           const game=room.game;
           if(game.players[game.turn].memberId!==p.id)fail(403,'Chưa đến lượt bạn.');
           if(body.version!==expected)fail(409,'Bàn cờ vừa thay đổi, vui lòng thử lại.');
-          if(action==='roll'){
-            if(game.phase!=='roll')fail(409,'Chưa thể tung xúc xắc.');
-            room.game=rollDice(game,rng);const force=Math.min(1,Math.max(0,Number(body.force)||0));
-            event(room,'roll',{actor:p.id,dice:room.game.dice,force});
-          }else if(action==='pass'){
-            if(game.phase!=='pass')fail(409,'Vẫn còn nước đi hợp lệ.');
-            room.game=passTurn(game);event(room,'pass',{actor:p.id});
+          if(action==='roll'||action==='pass'){
+            if(action==='roll'&&game.phase!=='roll')fail(409,'Chưa thể tung xúc xắc.');
+            if(action==='pass'&&game.phase!=='pass')fail(409,'Vẫn còn nước đi hợp lệ.');
+            const force=Math.min(1,Math.max(0,Number(body.force)||.4));
+            const result=resolveRolls(game,rng,force);
+            room.game=result.state;
+            for(const roll of result.rolls){
+              const {player,...details}=roll;
+              event(room,'roll',{actor:game.players[player].memberId,...details});
+            }
+            if(!result.rolls.length)event(room,'pass',{actor:p.id});
           }else{
             const move=legalMoves(game).find(m=>m.horse===body.horse);
             if(!move)fail(409,'Nước đi không hợp lệ.');

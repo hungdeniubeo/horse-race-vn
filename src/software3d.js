@@ -13,8 +13,8 @@ function diceColor(x,y,z){
  else{n=y>0?3:4;q=x;r=z;}
  let d=10;for(const [u,v] of marks[n])d=Math.min(d,(q-u)**2+(r-v)**2);
  const pip=clamp((.129-Math.sqrt(d))/.018),lip=clamp((.166-Math.sqrt(d))/.026)*(1-pip);
- const color=[.95,.928,.861];
- for(let i=0;i<3;i++){const edge=[.61,.58,.50][i],ink=[.075,.105,.10][i];color[i]=(color[i]+(edge-color[i])*lip*.53)*(1-pip)+ink*pip;}
+ const color=[.985,.969,.925];
+ for(let i=0;i<3;i++){const edge=[.66,.62,.54][i],ink=[.075,.077,.074][i];color[i]=(color[i]+(edge-color[i])*lip*.53)*(1-pip)+ink*pip;}
  return color;
 }
 function raster(data,rotation,scale,color,kind,highlight,pixels){
@@ -28,8 +28,8 @@ function raster(data,rotation,scale,color,kind,highlight,pixels){
   const inv=1/Math.sqrt(u*u+w*w+q*q);u*=inv;w*=inv;q*=inv;
   const nl=Math.max(0,u*L[0]+w*L[1]+q*L[2]),nl2=Math.max(0,u*L2[0]+w*L2[1]+q*L2[2]);
   const nh=Math.max(0,u*H[0]+w*H[1]+q*H[2]),nh2=Math.max(0,u*H2[0]+w*H2[1]+q*H2[2]),rim=1-Math.max(q,0);
-  const lum=(kind?.43:.50)+.54*nl+.20*nl2;
-  const spec=(kind?.25:part===2?.40:part===3?.09:.36)*Math.pow(nh,kind?55:part===2?60:45)+.12*Math.pow(nh2,24)+.08*rim*rim*rim+(highlight?.1*rim*rim:0);
+  const lum=(kind?.61:.50)+.54*nl+.20*nl2;
+  const spec=(kind?.28:part===2?.40:part===3?.09:.36)*Math.pow(nh,kind?65:part===2?60:45)+.12*Math.pow(nh2,24)+.08*rim*rim*rim+(highlight?.1*rim*rim:0);
   if(kind){shade[k]=lum;shade[k+1]=spec;shade[k+2]=0;}
   else{
    const tint=part===1?.88:part===2?.94:part===3?.45:1;

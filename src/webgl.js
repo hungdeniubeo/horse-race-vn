@@ -61,16 +61,16 @@ void main(){
    float d=pips(vLocal);
    float inPip=1.0-smoothstep(.111,.129,d);
    float lip=(1.0-smoothstep(.14,.166,d))*(1.0-inPip);
-   color=mix(vec3(.95,.928,.861),vec3(.61,.58,.50),lip*.53);
-   color=mix(color,vec3(.075,.105,.10),inPip);
-   gloss=55.0;shine=mix(.25,.10,inPip);
+   color=mix(vec3(.985,.969,.925),vec3(.66,.62,.54),lip*.53);
+   color=mix(color,vec3(.075,.077,.074),inPip);
+   gloss=65.0;shine=mix(.28,.08,inPip);
  }else{
    if(vPart>.5 && vPart<1.5)color*=.88;
    if(vPart>1.5 && vPart<2.5){color*=.94;gloss=60.0;shine=.40;}
    if(vPart>2.5){color*=.45;shine=.09;}
  }
  vec3 L=normalize(vec3(-.57,.78,.70));vec3 L2=normalize(vec3(.83,.32,-.32));
- float lit=(uKind>.5 ? .43 : .50)+.54*max(dot(n,L),0.0)+.20*max(dot(n,L2),0.0);
+ float lit=(uKind>.5 ? .61 : .50)+.54*max(dot(n,L),0.0)+.20*max(dot(n,L2),0.0);
  float spec=shine*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.0),gloss);
  float spec2=.12*pow(max(dot(n,normalize(L2+vec3(0.,0.,1.))),0.0),24.0);
  float rim=pow(1.0-max(n.z,0.0),3.0)*.08;

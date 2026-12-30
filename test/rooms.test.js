@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {MemoryStore,RedisStore} from '../backend/store.js';
 import {makeRoomService} from '../backend/rooms.js';
 import {makeHandler} from '../backend/http.js';
-const ctx=()=>{const store=new MemoryStore();const service=makeRoomService(store,{rng:()=>0});return {store,service,call:(action,body={},code,token)=>service({method:'POST',code,token,body:{action,...body}}),get:(code,token)=>service({method:'GET',code,token})};};
+const ctx=(rng=()=>0)=>{const store=new MemoryStore();const service=makeRoomService(store,{rng});return {store,service,call:(action,body={},code,token)=>service({method:'POST',code,token,body:{action,...body}}),get:(code,token)=>service({method:'GET',code,token})};};
 async function pair(c){const a=await c.call('create',{name:'An',color:0});const b=await c.call('join',{name:'Bình',color:2},a.room.code);return {a,b,code:a.room.code};}
 test('room membership, public lobby and private credentials',async()=>{const c=ctx(),{a,b,code}=await pair(c);
  assert.equal(a.room.players.length,1);assert.equal(b.room.players.length,2);assert.notEqual(a.token,b.token);
@@ -32,12 +32,34 @@ test('server-owned dice, turn authorization, version CAS, legal movement',async(
  const moved=(await c.call('move',{version:r.version,horse:0},code,a.token)).room;
  assert.equal(moved.game.players[0].horses[0].zone,'track');assert.equal(moved.game.turn,0);assert.equal(moved.game.phase,'roll');
  assert.deepEqual((await c.get(code,b.token)).room.game,moved.game);});
-test('online pass with a qualifying roll keeps same player',async()=>{const c=ctx();const {a,code}=await pair(c);
+test('online server automatically rerolls qualifying no-move dice and advances, in one atomic request',async()=>{
+ const faces=[1,1,1,6,2,3],c=ctx(()=>((faces.shift()||2)-1)/6+.01),{a,b,code}=await pair(c);
  await c.call('start',{},code,a.token);let raw=await c.store.get(code);
  raw.game.players[0].horses=[1,2,3,4].map(step=>({zone:'home',step}));const old=raw.version;raw.version++;assert.ok(await c.store.update(raw,old));
- const rolled=(await c.call('roll',{version:raw.version},code,a.token)).room;assert.deepEqual(rolled.game.dice,[1,1]);assert.equal(rolled.game.phase,'pass');
- const passed=(await c.call('pass',{version:rolled.version},code,a.token)).room;
- assert.equal(passed.game.turn,0);assert.equal(passed.game.phase,'roll');});
+ const rolled=(await c.call('roll',{version:raw.version},code,a.token)).room;
+ assert.equal(rolled.game.turn,1);assert.equal(rolled.game.phase,'roll');
+ const events=rolled.events.filter(e=>e.type==='roll');
+ assert.deepEqual(events.map(e=>e.outcome),['reroll','reroll','advance']);assert.ok(events.every(e=>e.actor===a.room.me));
+ assert.deepEqual((await c.get(code,b.token)).room.game,rolled.game);
+ await assert.rejects(c.call('roll',{version:rolled.version},code,a.token),{status:403});
+});
+test('online mercy uses authoritative counter, release-only moves, and extra roll',async()=>{
+ const faces=[2,3],c=ctx(()=>((faces.shift()||2)-1)/6+.01),{a,b,code}=await pair(c);
+ await c.call('start',{},code,a.token);const raw=await c.store.get(code),old=raw.version;raw.version++;
+ raw.game.players[0].releaseMisses=5;raw.game.players[0].horses[0]={zone:'track',progress:10};await c.store.update(raw,old);
+ const ready=(await c.call('roll',{version:raw.version,dice:[6,6],mercyRelease:false},code,a.token)).room;
+ assert.equal(ready.game.mercyRelease,true);assert.deepEqual(ready.game.dice,[2,2]);assert.equal(ready.events.at(-1).mercy,true);
+ await assert.rejects(c.call('move',{version:ready.version,horse:0},code,a.token),{status:409});
+ const moved=(await c.call('move',{version:ready.version,horse:1},code,a.token)).room;
+ assert.equal(moved.game.turn,0);assert.equal(moved.game.phase,'roll');assert.equal(moved.game.players[0].releaseMisses,0);
+ assert.equal((await c.get(code,b.token)).room.game.players[0].horses[1].zone,'track');
+});
+test('player can rename during play but color stays locked',async()=>{
+ const c=ctx(),{a,b,code}=await pair(c);await c.call('start',{},code,a.token);
+ const changed=(await c.call('profile',{name:'Bình mới'},code,b.token)).room;
+ assert.equal(changed.game.players[1].name,'Bình mới');assert.equal(changed.players[1].name,'Bình mới');
+ await assert.rejects(c.call('profile',{name:'Bình',color:1},code,b.token),{status:409});
+});
 test('capture event has victim position and syncs to both members',async()=>{const c=ctx(),{a,b,code}=await pair(c);await c.call('start',{},code,a.token);
  const raw=await c.store.get(code);raw.game.phase='move';raw.game.dice=[2,3];
  raw.game.players[0].horses[0]={zone:'track',progress:24};raw.game.players[1].horses[0]={zone:'track',progress:3};

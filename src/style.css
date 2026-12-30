@@ -260,3 +260,61 @@ select,input{border-color:var(--line);color:var(--ink);background:var(--cell)}
 .board[data-piece-style="svg"] .board-mesh,.board[data-piece-style="svg"] .board-shadow{visibility:hidden!important}
 .board[data-piece-style="svg"] .horse-art svg{filter:drop-shadow(0 2px 1px #422b2055)}
 .board:not(.webgl-ready) .horse > .horse-art{color:var(--team)}
+
+/* v0.8: a clean single-cell four-color intersection and raised ceramic board. */
+.board{
+  box-shadow:0 0 0 1px #5e3a248c,0 6px 0 #735032,0 12px 0 #4529192b,
+    0 21px 34px #54341f3b,inset 0 1px 2px #fff7;
+}
+.tile{box-shadow:inset 0 1px 0 #ffffffe6,inset 0 -2px 0 #76502b22,0 1px 1px #6038191a}
+.tile.lane,.tile.start{box-shadow:inset 0 1px 2px #fff7,inset 0 -3px 0 #47241834,0 1px 1px #60381930}
+.yard{box-shadow:inset 0 2px 2px #ffffff55,inset 0 -3px 2px #45291939,0 2px 3px #57331c22}
+.yard-inset{box-shadow:inset 0 3px 5px #4c2d1e2d,0 1px 2px #fff8;}
+.center{
+  width:calc(100% / 15);height:calc(100% / 15);border-radius:3px;border:1px solid #fffaf0;
+  background:linear-gradient(45deg,transparent 48.7%,#fffaf0 49%,#fffaf0 51%,transparent 51.3%),
+    linear-gradient(-45deg,transparent 48.7%,#fffaf0 49%,#fffaf0 51%,transparent 51.3%),
+    conic-gradient(from 315deg,var(--team-green) 0 25%,var(--team-blue) 25% 50%,var(--team-yellow) 50% 75%,var(--team-red) 75%);
+  box-shadow:inset 0 1px 2px #fff4,0 1px 2px #51341e40;
+}
+.center-corner{background:linear-gradient(145deg,var(--cell),oklch(.94 .025 85))}
+.board-shadow{filter:blur(.15px)}
+.board-mesh{filter:drop-shadow(.7px 1px .8px #281d1b24)}
+/* Original move preview: quiet trail dots and an illuminated destination
+   frame, below interactive horse buttons. Touch devices see all destinations. */
+.move-preview{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+.path-dot{width:1.45%;aspect-ratio:1;border-radius:50%;background:#fff9e6;box-shadow:0 0 0 1.6px color-mix(in srgb,var(--team) 70%,#48301f),0 1px 3px #42281d35;z-index:2}
+.move-target{
+  width:6%;aspect-ratio:1;z-index:4;border:2px solid #e6ad2c;border-radius:7px;
+  background:#ffe29d39;box-shadow:inset 0 0 0 1px #fffae7,0 0 0 2px #e9b6384d,0 0 9px #efb33050;
+  padding:0;display:grid;place-items:center;animation:target-pulse 1.2s ease-in-out infinite;
+}
+button.move-target{pointer-events:auto;cursor:pointer}
+.move-target.focused,.move-target:hover{background:#ffda726b;border-color:#f2a926;box-shadow:inset 0 0 0 1px white,0 0 0 2px #e5aa3a95,0 0 13px #efb33080}
+.target-ring{width:35%;aspect-ratio:1;border:2px solid #74521d;border-radius:50%;background:#ffdf7b;box-shadow:0 0 0 2px #fff3bb95}
+.target-number{position:absolute;right:-2px;top:-3px;background:#6a4a27;color:#fff8df;font:800 clamp(8px,1vw,11px)/1.2 system-ui;border-radius:5px;padding:1px 3px}
+@keyframes target-pulse{50%{box-shadow:inset 0 0 0 1px #fffdf0,0 0 0 3px #e9bc5448,0 0 12px #efb33070}}
+.mercy-status{font-size:11px;line-height:1.25;color:#fff0d3;background:#ffffff12;border:1px solid #ffffff24;border-radius:7px;padding:7px 9px;margin:0 0 10px}
+#hint{min-height:39px}
+.dice{height:132px;background:radial-gradient(ellipse at 50% 77%,#28160f 0%,#64452f 49%,#75492e20 76%,transparent 88%);}
+.dice-mesh{filter:drop-shadow(0 4px 3px #2c190d90)}
+.die-stage.blank{opacity:1}
+.die-fallback{background:#fff9eb}
+.dice::before{width:73%;bottom:9px;background:#3b211a89;filter:blur(9px)}
+.power-track{height:9px}
+#lobbyColorControls{display:flex;flex-direction:column;gap:5px}
+.color-option:disabled{opacity:.36;cursor:not-allowed}
+.capture-star{
+ position:absolute;left:50%;top:50%;font-size:clamp(9px,1.8vw,17px);color:#ffe5a0;
+ text-shadow:0 0 4px #f7b849,0 1px 1px #8c521a;
+ transform:translate(-50%,-50%) scale(.25);opacity:0;
+ animation:capture-star-out .48s cubic-bezier(.12,.7,.32,1) var(--star-delay) forwards;
+}
+@keyframes capture-star-out{
+ 0%{transform:translate(-50%,-50%) scale(.25);opacity:0}
+ 20%{opacity:1}
+ 100%{transform:translate(calc(-50% + var(--sx)*29px),calc(-50% + var(--sy)*29px)) rotate(var(--spin)) scale(.55);opacity:0}
+}
+.motion-shock{border-width:1.5px;box-shadow:0 0 5px #efc35d;animation-duration:.38s}
+@media(max-width:480px){.dice{height:115px}.move-target{border-width:1px;border-radius:4px}.target-ring{border-width:1.5px}.path-dot{width:1.7%}.target-number{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.move-target,.capture-star{animation:none}.capture-star{opacity:1}}

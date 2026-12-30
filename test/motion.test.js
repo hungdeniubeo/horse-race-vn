@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyMove,legalMoves} from '../src/engine.js';
 import {position,TRACK,globalSquare} from '../src/board.js';
-import {describeMove,motionOverrides,pieceKey} from '../src/motion.js';
+import {previewMove,describeMove,motionOverrides,pieceKey} from '../src/motion.js';
 const players=[{name:'A',color:3},{name:'B',color:0}];
 function moving(preset='vietnam'){const s=newGame(players,preset);s.phase='move';return s;}
 test('each track hop follows consecutive real board squares including wraparound',()=>{
@@ -28,4 +28,12 @@ test('capture returns victim to their own correct yard slot; queue preserves fir
  assert.equal(m.captures.length,1);const victim=m.captures[0];assert.deepEqual(victim.from.position,m.to.position);assert.deepEqual(victim.to.position,position(after.players[0],after.players[0].horses[2],2));assert.equal(victim.to.zone,'yard');
  const q=motionOverrides([{type:'move',motion:m},{type:'move',motion:{...m,from:m.to,captures:[]}}]);
  assert.deepEqual(q.get(pieceKey(m.player,m.horse)),m.from);assert.deepEqual(q.get(pieceKey(victim.player,victim.horse)),victim.from);
+});
+
+test('destination preview matches actual movement, including captures, without changing state',()=>{
+ const s=newGame([{name:'A',color:0},{name:'B',color:2}]);
+ s.phase='move';s.dice=[2,3];s.players[0].horses[0]={zone:'track',progress:24};s.players[1].horses[0]={zone:'track',progress:3};
+ const move=legalMoves(s)[0],snapshot=structuredClone(s),preview=previewMove(s,move);
+ assert.deepEqual(s,snapshot);const actual=describeMove(s,move,applyMove(s,move));
+ assert.deepEqual(preview.path,actual.path);assert.deepEqual(preview.to,actual.to);assert.equal(preview.path.length,6);
 });
