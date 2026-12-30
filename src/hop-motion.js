@@ -1,23 +1,25 @@
 // One continuous presentation timeline for a game move. Each integer step
 // lands exactly at its real square, then the next arc continues seamlessly.
 import {TRACK,LANE,globalSquare,GATE_PROGRESS} from './board.js';
+import {viewPosition} from './view.js';
 import {PIECE_LAYOUT} from './model-config.js';
 export const YARD_YAW=PIECE_LAYOUT.yardYaw;
 export function yawForStep(from,to){
  const dr=to[0]-from[0],dc=to[1]-from[1];return dr||dc?(-Math.atan2(dr,dc)||0):YARD_YAW;
 }
 const equal=(a,b)=>a[0]===b[0]&&a[1]===b[1];
-export function restYaw(frame,color){
+export function restYaw(frame,color,turns=0){
+ const facing=(from,to)=>yawForStep(viewPosition(from,turns),viewPosition(to,turns));
  if(frame.zone==='yard')return YARD_YAW;
  const p=frame.position;
  if(frame.zone==='home'){
   const lane=LANE[color],index=lane.findIndex(q=>equal(p,q));
   if(index<0)return YARD_YAW;
-  return index===5?yawForStep(lane[4],lane[5]):yawForStep(p,lane[index+1]);
+  return index===5?facing(lane[4],lane[5]):facing(p,lane[index+1]);
  }
  const track=TRACK.findIndex(q=>equal(p,q));
  if(track<0)return YARD_YAW;
- return yawForStep(p,track===globalSquare(color,GATE_PROGRESS)?LANE[color][0]:TRACK[(track+1)%TRACK.length]);
+ return facing(p,track===globalSquare(color,GATE_PROGRESS)?LANE[color][0]:TRACK[(track+1)%TRACK.length]);
 }
 const clamp=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -27,12 +29,12 @@ const pct=n=>((n+.5)/15*100)+'%';
 export const TRACK_WIDTH=PIECE_LAYOUT.trackWidth,YARD_WIDTH=PIECE_LAYOUT.yardWidth;
 const widthOf=frame=>frame.zone==='yard'?YARD_WIDTH:TRACK_WIDTH;
 export const motionTransform=(lift=0,scale=1)=>'translate(-50%, -50%) translateY('+lift+'px) scale('+scale+')';
-export function hopTimeline(motion,cell=44){
- const path=motion.path,segments=Math.max(0,path.length-1);
+export function hopTimeline(motion,cell=44,turns=0){
+ const path=motion.path.map(frame=>({...frame,position:viewPosition(frame.position,turns)})),segments=Math.max(0,path.length-1);
  const duration=motion.kind==='release'?390:motion.kind==='home'?245:175;
  const height=cell*(motion.kind==='release'?.68:motion.kind==='home'?.38:.32);
  const directions=Array.from({length:segments},(_,i)=>yawForStep(path[i].position,path[i+1].position));
- const initial=restYaw(path[0],motion.color),final=restYaw(path.at(-1),motion.color);
+ const initial=restYaw(motion.path[0],motion.color,turns),final=restYaw(motion.path.at(-1),motion.color,turns);
  const frames=[];
  // These samples approximate a smooth sine arc without enlarging/squashing
  // the physical figurine. Horizontal velocity stays almost constant.

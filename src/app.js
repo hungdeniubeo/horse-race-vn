@@ -1,4 +1,5 @@
 import {COLORS,TRACK,LANE,position,SEGMENT_LENGTH} from './board.js';
+import {DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,viewArrow,localSeats,availableColor,upgradeLocalDefault} from './view.js';
 import {newGame,legalMoves,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
@@ -14,34 +15,37 @@ $('pieceStyle').value=pieceStyle;
 $('board').dataset.pieceStyle=pieceStyle;
 $('pieceStyle').onchange=()=>{pieceStyle=$('pieceStyle').value;$('board').dataset.pieceStyle=pieceStyle;try{localStorage.setItem('horse-piece-style-v2',pieceStyle);}catch{}};
 $('brandArt').append(makeHorseArt(1));
-const defaultSeats=()=>COLORS.map((c,i)=>({color:i,name:i===0?'Bạn':'Máy '+c.name,bot:i!==0,level:'medium'}));
-function localGame(){try{const saved=JSON.parse(localStorage.getItem('horse-race-vn-v1')||'null');if(saved?.state?.players?.length)return {...saved,state:upgradeBoardState(saved.state)};}catch{}return {state:newGame(defaultSeats(),'vietnam'),preset:'vietnam'};}
+function localGame(){try{const saved=JSON.parse(localStorage.getItem('horse-race-vn-v1')||'null');if(saved?.state?.players?.length)return {...saved,state:upgradeLocalDefault(upgradeBoardState(saved.state))};}catch{}return {state:newGame(localSeats(),'vietnam'),preset:'vietnam'};}
 let {state,preset}=localGame(),timer=null,busy=false,pending=false;
 let frontPoll=null;
-let playError='',room=null,frontRoom=null,frontColor=0,lobbyColor=0,lobbyIdentity='',pollTimer=null,epoch=0,frontRequest=0,boardSignature='';
+let playError='',room=null,frontRoom=null,frontColor=DEFAULT_COLOR,lobbyColor=DEFAULT_COLOR,lobbyIdentity='',pollTimer=null,epoch=0,frontRequest=0,boardSignature='';
 const client=new OnlineClient(),diceDisplay=new DiceDisplay($('dice'));
 let animationId=0,animationQueue=[],currentJob=null,animationAbort=null,lastTurn=null,lastWin=false;
 const save=()=>{if(room)return;try{localStorage.setItem('horse-race-vn-v1',JSON.stringify({state,preset}));}catch{}};
 const css=(el,c)=>{el.style.setProperty('--team',c.hex);el.style.setProperty('--soft',c.soft);};
 function place(el,r,c){el.style.top=(r/15*100)+'%';el.style.left=(c/15*100)+'%';}
+const turnsForView=()=>perspectiveTurns(viewerColor(state,room));
+const signature=()=>state.players.map(p=>p.color).join(',')+':'+turnsForView();
+function placeAtCenter(el,pos,turns){const [r,c]=viewPosition(pos,turns);place(el,r+.5,c+.5);}
 function make(tag,cls,parent,text){const el=document.createElement(tag);el.className=cls||'';if(text!==undefined)el.textContent=text;parent?.append(el);return el;}
 function buildBoard(){
- const board=$('board');board.replaceChildren();
- ['red','yellow','blue','green'].forEach((name,i)=>board.style.setProperty('--team-'+name,COLORS[i].hex));
- boardSignature=state.players.map(p=>p.color).join(',');
+ const board=$('board'),turns=turnsForView();board.replaceChildren();
+ board.dataset.viewerColor=String(viewerColor(state,room));
+ ['red','yellow','blue','green'].forEach((name,i)=>board.style.setProperty('--team-'+name,COLORS[(i-turns+4)%4].hex));
+ boardSignature=signature();
  COLORS.forEach((c,i)=>{
-  const yard=make('div','yard'+(state.players.some(p=>p.color===i)?'':' inactive'),board);css(yard,c);place(yard,...c.home);
+  const yard=make('div','yard'+(state.players.some(p=>p.color===i)?'':' inactive'),board);css(yard,c);place(yard,...viewYard(i,turns));
   make('div','yard-inset',yard);make('div','yard-name',yard,c.name);
   const dots=make('div','yard-circles',yard);for(let j=0;j<4;j++)make('span','',dots);
  });
  TRACK.forEach((pos,i)=>{
    const team=Math.floor(i/SEGMENT_LENGTH),start=i%SEGMENT_LENGTH===0,gate=i%SEGMENT_LENGTH===SEGMENT_LENGTH-1;
-   const cell=make('div','tile'+(start?' start':gate?' gate':''),board,start?['➜','⬆','⬅','⬇'][team]:'');place(cell,...pos);css(cell,COLORS[team]);
+   const cell=make('div','tile'+(start?' start':gate?' gate':''),board,start?viewArrow(team,turns):'');place(cell,...viewPosition(pos,turns));css(cell,COLORS[team]);
    if(start)cell.title='Ô xuất chuồng '+COLORS[team].name;
    if(gate)cell.title='Cửa chuồng '+COLORS[(team+1)%COLORS.length].name;
  });
  const center=make('div','center',board);center.setAttribute('aria-hidden','true');place(center,7,7);
- LANE.forEach((lane,i)=>lane.forEach((pos,j)=>{const cell=make('div','tile lane',board,String(j+1));place(cell,...pos);css(cell,COLORS[i]);}));
+ LANE.forEach((lane,i)=>lane.forEach((pos,j)=>{const cell=make('div','tile lane',board,String(j+1));place(cell,...viewPosition(pos,turns));css(cell,COLORS[i]);}));
  attachHorseBoard(board);
 }
 function myTurn(){return room?room.status==='playing'&&state.players[state.turn].memberId===room.me:!state.players[state.turn].bot;}
@@ -56,7 +60,7 @@ function chooseMove(move){
 function renderPreviews(){
  const board=$('board');board.querySelectorAll('.move-preview').forEach(el=>el.remove());
  if(!canAct()||state.phase!=='move'){previewHorse=null;return;}
- const moves=legalMoves(state),p=state.players[state.turn],groups=new Map();
+ const moves=legalMoves(state),p=state.players[state.turn],groups=new Map(),turns=turnsForView();
  const focused=moves.find(m=>m.horse===previewHorse);
  for(const move of moves){
    const preview=previewMove(state,move),key=preview.to.position.join(',');
@@ -66,11 +70,11 @@ function renderPreviews(){
  const trails=focused?[focused]:moves.length===1?moves:[];
  for(const move of trails){
    const path=previewMove(state,move).path;
-   for(const f of path.slice(1,-1)){const dot=make('span','move-preview path-dot',board);place(dot,f.position[0]+.5,f.position[1]+.5);css(dot,COLORS[p.color]);dot.setAttribute('aria-hidden','true');}
+   for(const f of path.slice(1,-1)){const dot=make('span','move-preview path-dot',board);placeAtCenter(dot,f.position,turns);css(dot,COLORS[p.color]);dot.setAttribute('aria-hidden','true');}
  }
  for(const {preview,moves:options} of groups.values()){
    const single=options.length===1,marker=make(single?'button':'span','move-preview move-target'+(focused&&options.some(m=>m.horse===focused.horse)?' focused':''),board);
-   css(marker,COLORS[p.color]);place(marker,preview.to.position[0]+.5,preview.to.position[1]+.5);
+   css(marker,COLORS[p.color]);placeAtCenter(marker,preview.to.position,turns);
    const mark=make('span','target-ring',marker);mark.setAttribute('aria-hidden','true');
    if(groups.size>1){const label=make('small','target-number',marker,options.map(m=>m.horse+1).join('/'));label.setAttribute('aria-hidden','true');}
    if(single){marker.type='button';marker.setAttribute('aria-label','Đi ngựa '+(options[0].horse+1)+' đến ô đích'+(options[0].capture.length?' (đá ngựa)':''));marker.onclick=()=>chooseMove(options[0]);}
@@ -78,7 +82,7 @@ function renderPreviews(){
  }
 }
 function renderHorses(){
- const board=$('board');const valid=legalMoves(state),human=canAct();
+ const board=$('board'),turns=turnsForView();const valid=legalMoves(state),human=canAct();
  const activeKeys=new Set(),overrides=motionOverrides(currentJob?[currentJob,...animationQueue]:animationQueue);
  const hidden=new Set(currentJob?.type==='move'?motionPieces(currentJob.motion).map(p=>pieceKey(p.player,p.horse)):[]);
  state.players.forEach(p=>p.horses.forEach((h,i)=>{
@@ -89,8 +93,8 @@ function renderHorses(){
    const move=p.id===state.turn&&valid.find(m=>m.horse===i);
    if(move&&human)token.classList.add('valid');
    token.disabled=!(move&&human);token.setAttribute('aria-label',p.name+' - Ngựa '+(i+1)+(move?' (nước đi hợp lệ)':''));
-   const [r,c]=visual?.position||position(p,h,i);place(token,r+.5,c+.5);
-   token.setAttribute('data-yaw',String(restYaw({zone:visual?.zone||h.zone,position:[r,c]},p.color)));token.style.zIndex=String(move&&human?35:5+Math.floor(r));
+   const pos=visual?.position||position(p,h,i),[r,c]=viewPosition(pos,turns);place(token,r+.5,c+.5);
+   token.setAttribute('data-yaw',String(restYaw({zone:visual?.zone||h.zone,position:pos},p.color,turns)));token.style.zIndex=String(move&&human?35:5+Math.floor(r));
    token.onclick=()=>{if(move)chooseMove(move);};
    const showPath=()=>{if(move&&canAct()){previewHorse=i;renderPreviews();}};
    const clearPath=()=>{if(previewHorse===i){previewHorse=null;renderPreviews();}};
@@ -106,7 +110,7 @@ function localMove(move){
 }
 function render(){
  clearTimeout(timer);save();
- if(boardSignature!==state.players.map(p=>p.color).join(','))buildBoard();
+ if(boardSignature!==signature())buildBoard();
  renderHorses();if(!busy)diceDisplay.show(state.dice.length?state.dice:state.lastRoll?.dice||[],state.rules.dice,!state.dice.length&&!!state.lastRoll);
  const visualPlayer=currentJob?.type==='move'?currentJob.motion.player:currentJob?.player;
  const p=state.players[visualPlayer??state.turn]||state.players[state.turn],over=state.phase==='finished'&&!busy,mine=busy?(room?p.memberId===room.me:!p.bot):myTurn(),bonus=state.phase==='pass'&&state.rules.bonusOnRelease&&canRelease(state.dice,state.rules);
@@ -167,7 +171,7 @@ async function runAnimation(){
      diceSound();const playback=diceDisplay.roll(job.dice,job.force);render();await playback;
      if(generation!==animationId)return;
      if(job.outcome&&job.outcome!=='move'){job.revealed=true;render();await new Promise(resolve=>setTimeout(resolve,job.outcome==='reroll'?410:480));}
-   }else{render();await playMotion($('board'),job.motion,animationAbort.signal);}
+   }else{render();await playMotion($('board'),job.motion,animationAbort.signal,turnsForView());}
  }catch(e){console.warn('Không thể hiển thị hiệu ứng:',e);}
  finally{
    if(generation===animationId){
@@ -200,12 +204,11 @@ document.addEventListener('pointerdown',unlockSound,{once:true});
 $('sound').textContent=soundEnabled()?'🔊':'🔇';$('sound').onclick=()=>{$('sound').textContent=toggleSound()?'🔊':'🔇';};
 function seats(){
  const count=Number($('count').value),area=$('seatSettings');area.replaceChildren();
- const colors=count===2?[0,2]:Array.from({length:count},(_,i)=>i);
- colors.forEach((color,i)=>{
+ localSeats(count).forEach(({color,name:defaultName,bot},i)=>{
    const row=make('div','seat',area);row.dataset.color=color;
    const dot=make('i','',row);dot.style.background=COLORS[color].hex;
-   const name=make('input','',row);name.value=i===0?'Bạn':'Máy '+COLORS[color].name;name.maxLength=25;name.setAttribute('aria-label','Tên người chơi '+(i+1));
-   const type=make('select','',row);type.setAttribute('aria-label','Loại người chơi '+(i+1));type.add(new Option('Người','human'));type.add(new Option('Máy','bot'));type.value=i===0?'human':'bot';
+   const name=make('input','',row);name.value=defaultName;name.maxLength=25;name.setAttribute('aria-label','Tên người chơi '+(i+1));
+   const type=make('select','',row);type.setAttribute('aria-label','Loại người chơi '+(i+1));type.add(new Option('Người','human'));type.add(new Option('Máy','bot'));type.value=bot?'bot':'human';
    type.onchange=()=>{if(name.value.startsWith('Máy')||name.value==='Bạn')name.value=type.value==='bot'?'Máy '+COLORS[color].name:COLORS[color].name;};
  });
 }
@@ -230,7 +233,7 @@ function colorPicker(target,selected,taken,onPick){
 }
 function renderFront(){
  const taken=frontRoom?.players.map(p=>p.color)||[];
- if(frontColor<0||taken.includes(frontColor))frontColor=COLORS.findIndex((_,i)=>!taken.includes(i));
+ if(frontColor<0||taken.includes(frontColor))frontColor=availableColor(taken);
  colorPicker('onlineColors',frontColor,taken,i=>{frontColor=i;renderFront();});
  $('joinRoom').disabled=frontColor===-1||frontRoom?.status==='playing'||frontRoom?.status==='finished'||frontRoom?.status==='closed'||pending;
  $('createRoom').disabled=pending||frontColor===-1;
@@ -248,7 +251,7 @@ function watchFront(){
  }watchFront();},1800);
 }
 function showFront(code=''){
- frontRoom=null;frontColor=0;$('createRoom').hidden=!!code;$('onlineFront').hidden=false;$('lobby').hidden=true;$('onlineTitle').textContent=code?'Vào phòng '+code:'Chơi cùng bạn bè';$('joinCode').value=code;$('onlineName').value=cachedName();error();renderFront();showDialog();if(code)inspectCode(code);watchFront();
+ frontRoom=null;frontColor=DEFAULT_COLOR;$('createRoom').hidden=!!code;$('onlineFront').hidden=false;$('lobby').hidden=true;$('onlineTitle').textContent=code?'Vào phòng '+code:'Chơi cùng bạn bè';$('joinCode').value=code;$('onlineName').value=cachedName();error();renderFront();showDialog();if(code)inspectCode(code);watchFront();
 }
 function drawLobby(){
  if(!room)return;const me=room.players.find(p=>p.id===room.me),isHost=room.hostId===room.me,lobby=room.status==='lobby';

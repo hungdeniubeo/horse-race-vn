@@ -45,3 +45,16 @@ test('3D facing blends across a corner and settles at the resting yaw',()=>{
  }
  assert.ok(Math.abs(angleDelta(hopPose(timeline,1).yaw,timeline.final))<1e-8);
 });
+
+test('rotated clients see the capture impact and retreat at the same transformed square and yard',async()=>{
+ const {board,calls}=mockBoard(),s=newGame([{name:'A',color:0},{name:'B',color:2}]);s.phase='move';s.dice=[2,3];s.players[0].horses[0]={zone:'track',progress:26};s.players[1].horses[0]={zone:'track',progress:3};
+ const move=legalMoves(s)[0],motion=describeMove(s,move,applyMove(s,move)),controller=new AbortController();
+ const pct=n=>((n+.5)/15*100)+'%';
+ await playMotion(board,motion,controller.signal,1);
+ const [r,c]=motion.to.position,[vr,vc]=motion.captures[0].to.position;
+ const impact=board.children.find(el=>el.className==='motion-impact');
+ assert.equal(impact.style.left,pct(r));assert.equal(impact.style.top,pct(14-c));
+ assert.equal(calls[0].frames.at(-1).left,impact.style.left);assert.equal(calls[0].frames.at(-1).top,impact.style.top);
+ assert.equal(calls[2].frames.at(-1).left,pct(vr));assert.equal(calls[2].frames.at(-1).top,pct(14-vc));
+ controller.abort();assert.equal(board.children.length,0);
+});
