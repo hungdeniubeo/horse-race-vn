@@ -259,3 +259,4 @@ select,input{border-color:var(--line);color:var(--ink);background:var(--cell)}
 
 .board[data-piece-style="svg"] .board-mesh,.board[data-piece-style="svg"] .board-shadow{visibility:hidden!important}
 .board[data-piece-style="svg"] .horse-art svg{filter:drop-shadow(0 2px 1px #422b2055)}
+.board:not(.webgl-ready) .horse > .horse-art{color:var(--team)}

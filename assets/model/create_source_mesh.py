@@ -48,7 +48,7 @@ plinth('Lower round foot',.065,.69,.13);plinth('Foot collar',.157,.63,.115);plin
 def detail(name,points,r,side,part):
  cu=bpy.data.curves.new(name,'CURVE');cu.dimensions='3D';cu.bevel_depth=r;cu.bevel_resolution=3
  s=cu.splines.new('POLY');s.points.add(len(points)-1)
- for i,p in enumerate(points):x,z=xy(p);s.points[i].co=(x,side*.249,z,1)
+ for i,p in enumerate(points):x,z=xy(p);s.points[i].co=(x,side*.305,z,1)
  o=bpy.data.objects.new(name,cu);bpy.context.collection.objects.link(o);o['part']=part
  bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.convert(target='MESH');bpy.context.object.select_set(False)
  for f in o.data.polygons:f.use_smooth=True
@@ -57,7 +57,7 @@ for i in range(25):
  t=i/24;u=1-t;points=[(58,20),(70,26),(75,40),(72,56)];mane.append(tuple(u**3*points[0][j]+3*u*u*t*points[1][j]+3*u*t*t*points[2][j]+t**3*points[3][j] for j in range(2)))
 for side in (-1,1):
  detail('Raised mane',mane,.026,side,1)
- x,z=xy((44,31));bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,location=(x,side*.251,z));o=bpy.context.object;o.name='Eye relief';o.scale=(.061,.031,.061);o['part']=3
+ x,z=xy((44,31));bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,location=(x,side*.305,z));o=bpy.context.object;o.name='Eye relief';o.scale=(.061,.031,.061);o['part']=3
  for f in o.data.polygons:f.use_smooth=True
 # Export in the existing renderer's Y-up packed geometry format.
 deps=bpy.context.evaluated_depsgraph_get();meshes=[];allpos=[]
