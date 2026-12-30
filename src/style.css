@@ -205,7 +205,14 @@ main {
 }
 .board-shadow { z-index:2; }
 .board-mesh { z-index:3; }
-.board-mesh.moving { z-index:4; }
+/* The shared render surface is copied to the parked layer and the moving pieces. */
+.board-mesh.moving { opacity:0; }
+.piece-frame { position:absolute; inset:-100%; width:300%; height:300%; pointer-events:none; }
+.motion-ghost::before {
+  content:""; position:absolute; width:98%; height:26%; left:1%;
+  top:calc(37% + var(--shadow-y,9%) + 1px); opacity:var(--shadow-opacity,.27);
+  background:radial-gradient(ellipse closest-side,#142219,transparent);
+}
 .horse {
   display: block; width: var(--track-piece-width); aspect-ratio: 1; z-index: 4; padding: 0;
   transform: translate(-50%, -50%); pointer-events: none; overflow: visible;
@@ -250,7 +257,7 @@ button.move-target { z-index: 30; pointer-events: auto; cursor: pointer; }
 .move-target.focused, .move-target:hover { background: #ffda726b; border-color: #f2a926; box-shadow: inset 0 0 0 1px white, 0 0 0 2px #e5aa3a95, 0 0 13px #efb33080; }
 .target-ring { width: 35%; aspect-ratio: 1; border: 2px solid #74521d; border-radius: 50%; background: #ffdf7b; box-shadow: 0 0 0 2px #fff3bb95; }
 @keyframes target-pulse { 50% { box-shadow: inset 0 0 0 1px #fffdf0, 0 0 0 3px #e9bc5448, 0 0 12px #efb33070; } }
-.horse.motion-ghost { z-index: 50; transition: none; animation: none; will-change: left, top, transform, width; }
+.horse.motion-ghost { z-index: 50; transition: none; animation: none; will-change: transform; }
 .horse.motion-hidden { visibility: hidden; }
 /* Effects scale with cells, independent of the viewer's board rotation. */
 .motion-impact, .capture-home, .kick-warning {

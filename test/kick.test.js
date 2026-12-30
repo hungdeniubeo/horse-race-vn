@@ -46,3 +46,14 @@ test('all board edges, slots and views stay in bounds and finish at the exact ya
   }
  }
 });
+
+test('the last stationary frame of a kick matches the exact end of its contact hold',()=>{
+ const {motion}=kickExample(false);
+ for(let turns=0;turns<4;turns++){
+  const plan=flightPlan(motion.captures[0],turns,44,false);
+  const frames=flightFrames(plan),hold=frames.find(f=>f.offset===.065);
+  assert.equal(hold.left,frames[0].left);
+  assert.equal(hold.top,frames[0].top);
+  assert.ok(frames.some(f=>f.offset>.065&&f.left!==hold.left));
+ }
+});

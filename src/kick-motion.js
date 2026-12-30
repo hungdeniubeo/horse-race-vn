@@ -2,10 +2,11 @@
 // Coordinates are in board cells until the very last projection.
 import {angleDelta,restYaw,TRACK_WIDTH,YARD_WIDTH,motionTransform} from './hop-motion.js';
 import {viewPosition} from './view.js';
+const HOLD=.065;
 const clamp=n=>Math.min(1,Math.max(0,n));
 const smooth=n=>n*n*(3-2*n);
 const pct=n=>((n+.5)/15*100)+'%';
-export const KICK_BOUNCE_MS=170;
+export const KICK_BOUNCE_MS=195;
 export const KICK_RECOIL_MS=310;
 export const KICK_SHAKE_MS=185;
 
@@ -23,7 +24,7 @@ export function flightPlan(piece,turns,cell,combo){
 export function flightPose(plan,progress){
  const {cell,r,c,dr,dc,bowX,bowY,height,from,to,turn}=plan;
  // A brief contact hold, ballistic rise, then a fast descent into the stall.
- const t=clamp((progress-.065)/.935),arc=4*t*(1-t);
+ const t=clamp((progress-HOLD)/(1-HOLD)),arc=4*t*(1-t);
  const x=c+dc*t+bowX*arc,ground=r+dr*t+bowY*arc;
  // Soft ceiling at the top rail avoids a flat spot in the flight.
  const clearance=Math.max(.06,ground+.06),rise=height*arc;
@@ -34,16 +35,19 @@ export function flightPose(plan,progress){
   width:TRACK_WIDTH+(YARD_WIDTH-TRACK_WIDTH)*t,scale};
 }
 export function flightFrames(plan){
- return Array.from({length:41},(_,i)=>{
-  const offset=i/40,p=flightPose(plan,offset);
+ // Sample the exact instant the horse leaves the impact hold. Otherwise a
+ // linear keyframe can start the retreat while the model is still recoiling.
+ const samples=[0,HOLD/2,HOLD,...Array.from({length:56},(_,i)=>HOLD+(1-HOLD)*(i+1)/56)];
+ return samples.map(offset=>{
+  const p=flightPose(plan,offset);
   return {left:pct(p.x),top:pct(p.y+p.lift/plan.cell),width:p.width+'%',
-   transform:motionTransform(-p.lift,p.scale),offset};
+   transform:motionTransform(-p.lift,p.scale,plan.cell*15*TRACK_WIDTH/100),offset};
  });
 }
 export function flightRibbon(plan){
  // One short, tapered trail, drawn behind the model and erased as it flies.
  const coords=Array.from({length:29},(_,i)=>{
-  const {x,y}=flightPose(plan,.065+.935*i/28);
+  const {x,y}=flightPose(plan,HOLD+(1-HOLD)*i/28);
   return ((x+.5)*100).toFixed(1)+' '+((y+.5)*100).toFixed(1);
  });
  const d='M'+coords.join(' L');

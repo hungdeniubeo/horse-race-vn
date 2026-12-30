@@ -2,6 +2,7 @@
 // lands exactly at its real square, then the next arc continues seamlessly.
 import {TRACK,LANE,globalSquare,GATE_PROGRESS} from './board.js';
 import {viewPosition} from './view.js';
+import {PACE} from './timing.js';
 import {PIECE_LAYOUT} from './model-config.js';
 export const YARD_YAW=PIECE_LAYOUT.yardYaw;
 export function yawForStep(from,to){
@@ -28,10 +29,16 @@ const turn=(a,b,t)=>a+angleDelta(a,b)*smooth(t);
 const pct=n=>((n+.5)/15*100)+'%';
 export const TRACK_WIDTH=PIECE_LAYOUT.trackWidth,YARD_WIDTH=PIECE_LAYOUT.yardWidth;
 const widthOf=frame=>frame.zone==='yard'?YARD_WIDTH:TRACK_WIDTH;
-export const motionTransform=(lift=0,scale=1)=>'translate(-50%, -50%) translateY('+lift+'px) scale('+scale+')';
+// During a move the ghost has a fixed percentage width. Express lift in
+// units of that same box so resizing the board also scales the whole arc.
+export const motionTransform=(lift=0,scale=1,box=0)=>{
+ const height=box&&lift?lift*100/box+'%':lift+'px';
+ return 'translate(-50%, -50%) translateY('+height+') scale('+scale+')';
+};
 export function hopTimeline(motion,cell=44,turns=0,strike=false){
  const path=motion.path.map(frame=>({...frame,position:viewPosition(frame.position,turns)})),segments=Math.max(0,path.length-1);
- const duration=motion.kind==='release'?450:motion.kind==='home'?218:175;
+ const duration=motion.kind==='release'?PACE.release:motion.kind==='home'?PACE.home:PACE.step;
+ const box=cell*15*widthOf(path[0])/100;
  const height=cell*(motion.kind==='release' ? 1.02 : motion.kind==='home' ? .41 : .34);
  const directions=Array.from({length:segments},(_,i)=>yawForStep(path[i].position,path[i+1].position));
  const initial=restYaw(motion.path[0],motion.color,turns),final=restYaw(motion.path.at(-1),motion.color,turns);
@@ -53,9 +60,9 @@ export function hopTimeline(motion,cell=44,turns=0,strike=false){
   const r=coordinate(0),c=coordinate(1);
   const lift=t===0||t===1?0:-(i===segments-1?finalHeight:height)*Math.pow(Math.sin(Math.PI*t),1.28);
   const width=widthOf(a)+(widthOf(b)-widthOf(a))*s;
-  frames.push({left:pct(c),top:pct(r),width:width+'%',transform:motionTransform(lift),offset:(i+t)/segments});
+  frames.push({left:pct(c),top:pct(r),width:width+'%',transform:motionTransform(lift,1,box),offset:(i+t)/segments});
  }
- return {frames,directions,initial,final,segments,height,finalHeight,strike,release:motion.kind==='release',stepMs:duration,duration:duration*segments};
+ return {frames,cell,directions,initial,final,segments,height,finalHeight,strike,release:motion.kind==='release',stepMs:duration,duration:duration*segments};
 }
 export function hopPose(timeline,progress){
  const {directions,initial,final,segments}=timeline;
@@ -63,10 +70,11 @@ export function hopPose(timeline,progress){
  const p=clamp(progress);if(p===1)return {yaw:final,tilt:0,lift:0};
  const phase=p*segments,i=Math.min(segments-1,Math.floor(phase)),t=phase-i;
  const dir=directions[i];let yaw=dir;
- // Blend across the last/first 20% around each contact so a corner never snaps.
+ // Give a right-angle turn time on both sides of the contact.
+ const blend=.35;
  if(timeline.release)yaw=turn(initial,final,t);
- else if(t<.20)yaw=i===0?turn(initial,dir,t/.20):turn(directions[i-1],dir,(t+.20)/.40);
- else if(t>.80)yaw=i===segments-1?turn(dir,final,(t-.80)/.20):turn(dir,directions[i+1],(t-.80)/.40);
+ else if(t<blend)yaw=i===0?turn(initial,dir,t/blend):turn(directions[i-1],dir,(t+blend)/(2*blend));
+ else if(t>1-blend)yaw=i===segments-1?turn(dir,final,(t-1+blend)/blend):turn(dir,directions[i+1],(t-1+blend)/(2*blend));
  const last=i===segments-1;
  return {yaw,tilt:-Math.sin(2*Math.PI*t)*(last&&timeline.strike ? .26 : .065),lift:(last?timeline.finalHeight:timeline.height)*Math.pow(Math.sin(Math.PI*t),1.28)};
 }

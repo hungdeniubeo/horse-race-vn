@@ -1,5 +1,5 @@
 import {flightPlan,flightFrames,flightRibbon,KICK_BOUNCE_MS,KICK_RECOIL_MS,KICK_SHAKE_MS} from './kick-motion.js';
-import {makeHorseArt} from './horse-art.js';
+import {makeHorseArt,wakeHorseBoard} from './horse-art.js';
 import {hopTimeline,restYaw,motionTransform,TRACK_WIDTH,YARD_WIDTH} from './hop-motion.js';
 import {COLORS,LANE} from './board.js';
 import {viewPosition} from './view.js';
@@ -18,33 +18,34 @@ function ghost(board,piece,turns){
 function applyFinal(el,frame){
  const {offset,easing,...styles}=frame;Object.assign(el.style,styles);
 }
+// A translate percentage is relative to the original ghost box. Unlike
+// pixel offsets this also tracks orientation changes midway through a kick.
+export function relativeFrames(frames){
+ const start=frames[0],width=parseFloat(start.width);
+ const delta=(v,origin)=>(parseFloat(v)-parseFloat(origin))*100/width;
+ return frames.map(f=>({offset:f.offset,transform:'translate('+delta(f.left,start.left)+'%,'+delta(f.top,start.top)+'%) '+f.transform+' scale('+(parseFloat(f.width)/width)+')'}));
+}
 async function animate(el,frames,options,signal){
  if(signal.aborted||!frames.length)return;
  if(!el.animate||reduced()){applyFinal(el,frames.at(-1));return;}
- // Moving a ghost by transform avoids recomputing the board's layout at each hop.
- const size=el.parentElement?.clientWidth;
- let keys=frames;
- if(size&&frames[0].left){
-  const start=frames[0],delta=(v,origin)=>(parseFloat(v)-parseFloat(origin))*size/100;
-  keys=frames.map(f=>({offset:f.offset,transform:'translate('+delta(f.left,start.left)+'px,'+delta(f.top,start.top)+'px) '+f.transform+' scale('+(parseFloat(f.width)/parseFloat(start.width))+')'}));
- }
- const anim=el.animate(keys,{...options,fill:'both'});el.motionAnimation=anim;const cancel=()=>anim.cancel();signal.addEventListener('abort',cancel,{once:true});
+ const keys=frames[0].left&&el.parentElement?relativeFrames(frames):frames;
+ const anim=el.animate(keys,{...options,fill:'both'});el.motionAnimation=anim;wakeHorseBoard(el.parentElement);const cancel=()=>anim.cancel();signal.addEventListener('abort',cancel,{once:true});
  try{
   await anim.finished;
   // Commit the landed layout BEFORE removing the animation, so there is no
   // intervening frame at the original square.
   if(!signal.aborted)applyFinal(el,frames.at(-1));
- }catch{}finally{delete el.motionAnimation;signal.removeEventListener('abort',cancel);anim.cancel();}
+ }catch{}finally{delete el.motionAnimation;wakeHorseBoard(el.parentElement);signal.removeEventListener('abort',cancel);anim.cancel();}
 }
 async function moveAlongPath(board,el,motion,signal,turns,late=0,strike=false){
  const cell=(board.clientWidth||660)/15,timeline=hopTimeline(motion,cell,turns,strike);
  if(!timeline.segments)return;
  // Late observers still visit every square, but shorten the approach so
  // contact and sound converge on the same shared presentation time.
- const duration=Math.max(timeline.duration*.45,timeline.duration-Math.max(0,late));
+ const duration=Math.max(timeline.duration*.88,timeline.duration-Math.max(0,late));
  const release=motion.kind==='release',home=motion.kind==='home';
  el.hopTimeline=timeline;
- if(release)releaseSound();
+ if(release)releaseSound(duration);
  const timers=[],played=new Set();
  const land=i=>{if(signal.aborted||played.has(i)||release||(strike&&i===timeline.segments))return;played.add(i);if(home){
    const [r,c]=motion.path[i].position;
@@ -102,7 +103,7 @@ async function recoil(mover,leg,turns,cell,combo,signal){
  mover.recoil={direction,height};
  try{
   await animate(mover,[{transform:transform()},{transform:transform(cell*.045,.87),offset:.18},
-   {transform:transform(-height,1.13),offset:.54},{transform:transform(0,.98),offset:.88},
+   {transform:transform(-height,1.13,cell*15*TRACK_WIDTH/100),offset:.54},{transform:transform(0,.98),offset:.88},
    {transform:transform()}],{duration:KICK_RECOIL_MS,easing:'linear'},signal);
  }finally{delete mover.recoil;}
 }
@@ -123,7 +124,7 @@ async function retreat(board,el,piece,signal,turns,combo){
 }
 async function settle(el,cell,signal){
  el.settling=cell*.19;
- await animate(el,[{transform:transform(0,.91)},{transform:transform(-cell*.19,1.03),offset:.39},
+ await animate(el,[{transform:transform(0,.91)},{transform:transform(-cell*.19,1.03,cell*15*YARD_WIDTH/100),offset:.39},
   {transform:transform(0,.96),offset:.8},{transform:transform()}],{duration:KICK_BOUNCE_MS,easing:'ease-out'},signal);
  delete el.settling;el.style.zIndex='5';
 }

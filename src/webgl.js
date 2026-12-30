@@ -138,7 +138,7 @@ export class GLScene {
    this.gl=gl;this.meshes=new Map();this.program=link(gl);gl.useProgram(this.program);
    this.attr=Object.fromEntries(['aPosition','aNormal','aPart'].map(k=>[k,gl.getAttribLocation(this.program,k)]));
    this.u=Object.fromEntries(['uRotation','uSize','uOrigin','uScale','uKind','uColor','uOpacity','uHighlight'].map(k=>[k,gl.getUniformLocation(this.program,k)]));
-   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   gl.enable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
    gl.clearColor(0,0,0,0);this.cpuCanvas?.remove();this.cpu=null;this.cpuCanvas=null;this.canvas.style.visibility='';this.ready=true;this.canvas.dataset.webgl='ready';this.generation=(this.generation||0)+1;
   }catch(e){console.warn('WebGL:',e.message);this.software();}
  }
@@ -154,10 +154,10 @@ export class GLScene {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data.indices,gl.STATIC_DRAW);
   const mesh={vbo,ibo,count:data.indices.length};this.meshes.set(key,mesh);return mesh;
  }
- begin(){
+ begin(bounds){
   if(!this.ready)return null;
-  if(this.cpu){if(this.cpuCanvas&&!this.cpuCanvas.isConnected)this.canvas.after(this.cpuCanvas);return this.cpu.begin();}
-  const rect=this.canvas.getBoundingClientRect(),dpr=Math.min(globalThis.devicePixelRatio||1,2);
+  if(this.cpu){if(this.cpuCanvas&&!this.cpuCanvas.isConnected)this.canvas.after(this.cpuCanvas);return this.cpu.begin(bounds);}
+  const rect=bounds||this.canvas.getBoundingClientRect(),dpr=Math.min(globalThis.devicePixelRatio||1,2);
   if(rect.width<1||rect.height<1)return null;
   const w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));
   if(this.canvas.width!==w)this.canvas.width=w;if(this.canvas.height!==h)this.canvas.height=h;
@@ -169,7 +169,15 @@ export class GLScene {
   const gl=this.gl,mesh=this.mesh(key,data),a=this.attr,u=this.u;
   // Each independent object is painted in screen-depth order; clear depth
   // between objects, never color. All surfaces within each object depth-test.
-  gl.clear(gl.DEPTH_BUFFER_BIT);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vbo);
+  // Only reset depth under this mesh. Clearing the entire board for every
+  // parked piece is costly on high-density mobile displays and software GL.
+  const sx=this.canvas.width/this.rect.width,sy=this.canvas.height/this.rect.height;
+  const radius=scale*2+2;
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(Math.floor((x-radius)*sx),Math.floor((this.rect.height-y-radius)*sy),
+   Math.ceil(radius*2*sx)+1,Math.ceil(radius*2*sy)+1);
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST);
+  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vbo);
   for(const [location,size,offset] of [[a.aPosition,3,0],[a.aNormal,3,12],[a.aPart,1,24]]){
    gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,28,offset);
   }

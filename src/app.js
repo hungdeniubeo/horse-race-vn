@@ -115,14 +115,16 @@ function renderHorses(){
  const hidden=new Set(currentJob?.type==='move'?motionPieces(currentJob.motion).map(p=>pieceKey(p.player,p.horse)):[]);
  state.players.forEach(p=>p.horses.forEach((h,i)=>{
    const key=pieceKey(p.id,i);activeKeys.add(key);let token=board.querySelector('[data-horse="'+key+'"]');
-   if(!token){token=make('button','horse',board);token.append(makeHorseArt(p.color,true));token.dataset.horse=key;token.type='button';}
+   if(!token){token=make('button','horse',board);token.append(makeHorseArt(p.color,true));token.dataset.horse=key;token.type='button';css(token,COLORS[p.color]);}
    const visual=overrides.get(key);
-   token.className='horse'+((visual?.zone||h.zone)==='yard'?' yardpiece':'')+(visual?' motion-wait':'')+(hidden.has(key)?' motion-hidden':'');css(token,COLORS[p.color]);
    const options=p.id===state.turn?valid.filter(m=>m.horse===i):[],move=options[0];
-   if(move&&human)token.classList.add('valid');
+   const classes='horse'+((visual?.zone||h.zone)==='yard'?' yardpiece':'')+(visual?' motion-wait':'')+(hidden.has(key)?' motion-hidden':'')+(move&&human?' valid':'');
+   if(token.className!==classes)token.className=classes;
    token.disabled=!(move&&human);token.setAttribute('aria-label',p.name+' - Ngựa '+(i+1)+(move?' (nước đi hợp lệ)':''));
    const pos=visual?.position||position(p,h,i),[r,c]=viewPosition(pos,turns);place(token,r+.5,c+.5);
-   token.setAttribute('data-yaw',String(restYaw({zone:visual?.zone||h.zone,position:pos},p.color,turns)));token.style.zIndex=String(move&&human?35:5+Math.floor(r));
+   const yaw=String(restYaw({zone:visual?.zone||h.zone,position:pos},p.color,turns));
+   if(token.dataset.yaw!==yaw)token.dataset.yaw=yaw;
+   token.style.zIndex=String(move&&human?35:5+Math.floor(r));
    token.onclick=()=>{
     if(!move||!canAct())return;
     if(options.length===1)chooseMove(move);
@@ -306,7 +308,7 @@ async function inspectCode(code){
 function watchFront(){
  clearTimeout(frontPoll);if(room||!$('onlineDialog').open)return;
  frontPoll=setTimeout(async()=>{const code=$('joinCode').value.trim().toUpperCase();if(!room&&$('onlineDialog').open&&!pending&&/^[A-HJ-NP-Z2-9]{6}$/.test(code)){
-  try{const summaryClient=new OnlineClient();summaryClient.use(code);const found=await summaryClient.request();if(!room&&$('joinCode').value===code){frontRoom=found;renderFront();}}catch{}
+  try{const summaryClient=new OnlineClient();summaryClient.use(code);const found=await summaryClient.request();if(!room&&$('joinCode').value===code&&(!frontRoom||frontRoom.version<found.version)){frontRoom=found;renderFront();}}catch{}
  }watchFront();},1800);
 }
 function showFront(code=''){

@@ -19,6 +19,7 @@ export function makeHorseArt(color,boardPiece=false){
 // a visual-only camera bias, not a change to the movement direction.
 export function profileYaw(yaw,bias=CLASSIC_STYLE.profileBias){return yaw+bias*Math.sin(yaw);}
 const controllers=new WeakMap();
+export function wakeHorseBoard(board){controllers.get(board)?.schedule();}
 // The base of each sculpt, not its bounding box, is the physical contact
 // point. Center that point on the square at every angle and during hops.
 export function meshFoot(mesh){
@@ -68,11 +69,13 @@ function poses(tokens,r){
     }
     else if(token.hopTimeline){({yaw,tilt,lift}=hopPose(token.hopTimeline,p));if(token.hopTimeline.release)yardWeight=1-p;}
    }
+   const cell=token.flight?.cell||token.hopTimeline?.cell;
+   if(cell)lift*=r.width/(1.16*15*cell);
    const size=Math.min(box.width,box.height),scale=size*(settings.scale+(settings.yardScale-settings.scale)*yardWeight);
-   const footX=box.left-r.left+box.width/2,footY=box.top-r.top+box.height/2+size*(.09+(PIECE_LAYOUT.yardFoot-.09)*yardWeight);
+   const base=.09+(PIECE_LAYOUT.yardFoot-.09)*yardWeight;
+   const footX=box.left-r.left+box.width/2,footY=box.top-r.top+box.height/2+size*base;
    const rotation=mul(mul(camera,ry(profileYaw(yaw,settings.profileBias))),rz(tilt));
-   const origin=groundedOrigin(footX,footY,scale,rotation,foot);
-   models.push({...origin,footX,footY,scale,c,rotation,lift,glow:token.classList.contains('valid')?1:0,z:+(token.style.zIndex||0)|| (token.classList.contains('motion-ghost')?50:5)});
+   models.push({token,base,size,footX,footY,scale,c,rotation,yaw,lift,glow:token.classList.contains('valid')?1:0,z:+(token.style.zIndex||0)|| (token.classList.contains('motion-ghost')?50:5)});
   }
   models.sort((a,b)=>a.z-b.z||a.y-b.y);
  return models;
@@ -85,17 +88,72 @@ export function attachHorseBoard(board){
  const previous=controllers.get(board);
  if(previous){board.append(...previous.layers);previous.refresh();return previous;}
  // One GPU context. Snapshot stationary geometry only when its layout changes.
- const shadow=canvas('board-shadow'),parked=canvas('board-mesh parked'),movingShadow=canvas('board-shadow moving'),layer=canvas('board-mesh moving');
- const layers=[shadow,parked,movingShadow,layer];board.append(...layers);
+ const shadow=canvas('board-shadow'),parked=canvas('board-mesh parked'),layer=canvas('board-mesh moving');
+ const layers=[shadow,parked,layer];board.append(...layers);
  const scene=new GLScene(layer),ctx=parked.getContext('2d');
  let dirty=true,frame=0;
  function schedule(){
   if(!frame&&!document.hidden)frame=requestAnimationFrame(paint);
  }
  function refresh(){dirty=true;schedule();}
- function draw(models){
-  if(!scene.begin())return;
-  for(const m of models)scene.draw('classic',mesh,{...m,color:HORSE_COLORS[m.c],highlight:m.glow});
+ // The browser compositor moves each piece even between JS frames. Render
+ // only its current 3D pose into a small local canvas. All moving pieces
+ // share one WebGL context and a single row of equally sized viewports.
+ function renderPoses(models,r,moving){
+  if(!models.length)return;
+  const size=r.width/1.16*PIECE_LAYOUT.yardWidth/100;
+  const side=size*3;
+  if(!scene.begin({width:side*models.length,height:side}))return;
+  for(const [i,m] of models.entries()){
+   const scale=size*m.scale/m.size;
+   const origin=groundedOrigin(side*(i+.5),side/2+size*m.base,scale,m.rotation,foot);
+   scene.draw('classic',mesh,{...origin,rotation:m.rotation,scale,color:HORSE_COLORS[m.c],moving,highlight:m.glow});
+  }
+  const image=scene.cpuCanvas||layer;
+  for(const [i,m] of models.entries()){
+   const token=m.token;
+   let target;
+   if(moving){
+    if(!token.surface){token.surface=canvas('piece-frame');token.append(token.surface);}
+    target=token.surface;
+   }else{
+    target=canvas('');restCache.set(m.key,target);
+   }
+   const n=image.height;
+   if(target.width!==n||target.height!==n)target.width=target.height=n;
+   const context=target.getContext('2d');
+   context.clearRect(0,0,n,n);
+   context.drawImage(image,i*image.width/models.length,0,image.width/models.length,n,0,0,n,n);
+   if(!moving)continue;
+   token.style.setProperty('--shadow-y',(m.base+m.lift/m.size)*100+'%');
+   token.style.setProperty('--shadow-opacity',String(.27-.14*Math.min(1,m.lift/m.scale)));
+  }
+ }
+ // Each color has only a handful of resting orientations. Cache the
+ // rendered pose, never a board position. A move only invalidates its
+ // destination pose if that orientation hasn't been drawn before.
+ const restCache=new Map();
+ let cacheKey='';
+ function drawParked(models,r){
+  const dpr=Math.min(globalThis.devicePixelRatio||1,2);
+  const key=[r.width,dpr,scene.generation].join('/');
+  if(cacheKey!==key){restCache.clear();cacheKey=key;}
+  const missing=new Map();
+  for(const m of models){
+   m.key=[m.c,m.yaw,m.base,m.glow].join('/');
+   if(!restCache.has(m.key))missing.set(m.key,m);
+  }
+  const batch=[...missing.values()];
+  for(let i=0;i<batch.length;i+=4)renderPoses(batch.slice(i,i+4),r,false);
+  const w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);
+  if(parked.width!==w)parked.width=w;
+  if(parked.height!==h)parked.height=h;
+  ctx.setTransform(w/r.width,0,0,h/r.height,0,0);
+  ctx.clearRect(0,0,r.width,r.height);
+  for(const m of models){
+   const image=restCache.get(m.key),side=3*m.size;
+   if(image)ctx.drawImage(image,m.footX-side/2,m.footY-m.base*m.size-side/2,side,side);
+  }
  }
  function paint(){
   frame=0;
@@ -106,17 +164,13 @@ export function attachHorseBoard(board){
   if(dirty){
    const still=poses(board.querySelectorAll('button.horse:not(.motion-hidden)'),r);
    drawShadows(shadow,r,still,CLASSIC_STYLE);
-   draw(still);
-   const image=scene.cpuCanvas||layer;
-   if(parked.width!==image.width)parked.width=image.width;
-   if(parked.height!==image.height)parked.height=image.height;
-   ctx.clearRect(0,0,parked.width,parked.height);ctx.drawImage(image,0,0);
+   drawParked(still,r);
    dirty=false;
   }
-  const moving=poses(ghosts,r);
-  drawShadows(movingShadow,r,moving,CLASSIC_STYLE);
-  draw(moving);
-  if(ghosts.length)schedule();
+  renderPoses(poses(ghosts,r),r,true);
+  // During the shared kick warning nothing moves yet. Let the actual
+  // animation wake this layer rather than repainting identical frames.
+  for(const ghost of ghosts)if(ghost.motionAnimation){schedule();break;}
  }
  // Ignore preview markers, particles and CSS animations on the surrounding UI.
  new MutationObserver(changes=>{
@@ -133,5 +187,5 @@ export function attachHorseBoard(board){
  document.addEventListener('visibilitychange',refresh);
  layer.addEventListener('webglcontextrestored',refresh);
  layer.addEventListener('webglcontextlost',refresh);
- const ctl={layers,refresh};controllers.set(board,ctl);refresh();return ctl;
+ const ctl={layers,refresh,schedule};controllers.set(board,ctl);refresh();return ctl;
 }

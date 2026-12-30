@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.16.0**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.16.2**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 
@@ -10,7 +10,7 @@
 - 🤖 Đấu với máy, hoặc nhiều người chơi chung một thiết bị
 - 🌐 Phòng online 2–4 người, vào bằng link hoặc mã phòng
 - 🔴 Chơi trên máy và tạo phòng đều mặc định màu đỏ. Mỗi người nhìn thấy chuồng của mình ở góc dưới bên phải. Khi phòng có một người, khách tiếp theo được gợi ý màu ở góc đối diện.
-- 🐎 Đế quân 3D bám tâm ô khi xoay và nhảy; mẫu truyền thống có đế liền gọn. Kết quả không có nước đi được giữ 0,85–1,05 giây trước khi tự tiếp tục.
+- 🐎 Ngựa nhảy từng ô trong 205 ms và quay dần ở khúc cua. Khi không có nước đi, kết quả hiện 1 giây trước khi tung tiếp hoặc 1,25 giây trước khi chuyển lượt.
 - 💥 Ngựa bật lên khi đá, đối thủ xoay trên không, nảy khi đáp xuống chuồng. Cú thứ hai có hiệu ứng và âm thanh riêng. Chọn **Xem luật chơi → Thử ra quân, đá ngựa và lên chuồng** để chơi thử trên bàn riêng, hoặc mở đường dẫn `/?demo=kick`. Cả phòng dùng chung mốc trình diễn theo giờ server (đồng bộ gần đúng theo độ trễ mạng).
 - 🎲 Xúc xắc bo tròn xoay 3D trong khay nỉ và dừng ở một mặt.
 - 🐴 Bàn cờ dùng một mẫu ngựa truyền thống với đầu ngựa, cổ cong và đế tròn.
@@ -32,6 +32,17 @@ Mở http://localhost:5173. Thiết bị khác trong cùng mạng LAN thì mở 
 | `npm run dev` | Chạy game trên máy |
 | `npm test` | Kiểm tra luật và API |
 | `npm run build` | Tạo thư mục `public` để deploy |
+
+### Kiểm tra chuyển động trong phòng bốn người
+
+Chạy từ thư mục gốc nếu máy đã có Playwright và Chromium. Đặt `CHROMIUM_PATH` nếu muốn dùng bản Chromium cài riêng.
+
+```sh
+node scripts/room-motion.cjs
+GL=1 node scripts/room-motion.cjs
+```
+
+Hai lệnh kiểm tra lần lượt chế độ dựng hình bằng CPU và WebGL mô phỏng. Mỗi lần chạy mở bốn phiên trình duyệt riêng, dùng phòng thử trên máy với xúc xắc cố định. Bài thử đối chiếu quỹ đạo, vị trí khi đáp, thao tác đổi kích thước lúc qua góc và ngựa bị đá về chuồng. Cột `px` đo sai số lúc dừng theo pixel CSS, `maxPathError` đo sai số quỹ đạo theo ô và `p95` là phân vị 95 của thời gian giữa các khung hình lấy mẫu, tính bằng mili giây.
 
 ## 🎮 Chơi online
 

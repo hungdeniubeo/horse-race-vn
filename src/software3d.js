@@ -17,9 +17,16 @@ function diceColor(x,y,z){
  for(let i=0;i<3;i++){const edge=[.66,.62,.54][i],ink=(n===1?[.8,.085,.10]:[.13,.08,.055])[i];color[i]=(color[i]+(edge-color[i])*lip*.53)*(1-pip)+ink*pip;}
  return color;
 }
-function raster(data,rotation,scale,color,kind,highlight,pixels){
+function raster(data,rotation,scale,color,kind,highlight,pixels,scratch){
  const n=data.vertices.length/7,v=data.vertices,idx=data.indices,half=pixels/2,m=rotation;
- const x=new Float32Array(n),y=new Float32Array(n),z=new Float32Array(n),shade=new Float32Array(n*3),depth=new Float32Array(pixels*pixels);depth.fill(-100);
+ // Intermediate projection and depth buffers never escape a draw. The
+ // cached image owns its pixels, so subsequent frames can reuse the buffers.
+ if(!scratch.x||scratch.x.length<n){
+  scratch.x=new Float32Array(n);scratch.y=new Float32Array(n);
+  scratch.z=new Float32Array(n);scratch.shade=new Float32Array(n*3);
+ }
+ if(!scratch.depth||scratch.depth.length<pixels*pixels)scratch.depth=new Float32Array(256*256);
+ const {x,y,z,shade,depth}=scratch;depth.fill(-100,0,pixels*pixels);
  const bmp=document.createElement('canvas');bmp.width=bmp.height=pixels;const ctx=bmp.getContext('2d'),image=ctx.createImageData(pixels,pixels),dst=image.data;
  for(let i=0;i<n;i++){
   const j=i*7,k=i*3,px=v[j],py=v[j+1],pz=v[j+2],nx=v[j+3],ny=v[j+4],nz=v[j+5],part=v[j+6];
@@ -41,9 +48,10 @@ function raster(data,rotation,scale,color,kind,highlight,pixels){
  }
  for(let i=0;i<idx.length;i+=3){
   const a=idx[i],b=idx[i+1],c=idx[i+2],ax=x[a],ay=y[a],bx=x[b],by=y[b],cx=x[c],cy=y[c];
-  const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(det)<1e-5)continue;
-  const minX=Math.max(0,Math.floor(Math.min(ax,bx,cx))),maxX=Math.min(pixels-1,Math.ceil(Math.max(ax,bx,cx)));
-  const minY=Math.max(0,Math.floor(Math.min(ay,by,cy))),maxY=Math.min(pixels-1,Math.ceil(Math.max(ay,by,cy)));
+  const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);// Both closed meshes are wound CCW. Screen-space Y points down.
+  if(det>=-1e-5)continue;
+  const minX=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.5)),maxX=Math.min(pixels-1,Math.floor(Math.max(ax,bx,cx)-.5));
+  const minY=Math.max(0,Math.ceil(Math.min(ay,by,cy)-.5)),maxY=Math.min(pixels-1,Math.floor(Math.max(ay,by,cy)-.5));
   const ai=a*3,bi=b*3,ci=c*3,aj=a*7,bj=b*7,cj=c*7;
   for(let yy=minY;yy<=maxY;yy++)for(let xx=minX;xx<=maxX;xx++){
    const dx=xx+.5-cx,dy=yy+.5-cy,w=((by-cy)*dx+(cx-bx)*dy)/det,u=((cy-ay)*dx+(ax-cx)*dy)/det,t=1-w-u;
@@ -63,21 +71,21 @@ function raster(data,rotation,scale,color,kind,highlight,pixels){
  ctx.putImageData(image,0,0);return bmp;
 }
 export class SoftwareScene {
- constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d');this.cache=new Map();this.ready=!!this.ctx;}
- begin(){
-  const r=this.canvas.getBoundingClientRect(),dpr=Math.min(globalThis.devicePixelRatio||1,1.75);
+ constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d');this.cache=new Map();this.scratch={};this.ready=!!this.ctx;}
+ begin(bounds){
+  const r=bounds||this.canvas.getBoundingClientRect(),dpr=Math.min(globalThis.devicePixelRatio||1,1.75);
   if(r.width<1||r.height<1||!this.ready)return null;
   const w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);
   if(this.canvas.width!==w)this.canvas.width=w;if(this.canvas.height!==h)this.canvas.height=h;
   const ctx=this.ctx;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';this.dpr=dpr;return r;
  }
- draw(key,data,{x,y,scale,rotation,color=[1,1,1],kind=0,opacity=1,highlight=0}){
+ draw(key,data,{x,y,scale,rotation,color=[1,1,1],kind=0,opacity=1,highlight=0,moving=false}){
   // Supersampling gives clean, antialiased contours at playing-piece scale.
-  const size=Math.max(16,Math.ceil(scale*3.6)),px=Math.max(32,Math.min(256,Math.ceil(size*this.dpr*1.35)));
+  const size=Math.max(16,Math.ceil(scale*3.6)),px=Math.max(32,Math.min(256,Math.ceil(size*this.dpr*(moving||kind?1:1.35))));
   const sig=[key,px,Math.round(scale*4),rotation.map(v=>Math.round(v*110)).join(','),color.join(','),highlight].join('|');
   let bmp=this.cache.get(sig);
   if(!bmp){
-   bmp=raster(data,rotation,scale*px/size,color,kind,highlight,px);
+   bmp=raster(data,rotation,scale*px/size,color,kind,highlight,px,this.scratch);
    if(this.cache.size>=56)this.cache.delete(this.cache.keys().next().value);
    this.cache.set(sig,bmp);
   }
