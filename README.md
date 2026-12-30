@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.13**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.13.1**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 

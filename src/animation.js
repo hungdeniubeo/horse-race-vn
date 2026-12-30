@@ -29,17 +29,20 @@ async function animate(el,frames,options,signal){
   if(!signal.aborted)applyFinal(el,frames.at(-1));
  }catch{}finally{signal.removeEventListener('abort',cancel);anim.cancel();}
 }
-async function moveAlongPath(board,el,motion,signal,turns){
+async function moveAlongPath(board,el,motion,signal,turns,late=0){
  const cell=(board.clientWidth||660)/15,timeline=hopTimeline(motion,cell,turns);
  if(!timeline.segments)return;
+ // Late observers still visit every square, but shorten the approach so
+ // contact and sound converge on the same shared presentation time.
+ const duration=Math.max(timeline.duration*.45,timeline.duration-Math.max(0,late));
  const release=motion.kind==='release',home=motion.kind==='home';
  el.hopTimeline=timeline;
  if(release)releaseSound();
  const timers=[],played=new Set();
  const land=i=>{if(signal.aborted||played.has(i)||release)return;played.add(i);if(home)homeSound();else stepSound(i);};
- if(!release&&!reduced())for(let i=1;i<=timeline.segments;i++)timers.push(setTimeout(()=>land(i),Math.max(0,i*timeline.stepMs-4)));
+ if(!release&&!reduced())for(let i=1;i<=timeline.segments;i++)timers.push(setTimeout(()=>land(i),Math.max(0,i*duration/timeline.segments-4)));
  try{
-  await animate(el,timeline.frames,{duration:timeline.duration,easing:'linear'},signal);
+  await animate(el,timeline.frames,{duration,easing:'linear'},signal);
   if(!signal.aborted){land(timeline.segments);setFrame(el,motion.to,turns);el.setAttribute('data-yaw',String(timeline.final));}
  }finally{
   timers.forEach(clearTimeout);delete el.hopTimeline;
@@ -83,7 +86,7 @@ export async function playMotion(board,motion,signal,turns=0,{id,startAt,now=Dat
   // timeline never makes a horse disappear from the board.
   if(victims.length&&startAt)await waitUntil(startAt,now,signal);
   if(signal.aborted)return;
-  await moveAlongPath(board,mover,motion,signal,turns);
+  await moveAlongPath(board,mover,motion,signal,turns,victims.length&&startAt?Math.max(0,now()-startAt):0);
   if(victims.length&&!signal.aborted){
    const sounded=captureSound(),sound=sounded?'scheduled':soundStatus();
    if(board.dataset){board.dataset.lastCaptureId=String(id??'local');board.dataset.lastCaptureAt=String(Math.round(now()));board.dataset.lastCaptureSound=sound;}

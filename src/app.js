@@ -4,6 +4,7 @@ import {newGame,legalMoves,resolveRolls,applyMove,botMove,upgradeBoardState,MERC
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
 import {PACE,revealDelay,captureStartAt} from './timing.js';
+import {isCapture,presentationPlan} from './presentation.js';
 import {OnlineClient} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
 import {describeMove,previewMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
@@ -160,8 +161,13 @@ function stopAnimations(){
 }
 function enqueue(jobs){
  if(!jobs.length){render();return;}
- if(document.hidden||animationQueue.length+jobs.length>24){stopAnimations();render();return;}
- animationQueue.push(...jobs);busy=true;
+ const capture=jobs.find(isCapture);
+ if(capture)$('board').dataset.lastCaptureReceived=String(capture.id??'local');
+ const plan=presentationPlan(currentJob,animationQueue,jobs,document.hidden);
+ if(plan.interrupt)stopAnimations();
+ animationQueue=plan.jobs;
+ if(!currentJob&&!animationQueue.length){busy=false;render();return;}
+ busy=true;
  if(!currentJob)runAnimation();else render();
 }
 async function runAnimation(){
