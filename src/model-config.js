@@ -3,6 +3,7 @@
 export const PIECE_LAYOUT = {
   trackWidth: 6,
   yardWidth: 8.4,
+  yardFoot: .40,     // base offset from the middle of the button, in button widths
   yardYaw: -0.51,   // radians
   cameraPitch: 23,  // degrees
 };
@@ -16,4 +17,4 @@ export const HORSE_COLORS = [
 ];
 
 // Single classic sculpture. The camera bias keeps the muzzle visible on vertical moves.
-export const CLASSIC_STYLE={scale:.64, yardScale:.74, profileBias:.62, shadowWidth:.74};
+export const CLASSIC_STYLE={scale:.64, yardScale:.67, profileBias:.62, shadowWidth:.74};

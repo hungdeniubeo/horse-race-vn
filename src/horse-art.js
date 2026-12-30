@@ -69,7 +69,7 @@ function poses(tokens,r){
     else if(token.hopTimeline){({yaw,tilt,lift}=hopPose(token.hopTimeline,p));if(token.hopTimeline.release)yardWeight=1-p;}
    }
    const size=Math.min(box.width,box.height),scale=size*(settings.scale+(settings.yardScale-settings.scale)*yardWeight);
-   const footX=box.left-r.left+box.width/2,footY=box.top-r.top+box.height/2+size*(.09+.22*yardWeight);
+   const footX=box.left-r.left+box.width/2,footY=box.top-r.top+box.height/2+size*(.09+(PIECE_LAYOUT.yardFoot-.09)*yardWeight);
    const rotation=mul(mul(camera,ry(profileYaw(yaw,settings.profileBias))),rz(tilt));
    const origin=groundedOrigin(footX,footY,scale,rotation,foot);
    models.push({...origin,footX,footY,scale,c,rotation,lift,glow:token.classList.contains('valid')?1:0,z:+(token.style.zIndex||0)|| (token.classList.contains('motion-ghost')?50:5)});
@@ -79,6 +79,9 @@ function poses(tokens,r){
 }
 export function attachHorseBoard(board){
  for(const [key,value] of Object.entries({'--track-piece-width':PIECE_LAYOUT.trackWidth,'--yard-piece-width':PIECE_LAYOUT.yardWidth}))board.style.setProperty(key,value+'%');
+ // The socket grid spans four of the fifteen board cells.
+ board.style.setProperty('--socket-y',PIECE_LAYOUT.yardFoot*PIECE_LAYOUT.yardWidth*15/4+'%');
+ board.style.setProperty('--yard-foot',PIECE_LAYOUT.yardFoot*100+'%');
  const previous=controllers.get(board);
  if(previous){board.append(...previous.layers);previous.refresh();return previous;}
  // One GPU context. Snapshot stationary geometry only when its layout changes.

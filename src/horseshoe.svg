@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 24" fill="none">
+  <defs>
+    <linearGradient id="brass" x2="0" y2="1">
+      <stop stop-color="#fff5c2"/><stop offset=".62" stop-color="#ffd474"/><stop offset="1" stop-color="#e59c39"/>
+    </linearGradient>
+    <linearGradient id="fade"><stop stop-color="#ffdb8b" stop-opacity="0"/><stop offset="1" stop-color="#ffe6a3"/></linearGradient>
+    <g id="wing" fill="url(#fade)">
+      <path d="M0 10h47l4 2-4 1zM17 15h30l-3 2z"/>
+      <path d="m54 9 3 3-3 3-3-3z" fill="#ffe7ac"/>
+    </g>
+  </defs>
+  <use href="#wing"/><use href="#wing" transform="translate(144) scale(-1 1)"/>
+  <path fill="url(#brass)" fill-rule="evenodd" stroke="#814a14" stroke-width=".6"
+    d="M64 1h6v4h-2c-4 9 0 13 4 13s8-4 4-13h-2V1h6c7 13 1 22-8 22S57 14 64 1ZM64 7a1 1 0 1 0 0 2 1 1 0 1 0 0-2ZM64 13a1 1 0 1 0 0 2 1 1 0 1 0 0-2ZM80 7a1 1 0 1 0 0 2 1 1 0 1 0 0-2ZM80 13a1 1 0 1 0 0 2 1 1 0 1 0 0-2Z"/>
+</svg>
