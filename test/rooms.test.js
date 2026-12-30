@@ -115,6 +115,7 @@ test('four online members keep independent views and receive exactly the same re
  await c.store.update(raw,version);
  r=(await c.call('roll',{version:raw.version},code,red.token)).room;
  r=(await c.call('move',{version:r.version,horse:0},code,red.token)).room;
+ const captureEvent=r.events.at(-1);assert.equal(captureEvent.presentationAt-captureEvent.at,1650);
  const motions=r.events.filter(e=>e.type==='move').map(e=>e.motion);
  assert.equal(motions.length,2);assert.equal(motions[0].kind,'release');assert.equal(motions[1].captures.length,1);
  for(const client of clients){

@@ -7,7 +7,7 @@ import {newGame,legalMoves,applyMove} from '../src/engine.js';
 function mockBoard(){
  const calls=[];
  class Element{
-  constructor(){this.style={setProperty(){}};this.className='';this.children=[];this.parent=null;this.classList={toggle:()=>{},add:()=>{}};}
+  constructor(){this.dataset={};this.style={setProperty(){}};this.className='';this.children=[];this.parent=null;this.classList={toggle:()=>{},add:()=>{}};}
   setAttribute(){}
   append(...items){for(const item of items){item.parent=this;this.children.push(item);}}
   remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);this.parent=null;}
@@ -26,8 +26,9 @@ test('capture animation performs all hops before impact and returns victim after
  const {board,calls}=mockBoard(),s=newGame([{name:'A',color:0},{name:'B',color:2}]);s.phase='move';s.dice=[2,3];s.players[0].horses[0]={zone:'track',progress:26};s.players[1].horses[0]={zone:'track',progress:3};
  const move=legalMoves(s)[0],motion=describeMove(s,move,applyMove(s,move)),controller=new AbortController();
  await playMotion(board,motion,controller.signal);
- assert.deepEqual(calls.map(c=>c.duration),[5*175,220,520]);assert.equal(calls[1].element,board);
- assert.equal(calls[2].frames.at(-1).left,((motion.captures[0].to.position[1]+.5)/15*100)+'%');
+ assert.deepEqual(calls.map(c=>c.duration),[5*175,220,240,680]);assert.equal(calls[1].element,board);
+ assert.equal(calls[3].frames.at(-1).left,((motion.captures[0].to.position[1]+.5)/15*100)+'%');
+ assert.equal(board.dataset.lastCaptureId,'local');assert.equal(board.dataset.lastCaptureLanded,'local');assert.equal(board.dataset.lastCaptureSound,'locked');assert.ok(board.children.some(e=>e.className==='capture-home'));
  controller.abort();assert.equal(board.children.length,0);
 });
 
@@ -55,6 +56,6 @@ test('rotated clients see the capture impact and retreat at the same transformed
  const impact=board.children.find(el=>el.className==='motion-impact');
  assert.equal(impact.style.left,pct(r));assert.equal(impact.style.top,pct(14-c));
  assert.equal(calls[0].frames.at(-1).left,impact.style.left);assert.equal(calls[0].frames.at(-1).top,impact.style.top);
- assert.equal(calls[2].frames.at(-1).left,pct(vr));assert.equal(calls[2].frames.at(-1).top,pct(14-vc));
+ assert.equal(calls[3].frames.at(-1).left,pct(vr));assert.equal(calls[3].frames.at(-1).top,pct(14-vc));
  controller.abort();assert.equal(board.children.length,0);
 });

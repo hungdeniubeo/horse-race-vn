@@ -1,6 +1,7 @@
 import {randomBytes,randomInt} from 'node:crypto';
 import {newGame,resolveRolls,applyMove,legalMoves,upgradeBoardState} from '../src/engine.js';
 import {describeMove} from '../src/motion.js';
+import {CAPTURE_LEAD_MS} from '../src/timing.js';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const freshCode=()=>Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');
 const fail=(status,message)=>{throw new RoomError(status,message);};
@@ -11,10 +12,10 @@ function playerOf(room,token){return room.players.find(p=>p.token===token);}
 function ensureLobby(room){if(room.status!=='lobby')fail(409,'Ván đấu đã bắt đầu.');}
 function checkColor(room,color,except){if(room.players.some(p=>p.color===color&&p.id!==except))fail(409,'Màu này đã có người chọn.');}
 function seat(name,color){return {id:randomBytes(8).toString('hex'),token:randomBytes(24).toString('hex'),name,color};}
-function event(room,type,data={}){room.eventId=(room.eventId||0)+1;room.events.push({id:room.eventId,type,at:Date.now(),...data});room.events=room.events.slice(-24);}
+function event(room,type,data={}){room.eventId=(room.eventId||0)+1;const at=Date.now(),capture=type==='move'&&data.motion?.captures?.length;room.events.push({id:room.eventId,type,at,...data,...(capture?{presentationAt:at+CAPTURE_LEAD_MS}:{})});room.events=room.events.slice(-24);}
 export function publicRoom(room,token,summary=false){
   const player=playerOf(room,token);
-  const base={code:room.code,version:room.version,status:room.status,hostId:room.hostId,players:room.players.map(({id,name,color})=>({id,name,color})),preset:room.preset};
+  const base={code:room.code,version:room.version,status:room.status,hostId:room.hostId,players:room.players.map(({id,name,color})=>({id,name,color})),preset:room.preset,serverNow:Date.now()};
   if(summary||!player)return {...base,me:null};
   return {...base,me:player.id,game:room.game,events:room.events,eventId:room.eventId};
 }

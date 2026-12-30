@@ -221,19 +221,44 @@ button.move-target { pointer-events: auto; cursor: pointer; }
 @keyframes target-pulse { 50% { box-shadow: inset 0 0 0 1px #fffdf0, 0 0 0 3px #e9bc5448, 0 0 12px #efb33070; } }
 .horse.motion-ghost { z-index: 50; transition: none; animation: none; will-change: left, top, transform, width; }
 .horse.motion-hidden { visibility: hidden; }
-.motion-impact { position: absolute; z-index: 55; width: 7%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; display: grid; place-items: center; }
-.motion-shock { position: absolute; inset: 0; border: 1.5px solid #ffe273; border-radius: 50%; box-shadow: 0 0 5px #efc35d; animation: motion-shock .38s ease-out forwards; }
-@keyframes motion-shock { from { transform: scale(.5); opacity: 1; } to { transform: scale(3.2); opacity: 0; } }
+.motion-impact, .capture-home { position: absolute; z-index: 55; width: 7%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; display: grid; place-items: center; }
+.motion-shock { position: absolute; inset: 4%; border: 2px solid #ffdd75; border-radius: 50%; box-shadow: 0 0 7px #efc35d, inset 0 0 5px #f6bf68; animation: motion-shock .45s ease-out forwards; }
+@keyframes motion-shock { from { transform: scale(.55); opacity: 1; } to { transform: scale(2.65); opacity: 0; } }
+.capture-flash { position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, #fffbe9e5 0%, #ffdf7d9c 40%, transparent 72%); animation: capture-flash .32s ease-out forwards; }
+@keyframes capture-flash { from { transform: scale(.6); opacity: .95; } to { transform: scale(2.1); opacity: 0; } }
 .capture-star {
-  position: absolute; left: 50%; top: 50%; font-size: clamp(9px, 1.8vw, 17px); color: #ffe5a0;
-  text-shadow: 0 0 4px #f7b849, 0 1px 1px #8c521a; opacity: 0;
-  animation: capture-star-out .48s cubic-bezier(.12,.7,.32,1) var(--star-delay) forwards;
+  position: absolute; left: 50%; top: 50%; font-size: clamp(10px, 1.5vw, 15px); color: #ffd76b;
+  text-shadow: 0 1px 0 #9b5627, 0 0 4px #f8b63e; opacity: 0;
+  animation: capture-star-out .64s cubic-bezier(.12,.7,.32,1) var(--star-delay) forwards;
 }
+.capture-star:nth-of-type(2n) { color: #fff8d6; }
 @keyframes capture-star-out {
-  0% { transform: translate(-50%, -50%) scale(.25); opacity: 0; }
-  20% { opacity: 1; }
-  100% { transform: translate(calc(-50% + var(--sx)*29px), calc(-50% + var(--sy)*29px)) rotate(var(--spin)) scale(.55); opacity: 0; }
+  0% { transform: translate(-50%, -50%) scale(.22); opacity: 0; }
+  16% { opacity: 1; }
+  40% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--sx)*clamp(20px,3vw,36px)), calc(-50% + var(--sy)*clamp(20px,3vw,36px))) rotate(var(--spin)) scale(.45); opacity: 0; }
 }
+.capture-pop {
+  position: absolute; bottom: 50%; left: 50%; white-space: nowrap;
+  font: 900 clamp(11px, 1.6vw, 18px)/1 system-ui, sans-serif; letter-spacing: -.04em; color: #fff7dc;
+  -webkit-text-stroke: .7px #673e20; text-shadow: 0 2px 0 #784624, 0 2px 5px #754c3250;
+  background: color-mix(in srgb, var(--impact-team) 85%, #57321c); border: 1.5px solid #ffdf8a; border-radius: 8px; padding: 3px 5px;
+  transform: translate(-50%, -16%) scale(.25); opacity: 0; animation: capture-pop .82s cubic-bezier(.19,.85,.32,1) forwards;
+}
+@keyframes capture-pop {
+  0% { transform: translate(-50%, -12%) scale(.25) rotate(-12deg); opacity: 0; }
+  20% { transform: translate(-50%, -80%) scale(1.06) rotate(-5deg); opacity: 1; }
+  45% { transform: translate(-50%, -110%) scale(.98) rotate(3deg); opacity: 1; }
+  72% { opacity: 1; }
+  100% { transform: translate(-50%, -162%) scale(.72); opacity: 0; }
+}
+.capture-home { z-index: 52; width: 9%; }
+.capture-home span { position: absolute; inset: 46% 10% 9%; border-radius: 50%; border: 1.5px solid color-mix(in srgb,var(--impact-team) 48%,#ffe5a4); animation: capture-home-ring .48s ease-out forwards; }
+.capture-home i { position: absolute; left: 50%; top: 64%; width: 7px; height: 7px; border-radius: 50%; background: #fff1bf; box-shadow: 0 0 2px #dfb566; animation: capture-dust .42s ease-out forwards; --dust-x: -22px; }
+.capture-home i:nth-child(2) { --dust-x: 20px; animation-delay: .02s; }
+.capture-home i:nth-child(3) { --dust-x: 0px; animation-delay: .05s; }
+@keyframes capture-home-ring { from { transform: scale(.7); opacity: .9; } to { transform: scale(1.8); opacity: 0; } }
+@keyframes capture-dust { from { transform: translate(-50%,-50%) scale(.5); opacity: .9; } to { transform: translate(calc(-50% + var(--dust-x)),-18px) scale(.15); opacity: 0; } }
 .motion-confetti { position: absolute; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
 .motion-confetti i { position: absolute; top: -5%; width: 8px; height: 12px; border-radius: 2px; animation: confetti-down 1.45s ease-in forwards; }
 @keyframes confetti-down { to { top: 105%; transform: translateX(var(--dx)) rotate(540deg); opacity: .2; } }

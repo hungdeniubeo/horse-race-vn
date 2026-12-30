@@ -3,7 +3,7 @@ import {DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,viewArr
 import {newGame,legalMoves,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
-import {PACE,revealDelay} from './timing.js';
+import {PACE,revealDelay,captureStartAt} from './timing.js';
 import {OnlineClient} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
 import {describeMove,previewMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
@@ -172,7 +172,7 @@ async function runAnimation(){
      diceSound();const playback=diceDisplay.roll(job.dice,job.force);render();await playback;
      if(generation!==animationId)return;
      if(job.outcome&&job.outcome!=='move'){job.revealed=true;render();await new Promise(resolve=>setTimeout(resolve,revealDelay(job.outcome)));}
-   }else{render();await playMotion($('board'),job.motion,animationAbort.signal,turnsForView());}
+   }else{render();await playMotion($('board'),job.motion,animationAbort.signal,turnsForView(),{id:job.id,startAt:job.startAt,now:()=>client.serverNow()});}
  }catch(e){console.warn('Không thể hiển thị hiệu ứng:',e);}
  finally{
    if(generation===animationId){
@@ -201,7 +201,10 @@ $('action').addEventListener('pointerdown',e=>{if(e.button!==0||!canAct()||state
 $('action').addEventListener('pointerup',e=>{if(charging&&e.pointerId===chargePointer){e.preventDefault();finishCharge(true);}});
 $('action').addEventListener('pointercancel',()=>finishCharge(false));
 $('action').onclick=()=>{if(skipClick)return;unlockSound();if(state.phase==='finished'){if(room)send('rematch');else openSetup();}else if(state.phase==='roll'&&canAct())startRoll(.35);};
-document.addEventListener('pointerdown',unlockSound,{once:true});
+// Each gesture is an opportunity to unlock/resume audio (including keyboard joins
+// and mobile browsers returning from the background).
+document.addEventListener('pointerdown',unlockSound,{capture:true});
+document.addEventListener('keydown',unlockSound,{capture:true});
 $('sound').textContent=soundEnabled()?'🔊':'🔇';$('sound').onclick=()=>{$('sound').textContent=toggleSound()?'🔊':'🔇';};
 function seats(){
  const count=Number($('count').value),area=$('seatSettings');area.replaceChildren();
@@ -303,7 +306,7 @@ function accept(next){
        const move=legalMoves(previous).find(m=>m.horse===e.horse);
        if(move&&previous.players[previous.turn].memberId===e.actor)motion=describeMove(previous,move,state);
      }
-     if(motion)jobs.push({type:'move',motion});
+     if(motion)jobs.push({type:'move',motion,id:e.id,startAt:motion.captures?.length?captureStartAt(e):0});
    }
  }
  enqueue(jobs);

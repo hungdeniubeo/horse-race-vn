@@ -2,7 +2,8 @@ import {makeHorseArt} from './horse-art.js';
 import {hopTimeline,restYaw,motionTransform,TRACK_WIDTH,YARD_WIDTH} from './hop-motion.js';
 import {COLORS} from './board.js';
 import {viewPosition} from './view.js';
-import {stepSound,releaseSound,captureSound,homeSound} from './effects.js';
+import {stepSound,releaseSound,captureSound,captureLandingSound,soundStatus,homeSound} from './effects.js';
+import {CAPTURE_RETREAT_MS,CAPTURE_IMPACT_MS,waitUntil} from './timing.js';
 const pct=n=>((n+.5)/15*100)+'%';
 const styleFrame=(frame,turns)=>{const [r,c]=viewPosition(frame.position,turns);return {left:pct(c),top:pct(r),width:(frame.zone==='yard'?YARD_WIDTH:TRACK_WIDTH)+'%'};};
 const transform=motionTransform;
@@ -44,39 +45,56 @@ async function moveAlongPath(board,el,motion,signal,turns){
   timers.forEach(clearTimeout);delete el.hopTimeline;
  }
 }
-function impact(board,at,signal,turns){
- at=viewPosition(at,turns);
- const el=document.createElement('div');el.className='motion-impact';el.style.left=pct(at[1]);el.style.top=pct(at[0]);
- el.innerHTML='<span class="motion-shock"></span>'+Array.from({length:5},(_,i)=>{
-  const angle=(i*72-90)*Math.PI/180;
-  return '<span class="capture-star" style="--sx:'+Math.cos(angle).toFixed(3)+';--sy:'+Math.sin(angle).toFixed(3)+';--spin:'+(i%2?75:-75)+'deg;--star-delay:'+i*18+'ms">✦</span>';
- }).join('');
- el.setAttribute('aria-hidden','true');
- board.append(el);
- // Small board shake only at contact, no layout shift.
- const shake=animate(board,[{transform:'translate(0,0)'},{transform:'translate(-3px,1px)'},{transform:'translate(3px,-2px)'},{transform:'translate(-2px,1px)'},{transform:'translate(0,0)'}],{duration:220,easing:'ease-out'},signal);
- const remove=()=>el.remove();signal.addEventListener('abort',remove,{once:true});
- setTimeout(()=>{remove();signal.removeEventListener('abort',remove);},700);
- return shake;
+function effectAt(board,at,className,html,signal,turns,life){
+ const [r,c]=viewPosition(at,turns),el=document.createElement('div');
+ el.className=className;el.style.left=pct(c);el.style.top=pct(r);el.innerHTML=html;el.setAttribute('aria-hidden','true');board.append(el);
+ const remove=()=>{clearTimeout(timer);el.remove();signal.removeEventListener('abort',remove);};
+ const timer=setTimeout(remove,life);signal.addEventListener('abort',remove,{once:true});return el;
 }
-async function retreat(el,piece,signal,turns){
- el.setAttribute('data-spin','1');
+function impact(board,at,signal,turns,color){
+ const stars=Array.from({length:6},(_,i)=>{
+  const angle=(i*60-90)*Math.PI/180,icon=i%2?'✦':'★';
+  return '<span class="capture-star" style="--sx:'+Math.cos(angle).toFixed(3)+';--sy:'+Math.sin(angle).toFixed(3)+';--spin:'+(i%2?75:-75)+'deg;--star-delay:'+i*14+'ms">'+icon+'</span>';
+ }).join('');
+ const el=effectAt(board,at,'motion-impact','<span class="motion-shock"></span><span class="capture-flash"></span>'+stars+'<span class="capture-pop">BỐP!</span>',signal,turns,CAPTURE_IMPACT_MS);
+ el.style.setProperty('--impact-team',COLORS[color].hex);
+ // A tiny localized impact plus subtle whole-board recoil, no layout change.
+ return animate(board,[{transform:'translate(0,0)'},{transform:'translate(-2px,1px)'},{transform:'translate(2px,-1px)'},{transform:'translate(-1px,0)'},{transform:'translate(0,0)'}],{duration:220,easing:'ease-out'},signal);
+}
+function landing(board,piece,signal,turns){
+ const el=effectAt(board,piece.to.position,'capture-home','<i></i><i></i><i></i><span></span>',signal,turns,500);
+ el.style.setProperty('--impact-team',COLORS[piece.color].hex);
+}
+async function retreat(board,el,piece,signal,turns){
+ el.setAttribute('data-spin','1');el.classList.add('capture-victim');
  el.captureYaw={from:restYaw(piece.from,piece.color,turns),to:restYaw(piece.to,piece.color,turns)};
  const a=styleFrame(piece.from,turns),b=styleFrame(piece.to,turns);
- const midpoint=viewPosition(piece.from.position.map((n,i)=>n*.46+piece.to.position[i]*.54),turns);
- const mid={left:pct(midpoint[1]),top:pct(midpoint[0]),width:'7.5%'};
- await animate(el,[{...a,transform:transform()},{...a,transform:transform(-8,1.2,0),offset:.12},{...mid,transform:transform(-35,.85,0),offset:.52},{...b,transform:transform(-6,1.08,0),offset:.88},{...b,transform:transform(0,1,0)}],{duration:520,easing:'cubic-bezier(.23,.65,.3,1)',fill:'none'},signal);
- if(!signal.aborted){setFrame(el,piece.to,turns);el.setAttribute('data-yaw',String(el.captureYaw.to));}delete el.captureYaw;
+ const from=viewPosition(piece.from.position,turns),to=viewPosition(piece.to.position,turns),dr=to[0]-from[0],dc=to[1]-from[1],length=Math.hypot(dr,dc)||1;
+ const cell=(board.clientWidth||660)/15,high=Math.min(42,cell*.78),mid={left:pct(from[1]+dc*.58),top:pct(from[0]+dr*.58),width:'7.1%'};
+ const nudge={...a,left:pct(from[1]+dc/length*.32),top:pct(from[0]+dr/length*.32)};
+ await animate(el,[{...a,transform:transform()},{...nudge,transform:transform(-cell*.18,1.07),offset:.14},{...mid,transform:transform(-high,.88),offset:.53},{...b,transform:transform(-cell*.10,1.03),offset:.90},{...b,transform:transform(0,1)}],{duration:CAPTURE_RETREAT_MS,easing:'cubic-bezier(.23,.65,.3,1)'},signal);
+ if(!signal.aborted){setFrame(el,piece.to,turns);el.setAttribute('data-yaw',String(el.captureYaw.to));landing(board,piece,signal,turns);}delete el.captureYaw;
 }
-export async function playMotion(board,motion,signal,turns=0){
+export async function playMotion(board,motion,signal,turns=0,{id,startAt,now=Date.now}={}){
  if(signal.aborted)return;
  const mover=ghost(board,motion,turns),victims=motion.captures.map(c=>({piece:c,element:ghost(board,c,turns)}));
  try{
+  // Ghosts already cover the original pieces, so waiting for the common
+  // timeline never makes a horse disappear from the board.
+  if(victims.length&&startAt)await waitUntil(startAt,now,signal);
+  if(signal.aborted)return;
   await moveAlongPath(board,mover,motion,signal,turns);
   if(victims.length&&!signal.aborted){
-   captureSound();impact(board,motion.to.position,signal,turns);
+   const sounded=captureSound(),sound=sounded?'scheduled':soundStatus();
+   if(board.dataset){board.dataset.lastCaptureId=String(id??'local');board.dataset.lastCaptureAt=String(Math.round(now()));board.dataset.lastCaptureSound=sound;}
+   impact(board,motion.to.position,signal,turns,motion.color);
    mover.classList.add('motion-landing');
-   await Promise.all(victims.map(({piece,element})=>retreat(element,piece,signal,turns)));
+   const bounce=animate(mover,[{transform:transform()},{transform:transform(-3,1.07),offset:.43},{transform:transform(0,1)}],{duration:240,easing:'ease-out'},signal);
+   await Promise.all([bounce,...victims.map(({piece,element})=>retreat(board,element,piece,signal,turns))]);
+   if(!signal.aborted){
+    const landed=captureLandingSound();
+    if(board.dataset){board.dataset.lastCaptureLanded=String(id??'local');board.dataset.lastCaptureLandingSound=landed?'scheduled':soundStatus();}
+   }
   }
  }finally{mover.remove();victims.forEach(v=>v.element.remove());}
 }

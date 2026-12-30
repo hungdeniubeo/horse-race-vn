@@ -23,3 +23,20 @@ test('blocked rolls reveal the actual result before continuing or advancing',()=
  assert.ok(revealDelay('reroll')>=800);assert.ok(revealDelay('advance')>=1000);
  assert.equal(revealDelay('move'),0);assert.ok(PACE.botThink>=500);assert.ok(PACE.resumePass>=400);
 });
+
+test('capture clock estimates server time from a low-latency request, shared timestamp never follows poll response times',async()=>{
+ const {CAPTURE_LEAD_MS,captureStartAt,waitUntil}=await import('../src/timing.js');
+ const clients=Array.from({length:4},()=>new OnlineClient()),offsets=[-1000,450,2700,-620];
+ const server=20000;
+ for(let i=0;i<clients.length;i++){
+  const local=server-offsets[i];
+  clients[i].syncClock(server,local-35,local+35);
+  clients[i].syncClock(server+100,local+20,local+260); // slower sample cannot replace best
+  assert.equal(clients[i].clockOffset,offsets[i]);
+ }
+ const event={at:server,presentationAt:server+CAPTURE_LEAD_MS};
+ assert.equal(captureStartAt(event),server+CAPTURE_LEAD_MS);
+ assert.equal(captureStartAt({at:server}),server+CAPTURE_LEAD_MS);
+ const controller=new AbortController();
+ const pending=waitUntil(Date.now()+500,Date.now,controller.signal);controller.abort();await pending;
+});
