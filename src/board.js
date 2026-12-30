@@ -2,10 +2,10 @@
 const segment = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7]];
 export const GATE_PROGRESS=51;
 export const COLORS = [
-  {name:'Đỏ',hex:'#d84f58',soft:'#fbe1df',home:[9,0]},
-  {name:'Vàng',hex:'#d99a24',soft:'#fff0c8',home:[9,9]},
-  {name:'Xanh dương',hex:'#487bb9',soft:'#dce9fb',home:[0,9]},
-  {name:'Xanh lá',hex:'#378b70',soft:'#d9efe3',home:[0,0]}
+  {name:'Đỏ',hex:'#c83742',soft:'#f6ded7',home:[9,0]},
+  {name:'Vàng',hex:'#d49b21',soft:'#f9e9b8',home:[9,9]},
+  {name:'Xanh dương',hex:'#3568b1',soft:'#dce9f9',home:[0,9]},
+  {name:'Xanh lá',hex:'#279451',soft:'#dbedda',home:[0,0]}
 ];
 export function rotate([r,c], times) {
   for(let i=0;i<times;i++) [r,c]=[14-c,r];

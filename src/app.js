@@ -8,11 +8,11 @@ import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
 import {playMotion,turnEffect,winEffect} from './animation.js';
 import {makeHorseArt,attachHorseBoard,restYaw} from './horse-art.js';
 const $=id=>document.getElementById(id);
-let pieceStyle='classic';
-try{if(localStorage.getItem('horse-piece-style')==='full')pieceStyle='full';}catch{}
+let pieceStyle='source';
+try{const preferred=localStorage.getItem('horse-piece-style-v2');if(['source','svg','classic','full'].includes(preferred))pieceStyle=preferred;}catch{}
 $('pieceStyle').value=pieceStyle;
 $('board').dataset.pieceStyle=pieceStyle;
-$('pieceStyle').onchange=()=>{pieceStyle=$('pieceStyle').value;$('board').dataset.pieceStyle=pieceStyle;try{localStorage.setItem('horse-piece-style',pieceStyle);}catch{}};
+$('pieceStyle').onchange=()=>{pieceStyle=$('pieceStyle').value;$('board').dataset.pieceStyle=pieceStyle;try{localStorage.setItem('horse-piece-style-v2',pieceStyle);}catch{}};
 $('brandArt').append(makeHorseArt(1));
 const defaultSeats=()=>COLORS.map((c,i)=>({color:i,name:i===0?'Bạn':'Máy '+c.name,bot:i!==0,level:'medium'}));
 function localGame(){try{const saved=JSON.parse(localStorage.getItem('horse-race-vn-v1')||'null');if(saved?.state?.players?.length)return {...saved,state:upgradeBoardState(saved.state)};}catch{}return {state:newGame(defaultSeats(),'vietnam'),preset:'vietnam'};}
@@ -28,7 +28,7 @@ function buildBoard(){
  const board=$('board');board.replaceChildren();boardSignature=state.players.map(p=>p.color).join(',');
  COLORS.forEach((c,i)=>{
   const yard=make('div','yard'+(state.players.some(p=>p.color===i)?'':' inactive'),board);css(yard,c);place(yard,...c.home);
-  make('div','yard-name',yard,c.name);
+  make('div','yard-inset',yard);make('div','yard-name',yard,c.name);
   const dots=make('div','yard-circles',yard);for(let j=0;j<4;j++)make('span','',dots);
  });
  TRACK.forEach((pos,i)=>{

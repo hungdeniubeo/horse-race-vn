@@ -3,14 +3,23 @@
 import {GLScene,decodeHorse,mul,rx,ry,rz,radians} from './webgl.js';
 import {HORSE_MESH} from './horse-mesh.js';
 import {CLASSIC_MESH} from './classic-mesh.js';
+import {SOURCE_MESH} from './source-mesh.js';
 import {YARD_YAW,hopPose,angleDelta} from './hop-motion.js';
 export {YARD_YAW,yawForStep,restYaw} from './hop-motion.js';
-export const HORSE_COLORS=[[.91,.13,.18],[1,.65,.10],[.15,.43,.94],[.11,.69,.33]];
+export const HORSE_COLORS=[[.86,.095,.16],[.98,.66,.12],[.16,.42,.86],[.09,.61,.33]];
+// The supplied Board.tsx silhouette also serves as an accessible 2D fallback
+// and consistent color-picker icon. The playing pieces use the solid mesh.
+export const SOURCE_HORSE_PATH='M31 86 C30 72 37 64 41 53 C35 55 28 62 21 58 C15 54 17 46 22 43 C31 36 36 25 45 20 L42 6 L54 16 C71 17 82 32 81 52 C80 66 73 74 73 86 Z';
+const iconMarkup='<svg viewBox="8 1 85 101" xmlns="http://www.w3.org/2000/svg"><path d="'+SOURCE_HORSE_PATH+'" fill="currentColor" stroke="var(--piece-edge)" stroke-width="3.5" stroke-linejoin="round"/><path d="M58 20 C70 26 75 40 72 56" fill="none" stroke="var(--piece-edge)" stroke-width="4.5" stroke-linecap="round"/><rect x="20" y="84" width="62" height="12" rx="6" fill="currentColor" stroke="var(--piece-edge)" stroke-width="3.5"/><circle cx="44" cy="31" r="3.2" fill="#fff9e9"/></svg>';
+
 export function makeHorseArt(color){
  const el=document.createElement('span');
- el.className='horse-art';el.setAttribute('data-model-color',String(color));el.setAttribute('aria-hidden','true');
+ el.className='horse-art';el.innerHTML=iconMarkup;el.setAttribute('data-model-color',String(color));el.setAttribute('aria-hidden','true');
  return el;
 }
+// Keep the profile legible when moving directly up/down the board. This is
+// a visual-only camera bias, not a change to the movement direction.
+export function profileYaw(yaw){return yaw+.47*Math.sin(yaw);}
 const meshes=new Map();const controllers=new WeakMap();
 function canvas(cls){
  const el=document.createElement('canvas');el.className=cls;el.setAttribute('aria-hidden','true');return el;
@@ -35,9 +44,11 @@ export function attachHorseBoard(board){
  ctl={canvas:layer,shadow,scene,signature:''};controllers.set(board,ctl);
  function paint(){
   if(document.hidden||!board.isConnected){ctl.signature='';requestAnimationFrame(paint);return;}
-  board.classList.toggle('webgl-ready',scene.ready);
+  const svgMode=board.dataset.pieceStyle==='svg';
+  board.classList.toggle('webgl-ready',scene.ready&&!svgMode);
+  if(svgMode){ctl.signature='';requestAnimationFrame(paint);return;}
   if(!scene.ready){requestAnimationFrame(paint);return;}
-  const r=layer.getBoundingClientRect(),models=[],style=board.dataset.pieceStyle==='full'?'full':'classic';const classic=style==='classic';
+  const r=layer.getBoundingClientRect(),models=[],style=['full','classic'].includes(board.dataset.pieceStyle)?board.dataset.pieceStyle:'source';const classic=style!=='full';
   for(const node of board.querySelectorAll('.horse > .horse-art')){
    const token=node.parentElement;
    if(token.classList.contains('motion-hidden'))continue;
@@ -57,9 +68,9 @@ export function attachHorseBoard(board){
   if(sig!==ctl.signature){
    ctl.signature=sig;
    if(scene.begin()){
-    if(!meshes.has(style))meshes.set(style,decodeHorse(classic?CLASSIC_MESH:HORSE_MESH));
+    if(!meshes.has(style))meshes.set(style,decodeHorse(style==='source'?SOURCE_MESH:style==='classic'?CLASSIC_MESH:HORSE_MESH));
     drawShadows(shadow,r,models,classic);
-    for(const m of models)scene.draw('horse-'+style,meshes.get(style),{...m,rotation:mul(mul(rx(radians(22)),ry(m.yaw)),rz(m.tilt)),color:HORSE_COLORS[m.c]||HORSE_COLORS[0],highlight:m.glow});
+    for(const m of models)scene.draw('horse-'+style,meshes.get(style),{...m,rotation:mul(mul(rx(radians(22)),ry(style==='source'?profileYaw(m.yaw):m.yaw)),rz(m.tilt)),color:HORSE_COLORS[m.c]||HORSE_COLORS[0],highlight:m.glow});
    }
   }
   requestAnimationFrame(paint);

@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.6**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.7**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 
@@ -10,7 +10,7 @@
 - 🤖 Đấu với máy, hoặc nhiều người chơi chung một thiết bị
 - 🌐 Phòng online 2–4 người, vào bằng link hoặc mã phòng
 - 🎲 Xúc xắc và quân ngựa 3D, có hiệu ứng nhảy và đá ngựa
-- 🐴 Hai kiểu quân: **Truyền thống** và **Nguyên thân**
+- 🐴 Bốn kiểu quân: **Mẫu mới · 3D**, **Mẫu gốc · 2D**, **Truyền thống** và **Nguyên thân**
 
 ## 🚀 Chạy thử
 
@@ -81,9 +81,11 @@ Thiếu Redis thì bản đã deploy vẫn chơi offline được, chỉ không 
 <details>
 <summary><b>🔧 Ghi chú kỹ thuật</b></summary>
 
+- **Mẫu mới:** dựa trên đường viền ngựa SVG và bảng màu gỗ/kem từ source `co-ca-ngua` do chủ dự án cung cấp. Khối 3D có cạnh bo và đế tròn, dựng bằng `assets/model/create_source_mesh.py`. Có thể chọn chính mẫu SVG trong mục Quân cờ. Không thay backend hay lấy file `.env` từ source.
 - **Đồ họa:** vẽ bằng WebGL, máy không hỗ trợ sẽ dùng bộ vẽ 3D bằng CPU.
 - **Online:** đồng bộ qua HTTP (khoảng 1,1 giây khi đang chơi), không dùng WebSocket.
 - **Công bằng:** xúc xắc và nước đi hợp lệ do server tính. Lực tung chỉ ảnh hưởng hoạt ảnh.
 - **Chạy trên máy:** phòng online lưu trong bộ nhớ, tắt server là mất. Muốn dùng Redis, tạo `.env.local` theo `.env.example` rồi chạy `node --env-file=.env.local server.mjs`.
 
 </details>
+

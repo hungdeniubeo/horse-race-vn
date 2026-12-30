@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HORSE_MESH} from '../src/horse-mesh.js';
 import {CLASSIC_MESH} from '../src/classic-mesh.js';
+import {SOURCE_MESH} from '../src/source-mesh.js';
 import {decodeHorse,roundedCube,transformVec} from '../src/webgl.js';
-import {makeHorseArt,yawForStep,YARD_YAW} from '../src/horse-art.js';
+import {makeHorseArt,yawForStep,YARD_YAW,SOURCE_HORSE_PATH,profileYaw} from '../src/horse-art.js';
 import {DICE_FACE_NORMALS,faceRotation} from '../src/dice.js';
 test('horse is actual indexed mesh, has normals and four sculpt material parts',()=>{
  const mesh=decodeHorse(HORSE_MESH),v=mesh.vertices,i=mesh.indices;
@@ -23,7 +24,7 @@ test('horse hit target has color and no image data',()=>{
  const old=globalThis.document;
  try{
   globalThis.document={createElement(tag){return {tag,setAttribute(k,v){this[k]=v;}}}};
-  const el=makeHorseArt(2);assert.equal(el.tag,'span');assert.equal(el['data-model-color'],'2');assert.equal(el['aria-hidden'],'true');assert.equal(el.src,undefined);
+  const el=makeHorseArt(2);assert.equal(el.tag,'span');assert.equal(el['data-model-color'],'2');assert.equal(el['aria-hidden'],'true');assert.equal(el.src,undefined);assert.ok(el.innerHTML.includes(SOURCE_HORSE_PATH));
  }finally{globalThis.document=old;}
 });
 test('horse turns to actual track movement direction',()=>{
@@ -52,4 +53,15 @@ test('software 3D fallback rasterizes the real horse and solid dice, including l
   assert.equal(rendered.length,2);
   for(const img of rendered){let opaque=0,dark=0,light=0;for(let p=0;p<img.data.length;p+=4){if(img.data[p+3]){opaque++;if(img.data[p]<70)dark++;if(img.data[p]>180)light++;}}assert.ok(opaque>100);if(img===rendered[1]){assert.ok(dark>5);assert.ok(light>100);}}
  }finally{globalThis.document=old;}
+});
+
+test('user source silhouette is a solid beveled 3D mesh with round foot and both side details',()=>{
+ const {vertices:v,indices:i}=decodeHorse(SOURCE_MESH);
+ assert.ok(SOURCE_MESH.vertexCount>1500);assert.ok(i.length>5000);
+ assert.ok(i.every(x=>x<SOURCE_MESH.vertexCount));
+ let minZ=Infinity,maxZ=-Infinity;
+ const parts=new Set();
+ for(let j=0;j<v.length;j+=7){assert.ok(Number.isFinite(v[j]));assert.ok(Math.abs(Math.hypot(v[j+3],v[j+4],v[j+5])-1)<.05);minZ=Math.min(minZ,v[j+2]);maxZ=Math.max(maxZ,v[j+2]);parts.add(v[j+6]);}
+ assert.ok(maxZ-minZ>1);assert.deepEqual([...parts].sort(),[0,1,2,3]);
+ assert.ok(Math.abs(profileYaw(Math.PI/2)-Math.PI/2)>.35);
 });
