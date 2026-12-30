@@ -94,3 +94,39 @@ test('online first-roll insurance remains independent, server-owned, and never r
  assert.deepEqual(r.game.players.map(p=>[p.insuranceState,p.releaseMisses]),[['active',2],['done',0]]);
  assert.deepEqual((await c.get(code,b.token)).room.game,r.game);
 });
+
+test('four online members keep independent views and receive exactly the same release, normal hop and capture path',async()=>{
+ const {viewerColor,perspectiveTurns,viewYard,viewPosition}=await import('../src/view.js');
+ const {hopTimeline}=await import('../src/hop-motion.js');
+ const {TRACK,SEGMENT_LENGTH}=await import('../src/board.js');
+ const faces=[1,6,2,3],c=ctx(()=>((faces.shift()||2)-1)/6+.01);
+ const a=await c.call('create',{name:'Vàng',color:1}),code=a.room.code;
+ const clients=[a];
+ for(const color of [0,2,3])clients.push(await c.call('join',{name:'P'+color,color},code));
+ let r=(await c.call('start',{},code,a.token)).room;
+ const red=clients[1];
+ r=(await c.call('roll',{version:r.version},code,red.token)).room;
+ r=(await c.call('move',{version:r.version,horse:0},code,red.token)).room;
+ // Force a later legal capture at a corner on the authoritative test room,
+ // not on production. Exercise the exact server move/events code.
+ let raw=await c.store.get(code);const version=raw.version;raw.version++;
+ raw.game.players[0].horses[0]={zone:'track',progress:26};
+ raw.game.players[2].horses[0]={zone:'track',progress:3};
+ await c.store.update(raw,version);
+ r=(await c.call('roll',{version:raw.version},code,red.token)).room;
+ r=(await c.call('move',{version:r.version,horse:0},code,red.token)).room;
+ const motions=r.events.filter(e=>e.type==='move').map(e=>e.motion);
+ assert.equal(motions.length,2);assert.equal(motions[0].kind,'release');assert.equal(motions[1].captures.length,1);
+ for(const client of clients){
+  const data=(await c.get(code,client.token)).room,color=viewerColor(data.game,data),turns=perspectiveTurns(color);
+  assert.equal(data.me,client.room.me);assert.deepEqual(data.game,r.game);assert.deepEqual(data.events,r.events);
+  assert.deepEqual(viewYard(color,turns),[9,9]);assert.deepEqual(viewPosition(TRACK[color*SEGMENT_LENGTH],turns),TRACK[SEGMENT_LENGTH]);
+  for(const motion of motions){
+   const timeline=hopTimeline(motion,44,turns);
+   for(let i=0;i<motion.path.length;i++){
+    const [row,col]=viewPosition(motion.path[i].position,turns),frame=timeline.frames.find(f=>f.offset===i/timeline.segments);
+    assert.equal(frame.top,((row+.5)/15*100)+'%');assert.equal(frame.left,((col+.5)/15*100)+'%');
+   }
+  }
+ }
+});

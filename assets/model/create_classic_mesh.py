@@ -65,11 +65,11 @@ ell('Neck base',(0,0,.44),(.445,.33,.20),group=body)
 # Hollow below the jaw, convex crest, angular but smoothly molded forehead.
 ell('Poll',(.08,0,1.48),(.21,.18,.24),group=body)
 ell('Jaw',(.20,0,1.34),(.24,.215,.205),group=body)
-tube('Horse head',[(.07,0,1.56),(.26,0,1.47),(.47,0,1.30),(.58,0,1.18)],[(.205,.17),(.19,.165),(.15,.13),(.145,.125)],group=body,quality=7,sides=24)
-ell('Muzzle',(.60,0,1.17),(.18,.151,.127),group=body)
+tube('Horse head',[(.07,0,1.56),(.26,0,1.47),(.44,0,1.32),(.545,0,1.20)],[(.205,.17),(.19,.165),(.155,.135),(.15,.128)],group=body,quality=7,sides=24)
+ell('Muzzle',(.565,0,1.20),(.165,.157,.128),group=body)
 # Rounded pointed ears, and small sculptural brows. Monochrome plastic finish.
-for y in (-.107,.107):
- tube('Ear',[(.04,y,1.638),(-.005,y*1.13,1.78),(.055,y*1.28,1.90)],[(.073,.053),(.057,.043),(.016,.011)],group=body,quality=7)
+for y in (-.135,.135):
+ tube('Ear',[(.04,y,1.638),(.005,y*1.15,1.79),(.075,y*1.28,1.91)],[(.075,.057),(.055,.042),(.014,.010)],group=body,quality=7)
 for side in [-1,1]:
  ell('Brow',(.23,side*.178,1.49),(.086,.022,.038),group=body,axis=(1,0,-.2))
 join_union(body,'Classic horse head and neck',0,.021,.16)
@@ -83,18 +83,20 @@ for j in range(9):
 tube('Forelock',[(.055,0,1.70),(.17,0,1.66),(.245,-.07,1.55),(.27,-.145,1.49)],[.07,.07,.045,.012],1,mane)
 join_union(mane,'Classic flowing carved mane',1,.021,.15)
 for side in [-1,1]:
- ell('Eye relief',(.257,side*.195,1.475),(.024,.009,.018),3)
- ell('Nostril relief',(.654,side*.135,1.192),(.027,.010,.018),3)
-# Turned base: one original stepped profile with softened bevel edges.
-def plinth(name,z,r,h):
- bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=r,depth=h,location=(0,0,z));o=bpy.context.object
- mod=o.modifiers.new('Rounded rim','BEVEL');mod.width=min(.026,h*.31);mod.segments=2
- mod=o.modifiers.new('Weighted normals','WEIGHTED_NORMAL');finish(o,name,2)
-plinth('Lower foot',.075,.59,.15)
-plinth('Cylindrical body',.18,.56,.16)
-plinth('Collar lower ring',.277,.53,.062)
-plinth('Collar upper ring',.333,.48,.064)
-plinth('Neck seat',.38,.425,.06)
+ ell('Eye relief',(.253,side*.195,1.478),(.035,.016,.025),3)
+ ell('Nostril relief',(.608,side*.143,1.217),(.027,.010,.018),3)
+# Single molded, gently tapered round foot; no stacked rings or tall pedestal.
+profile=[(0,.015),(.43,.015),(.51,.025),(.55,.052),(.565,.09),(.558,.123),(.535,.148),(.503,.169),(.483,.193),(.459,.228),(.445,.27),(.434,.322),(.421,.365),(.402,.398),(0,.398)]
+sides=64;verts=[];faces=[]
+for radius,z in profile:
+ for i in range(sides):
+  theta=2*pi*i/sides;verts.append((radius*cos(theta),radius*sin(theta),z))
+for j in range(len(profile)-1):
+ for i in range(sides):
+  a=j*sides+i;b=j*sides+(i+1)%sides;faces.append((a,b,b+sides,a+sides))
+mesh=bpy.data.meshes.new('Continuous molded foot');mesh.from_pydata(verts,[],faces);mesh.update()
+o=bpy.data.objects.new('Continuous molded foot',mesh);bpy.context.collection.objects.link(o);finish(o,'Continuous molded foot',2)
+bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.remove_doubles(threshold=.0001);bpy.ops.mesh.normals_make_consistent(inside=False);bpy.ops.object.mode_set(mode='OBJECT');o.select_set(False)
 # Grounded hooves sit on the top surface. Export every evaluated mesh, in
 # right-handed Y-up coordinates, quantized and indexed per material.
 deps=bpy.context.evaluated_depsgraph_get();meshes=[];allpos=[]

@@ -3,6 +3,7 @@ import {DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,viewArr
 import {newGame,legalMoves,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
+import {PACE,revealDelay} from './timing.js';
 import {OnlineClient} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
 import {describeMove,previewMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
@@ -122,7 +123,7 @@ function render(){
  const resolving=currentJob?.type==='roll'&&currentJob.revealed;
  const rollMessage=resolving?(currentJob.outcome==='reroll'?'Không có nước đi · tự động tung tiếp…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.mercy?'Bảo hiểm ra quân · chọn ngựa trong chuồng.':''):'';
  $('hint').textContent=playError||(over?'Ván đấu đã kết thúc.':busy?(currentJob?.type==='move'?'Ngựa đang di chuyển…':rollMessage||'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.mercyRelease?'Bảo hiểm ra quân! Chọn ngựa trong chuồng, sau đó được tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
- const action=$('action');action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(currentJob?.type==='move'?'Đang di chuyển…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':'Chọn ngựa trên bàn';
+ const action=$('action');action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(currentJob?.type==='move'?'Đang di chuyển…':resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':'Chọn ngựa trên bàn';
  action.disabled=busy||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
  $('powerArea').hidden=!(state.phase==='roll'&&mine&&!busy);
  const showMercy=!over&&p.insuranceState==='active'&&p.horses.some(h=>h.zone==='yard');
@@ -147,9 +148,9 @@ function render(){
  if(!over&&!busy&&!pending&&state.phase==='pass'&&noDialog&&(!room||myTurn())){
    // Only a legacy in-progress turn or a very long automatic reroll chain
    // reaches this state. Continue without requiring user input.
-   timer=setTimeout(()=>{if(room)send('pass',{force:.36});else resolveLocal(.36);},260);
+   timer=setTimeout(()=>{if(room)send('pass',{force:.36});else resolveLocal(.36);},PACE.resumePass);
  }else if(!room&&p.bot&&!over&&!busy&&!pending&&noDialog){
-   timer=setTimeout(()=>{if(state.phase==='roll')startRoll(.5);else{const move=botMove(state,p.level);if(move)localMove(move);}},420);
+   timer=setTimeout(()=>{if(state.phase==='roll')startRoll(.5);else{const move=botMove(state,p.level);if(move)localMove(move);}},PACE.botThink);
  }
 }
 // Serialize dice and horse motion. Server state is authoritative; visual state
@@ -170,7 +171,7 @@ async function runAnimation(){
    if(job.type==='roll'){
      diceSound();const playback=diceDisplay.roll(job.dice,job.force);render();await playback;
      if(generation!==animationId)return;
-     if(job.outcome&&job.outcome!=='move'){job.revealed=true;render();await new Promise(resolve=>setTimeout(resolve,job.outcome==='reroll'?410:480));}
+     if(job.outcome&&job.outcome!=='move'){job.revealed=true;render();await new Promise(resolve=>setTimeout(resolve,revealDelay(job.outcome)));}
    }else{render();await playMotion($('board'),job.motion,animationAbort.signal,turnsForView());}
  }catch(e){console.warn('Không thể hiển thị hiệu ứng:',e);}
  finally{
@@ -233,9 +234,13 @@ function colorPicker(target,selected,taken,onPick){
 }
 function renderFront(){
  const taken=frontRoom?.players.map(p=>p.color)||[];
+ const code=$('joinCode').value.trim().toUpperCase(),savedToken=/^[A-HJ-NP-Z2-9]{6}$/.test(code)&&OnlineClient.tokenFor(code);
+ $('joinOtherLabel').hidden=!savedToken;
+ if(!savedToken)$('joinOther').checked=false;
+ const rejoin=savedToken&&!$('joinOther').checked;
  if(frontColor<0||taken.includes(frontColor))frontColor=availableColor(taken);
  colorPicker('onlineColors',frontColor,taken,i=>{frontColor=i;renderFront();});
- $('joinRoom').disabled=frontColor===-1||frontRoom?.status==='playing'||frontRoom?.status==='finished'||frontRoom?.status==='closed'||pending;
+ $('joinRoom').disabled=pending||frontRoom?.status==='closed'||(!rejoin&&(frontColor===-1||frontRoom?.status==='playing'||frontRoom?.status==='finished'));
  $('createRoom').disabled=pending||frontColor===-1;
 }
 async function inspectCode(code){
@@ -251,7 +256,7 @@ function watchFront(){
  }watchFront();},1800);
 }
 function showFront(code=''){
- frontRoom=null;frontColor=DEFAULT_COLOR;$('createRoom').hidden=!!code;$('onlineFront').hidden=false;$('lobby').hidden=true;$('onlineTitle').textContent=code?'Vào phòng '+code:'Chơi cùng bạn bè';$('joinCode').value=code;$('onlineName').value=cachedName();error();renderFront();showDialog();if(code)inspectCode(code);watchFront();
+ frontRoom=null;frontColor=DEFAULT_COLOR;$('joinOther').checked=false;$('createRoom').hidden=!!code;$('onlineFront').hidden=false;$('lobby').hidden=true;$('onlineTitle').textContent=code?'Vào phòng '+code:'Chơi cùng bạn bè';$('joinCode').value=code;$('onlineName').value=cachedName();error();renderFront();showDialog();if(code)inspectCode(code);watchFront();
 }
 function drawLobby(){
  if(!room)return;const me=room.players.find(p=>p.id===room.me),isHost=room.hostId===room.me,lobby=room.status==='lobby';
@@ -324,11 +329,12 @@ function resetOnline(forget){
 function leave(){if(room?.status==='lobby')send('leave');else resetOnline(false);}
 async function connect(action){
  if(pending)return;const name=$('onlineName').value.trim();if(!name){error('Nhập tên của bạn trước.');$('onlineName').focus();return;}
- if(frontColor<0){error('Không còn màu ngựa trống.');return;}
  const code=$('joinCode').value.trim().toUpperCase();if(action==='join'&&!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){error('Nhập mã phòng gồm 6 ký tự.');return;}
+ const token=action==='join'&&!$('joinOther').checked?OnlineClient.tokenFor(code):null;
+ if(frontColor<0&&!token){error('Không còn màu ngựa trống.');return;}
  pending=true;renderFront();error();clearTimeout(timer);nameCache(name);
  try{
-  client.use(action==='join'?code:null,action==='join'?OnlineClient.tokenFor(code):null);
+  client.use(action==='join'?code:null,token);
   let next;
   if(action==='join'&&client.token){try{next=await client.request();}catch(e){if(e.status!==401)throw e;client.forget();}}
   next||=await client.request(action,{name,color:frontColor,preset:'vietnam'});
@@ -339,7 +345,8 @@ async function connect(action){
 $('onlineButton').onclick=()=>{if(room){drawLobby();showDialog();}else showFront(new URL(location.href).searchParams.get('room')||'');};$('onlineClose').onclick=()=>$('onlineDialog').close();
 $('onlineDialog').addEventListener('close',()=>{clearTimeout(frontPoll);render();});
 $('createRoom').onclick=()=>connect('create');$('joinRoom').onclick=()=>connect('join');
-$('joinCode').oninput=()=>{const code=$('joinCode').value.toUpperCase();$('joinCode').value=code;error();inspectCode(code);};
+$('joinOther').onchange=renderFront;
+$('joinCode').oninput=()=>{$('joinOther').checked=false;const code=$('joinCode').value.toUpperCase();$('joinCode').value=code;error();inspectCode(code);};
 $('saveProfile').onclick=()=>{const name=$('lobbyName').value.trim();if(!name){error('Nhập tên người chơi.');return;}nameCache(name);send('profile',room?.status==='lobby'?{name,color:lobbyColor}:{name});};
 $('startRoom').onclick=()=>send('start',{preset:$('lobbyPreset').value});
 $('leaveRoom').onclick=()=>{if(room?.status==='lobby'||confirm('Rời bàn chơi? Mày có thể mở lại link để tiếp tục với phiên cũ.'))leave();};

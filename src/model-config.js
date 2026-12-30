@@ -8,7 +8,7 @@ export const PIECE_LAYOUT = {
   yardArtWidth: 130,
   yardArtHeight: 148,
   yardYaw: -0.62,   // radians
-  cameraPitch: 22,  // degrees
+  cameraPitch: 27,  // degrees
 };
 
 // Set the four colors (red, yellow, blue, green) independently of the board.
@@ -22,7 +22,7 @@ export const HORSE_COLORS = [
 // Visual calibration of each actual 3D mesh. The footprint and hops use the
 // same layout above. profileBias makes the source silhouette easier to read.
 export const MODEL_STYLES = {
-  source:  {scale: .56, profileBias: .47, shadowWidth: .78},
-  classic: {scale: .56, profileBias: 0,   shadowWidth: .78},
-  full:    {scale: .51, profileBias: 0,   shadowWidth: 1.02},
+  source:  {scale: .60, yardScale: .70, profileBias: .55, shadowWidth: .80},
+  classic: {scale: .61, yardScale: .72, profileBias: .57, shadowWidth: .73},
+  full:    {scale: .55, yardScale: .64, profileBias: .50, shadowWidth: 1.02},
 };

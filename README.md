@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.11**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.12**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 
@@ -10,6 +10,7 @@
 - 🤖 Đấu với máy, hoặc nhiều người chơi chung một thiết bị
 - 🌐 Phòng online 2–4 người, vào bằng link hoặc mã phòng
 - 🟡 Ván mới mặc định màu vàng; mỗi máy tự xoay bàn để chuồng của người chơi luôn nằm dưới bên phải, giữ nguyên màu và luật của ván online.
+- 🐎 Đế quân 3D bám tâm ô khi xoay và nhảy; mẫu truyền thống có đế liền gọn. Kết quả không có nước đi được giữ 0,85–1,05 giây trước khi tự tiếp tục.
 - 🎲 Xúc xắc 2D một mặt và quân ngựa 3D, có hiệu ứng nhảy và đá ngựa
 - 🐴 Bốn kiểu quân: **Mẫu mới · 3D**, **Mẫu gốc · 2D**, **Truyền thống** và **Nguyên thân**
 
@@ -39,6 +40,7 @@ Mở http://localhost:5173. Thiết bị khác trong cùng mạng LAN thì mở 
 4. Đến lượt: **giữ nút để tung**, thả ra, rồi chọn ngựa đang sáng vàng.
 
 Lỡ đóng trình duyệt? Mở lại link trên đúng trình duyệt đó để vào tiếp. Phòng hết hạn sau 24 giờ không hoạt động.
+Nếu cần thử nhiều người trên cùng trình duyệt, mở trang chủ ở tab mới, nhập mã phòng rồi chọn **Vào bằng người chơi khác trên tab này**. Mỗi tab giữ một phiên riêng.
 
 ## 📜 Luật chơi
 

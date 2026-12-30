@@ -47,7 +47,7 @@ export function hopTimeline(motion,cell=44,turns=0){
   const width=widthOf(a)+(widthOf(b)-widthOf(a))*s;
   frames.push({left:pct(c),top:pct(r),width:width+'%',transform:motionTransform(lift),offset:(i+t)/segments});
  }
- return {frames,directions,initial,final,segments,height,stepMs:duration,duration:duration*segments};
+ return {frames,directions,initial,final,segments,height,release:motion.kind==='release',stepMs:duration,duration:duration*segments};
 }
 export function hopPose(timeline,progress){
  const {directions,initial,final,segments}=timeline;

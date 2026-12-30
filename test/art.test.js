@@ -84,3 +84,19 @@ test('artist layout configuration drives resting and animated piece sizing',asyn
  assert.equal(timeline.frames[0].width,YARD_WIDTH+'%');
  assert.equal(timeline.frames.at(-1).width,TRACK_WIDTH+'%');
 });
+
+test('every model is grounded on its actual base through turns and hops, not the silhouette center',async()=>{
+ const {meshFoot,groundedOrigin}=await import('../src/horse-art.js');
+ const {rotations,transformVec,radians}=await import('../src/webgl.js');
+ const {MODEL_STYLES,PIECE_LAYOUT}=await import('../src/model-config.js');
+ for(const [name,data] of [['source',SOURCE_MESH],['classic',CLASSIC_MESH],['full',HORSE_MESH]]){
+  const mesh=decodeHorse(data),foot=meshFoot(mesh),settings=MODEL_STYLES[name];
+  assert.ok(foot.every(Number.isFinite));assert.ok(foot[1]<-.8);
+  for(const yaw of [0,Math.PI/2,Math.PI,Math.PI*1.5,.63])for(const tilt of [0,.065,-.065,.48]){
+   const rotation=rotations(radians(PIECE_LAYOUT.cameraPitch),profileYaw(yaw,settings.profileBias),tilt);
+   const scale=42*settings.scale,{x,y}=groundedOrigin(120,163,scale,rotation,foot),p=transformVec(rotation,foot);
+   assert.ok(Math.abs(x+p[0]*scale-120)<1e-5);
+   assert.ok(Math.abs(y-p[1]*scale-163)<1e-5);
+  }
+ }
+});

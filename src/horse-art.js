@@ -1,6 +1,6 @@
 // DOM hit targets are independent of the graphics layer; the board paints
 // the actual indexed equine mesh using one transparent WebGL canvas.
-import {GLScene,decodeHorse,mul,rx,ry,rz,radians} from './webgl.js';
+import {GLScene,decodeHorse,mul,rx,ry,rz,radians,transformVec} from './webgl.js';
 import {HORSE_MESH} from './horse-mesh.js';
 import {CLASSIC_MESH} from './classic-mesh.js';
 import {SOURCE_MESH} from './source-mesh.js';
@@ -23,6 +23,25 @@ export function makeHorseArt(color){
 // a visual-only camera bias, not a change to the movement direction.
 export function profileYaw(yaw,bias=MODEL_STYLES.source.profileBias){return yaw+bias*Math.sin(yaw);}
 const meshes=new Map();const controllers=new WeakMap();
+// The base of each sculpt, not its bounding box, is the physical contact
+// point. Center that point on the square at every angle and during hops.
+export function meshFoot(mesh){
+ const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ for(let i=0;i<mesh.vertices.length;i+=7)if(mesh.vertices[i+6]===2)
+  for(let j=0;j<3;j++){min[j]=Math.min(min[j],mesh.vertices[i+j]);max[j]=Math.max(max[j],mesh.vertices[i+j]);}
+ return [(min[0]+max[0])/2,min[1],(min[2]+max[2])/2];
+}
+export function groundedOrigin(footX,footY,scale,rotation,foot){
+ const [x,y]=transformVec(rotation,foot);
+ return {x:footX-x*scale,y:footY+y*scale};
+}
+function modelFor(style){
+ if(!meshes.has(style)){
+  const mesh=decodeHorse(style==='source'?SOURCE_MESH:style==='classic'?CLASSIC_MESH:HORSE_MESH);
+  meshes.set(style,{mesh,foot:meshFoot(mesh)});
+ }
+ return meshes.get(style);
+}
 function canvas(cls){
  const el=document.createElement('canvas');el.className=cls;el.setAttribute('aria-hidden','true');return el;
 }
@@ -33,7 +52,7 @@ function drawShadows(layer,r,models,settings){
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);
  for(const m of models){
   const flight=Math.min(1,m.lift/(m.scale*.95)),rx=m.scale*settings.shadowWidth*(1-.20*flight),ry=rx*.27;
-  const x=m.x+1,y=m.y+m.scale*.87+m.lift+2;
+  const x=m.footX+1,y=m.footY+m.lift+2;
   ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
   const g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(20,34,25,'+(.27-.13*flight)+')');g.addColorStop(.58,'rgba(20,34,25,.12)');g.addColorStop(1,'rgba(20,34,25,0)');
   ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
@@ -52,29 +71,32 @@ export function attachHorseBoard(board){
   board.classList.toggle('webgl-ready',scene.ready&&!svgMode);
   if(svgMode){ctl.signature='';requestAnimationFrame(paint);return;}
   if(!scene.ready){requestAnimationFrame(paint);return;}
-  const r=layer.getBoundingClientRect(),models=[],style=['full','classic'].includes(board.dataset.pieceStyle)?board.dataset.pieceStyle:'source';const settings=MODEL_STYLES[style];
+  const r=layer.getBoundingClientRect(),models=[],style=['full','classic'].includes(board.dataset.pieceStyle)?board.dataset.pieceStyle:'source';const settings=MODEL_STYLES[style],{mesh,foot}=modelFor(style);
   for(const node of board.querySelectorAll('.horse > .horse-art')){
    const token=node.parentElement;
    if(token.classList.contains('motion-hidden'))continue;
-   const box=node.getBoundingClientRect(),c=Number(node.getAttribute('data-model-color'))||0;
+   const box=token.getBoundingClientRect(),c=Number(node.getAttribute('data-model-color'))||0;
    if(!box.width||!box.height)continue;
-   let yaw=Number(token.getAttribute('data-yaw')??YARD_YAW),tilt=0,lift=0;
+   let yaw=Number(token.getAttribute('data-yaw')??YARD_YAW),tilt=0,lift=0,yardWeight=token.classList.contains('yardpiece')?1:0;
    if(token.classList.contains('motion-ghost')){
     const a=token.getAnimations?.()[0];
     const p=a?.effect?.getComputedTiming()?.progress??0;
-    if(token.captureYaw){const {from,to}=token.captureYaw;const ease=p*p*(3-2*p);yaw=from+angleDelta(from,to)*ease+p*Math.PI*2;tilt=Math.sin(p*Math.PI)*.48;lift=Math.sin(p*Math.PI)*35;}
-    else if(token.hopTimeline){({yaw,tilt,lift}=hopPose(token.hopTimeline,p));}
+    if(token.captureYaw){const {from,to}=token.captureYaw;const ease=p*p*(3-2*p);yaw=from+angleDelta(from,to)*ease+p*Math.PI*2;tilt=Math.sin(p*Math.PI)*.48;lift=Math.sin(p*Math.PI)*35;yardWeight=p;}
+    else if(token.hopTimeline){({yaw,tilt,lift}=hopPose(token.hopTimeline,p));if(token.hopTimeline.release)yardWeight=1-p;}
    }
-   models.push({x:box.left-r.left+box.width/2,y:box.top-r.top+box.height/2,scale:Math.min(box.width,box.height)*settings.scale,c,yaw,tilt,lift,glow:token.classList.contains('valid')?1:0,z:+(token.style.zIndex||0)|| (token.classList.contains('motion-ghost')?50:5)});
+   const size=Math.min(box.width,box.height),scale=size*(settings.scale+(settings.yardScale-settings.scale)*yardWeight);
+   const footX=box.left-r.left+box.width/2,footY=box.top-r.top+box.height/2+size*(.09+.22*yardWeight);
+   const rotation=mul(mul(rx(radians(PIECE_LAYOUT.cameraPitch)),ry(profileYaw(yaw,settings.profileBias))),rz(tilt));
+   const origin=groundedOrigin(footX,footY,scale,rotation,foot);
+   models.push({...origin,footX,footY,scale,c,rotation,lift,glow:token.classList.contains('valid')?1:0,z:+(token.style.zIndex||0)|| (token.classList.contains('motion-ghost')?50:5)});
   }
   models.sort((a,b)=>a.z-b.z||a.y-b.y);
   const sig=JSON.stringify([scene.generation,r.width,r.height,style,models]);
   if(sig!==ctl.signature){
    ctl.signature=sig;
    if(scene.begin()){
-    if(!meshes.has(style))meshes.set(style,decodeHorse(style==='source'?SOURCE_MESH:style==='classic'?CLASSIC_MESH:HORSE_MESH));
     drawShadows(shadow,r,models,settings);
-    for(const m of models)scene.draw('horse-'+style,meshes.get(style),{...m,rotation:mul(mul(rx(radians(PIECE_LAYOUT.cameraPitch)),ry(profileYaw(m.yaw,settings.profileBias))),rz(m.tilt)),color:HORSE_COLORS[m.c]||HORSE_COLORS[0],highlight:m.glow});
+    for(const m of models)scene.draw('horse-'+style,mesh,{...m,color:HORSE_COLORS[m.c]||HORSE_COLORS[0],highlight:m.glow});
    }
   }
   requestAnimationFrame(paint);
