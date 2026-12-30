@@ -1,7 +1,8 @@
 // One continuous presentation timeline for a game move. Each integer step
 // lands exactly at its real square, then the next arc continues seamlessly.
 import {TRACK,LANE,globalSquare,GATE_PROGRESS} from './board.js';
-export const YARD_YAW=-.62;
+import {PIECE_LAYOUT} from './model-config.js';
+export const YARD_YAW=PIECE_LAYOUT.yardYaw;
 export function yawForStep(from,to){
  const dr=to[0]-from[0],dc=to[1]-from[1];return dr||dc?(-Math.atan2(dr,dc)||0):YARD_YAW;
 }
@@ -23,7 +24,7 @@ const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 export const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const turn=(a,b,t)=>a+angleDelta(a,b)*smooth(t);
 const pct=n=>((n+.5)/15*100)+'%';
-export const TRACK_WIDTH=6,YARD_WIDTH=8.4;
+export const TRACK_WIDTH=PIECE_LAYOUT.trackWidth,YARD_WIDTH=PIECE_LAYOUT.yardWidth;
 const widthOf=frame=>frame.zone==='yard'?YARD_WIDTH:TRACK_WIDTH;
 export const motionTransform=(lift=0,scale=1)=>'translate(-50%, -50%) translateY('+lift+'px) scale('+scale+')';
 export function hopTimeline(motion,cell=44){

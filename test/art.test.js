@@ -70,3 +70,17 @@ test('user source silhouette is a solid beveled 3D mesh with round foot and both
  assert.ok(maxZ-minZ>1);assert.deepEqual([...parts].sort(),[0,1,2,3]);
  assert.ok(Math.abs(profileYaw(Math.PI/2)-Math.PI/2)>.35);
 });
+
+test('artist layout configuration drives resting and animated piece sizing',async()=>{
+ const {PIECE_LAYOUT,MODEL_STYLES,HORSE_COLORS}=await import('../src/model-config.js');
+ const {TRACK_WIDTH,YARD_WIDTH,YARD_YAW,hopTimeline}=await import('../src/hop-motion.js');
+ assert.equal(TRACK_WIDTH,PIECE_LAYOUT.trackWidth);
+ assert.equal(YARD_WIDTH,PIECE_LAYOUT.yardWidth);
+ assert.equal(YARD_YAW,PIECE_LAYOUT.yardYaw);
+ assert.equal(HORSE_COLORS.length,4);
+ for(const color of HORSE_COLORS)assert.ok(color.length===3&&color.every(c=>c>=0&&c<=1));
+ for(const style of Object.values(MODEL_STYLES))assert.ok(style.scale>0&&style.shadowWidth>0);
+ const timeline=hopTimeline({kind:'release',color:0,path:[{zone:'yard',position:[10.5,1.5]},{zone:'track',position:[8,0]}]});
+ assert.equal(timeline.frames[0].width,YARD_WIDTH+'%');
+ assert.equal(timeline.frames.at(-1).width,TRACK_WIDTH+'%');
+});

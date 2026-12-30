@@ -82,3 +82,19 @@ assert offset<65536
 payload={'vertices':base64.b64encode(raw).decode(),'indices':base64.b64encode(idx).decode(),'vertexCount':offset,'indexCount':len(idx)//2}
 open(os.path.join(out,'source-mesh.js'),'w').write('// Adapted from the user-provided Board.tsx silhouette; solid beveled 3D geometry.\nexport const SOURCE_MESH = '+json.dumps(payload,separators=(',',':'))+';\n')
 print('Mesh vertices',offset,'triangles',len(idx)//6,'bounds',bounds)
+
+# Editable Blender project: named material slots make the parts easy to select.
+for part,name,color in [(0,'Body',(.65,.06,.055)),(1,'Mane',(.52,.035,.03)),(2,'Round base',(.61,.05,.045)),(3,'Eye',(.20,.015,.012))]:
+ mat=bpy.data.materials.new(name);mat.diffuse_color=(*color,1)
+ for obj in bpy.context.scene.objects:
+  if obj.type=='MESH' and int(obj.get('part',0))==part:
+   obj.data.materials.clear();obj.data.materials.append(mat)
+bpy.ops.object.select_all(action='DESELECT')
+for screen in bpy.data.screens:
+ for area in screen.areas:
+  if area.type=='VIEW_3D':
+   space=area.spaces.active;space.shading.color_type='MATERIAL'
+   space.region_3d.view_location=Vector((0,0,.95))
+   space.region_3d.view_distance=4.6
+   space.region_3d.view_rotation=Vector((2.4,-6,3.1)).to_track_quat('Z','Y')
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out,'source_mesh.blend'))

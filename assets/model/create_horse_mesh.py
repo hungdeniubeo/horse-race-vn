@@ -141,6 +141,7 @@ open(os.path.join(out,'horse-mesh.js'),'w').write('// Original sculpture generat
 print('Mesh vertices',offset,'triangles',len(idx)//6,'bounds',bounds)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out,'horse_mesh.blend'))
 # Preview for artists only (not shipped or used at runtime).
+if '--no-preview' in sys.argv: sys.exit(0)
 bpy.ops.object.camera_add(location=(4.5,-8.8,4.8));cam=bpy.context.object;cam.rotation_euler=(Vector((0,0,1.13))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.type='ORTHO';cam.data.ortho_scale=2.85;bpy.context.scene.camera=cam
 for loc,power,size in [((2,-4,6),600,4),((-4,-2,5),350,3),((1,3,5),700,3)]:
  bpy.ops.object.light_add(type='AREA',location=loc);l=bpy.context.object;l.data.energy=power;l.data.shape='DISK';l.data.size=size;l.rotation_euler=(Vector((0,0,1.3))-l.location).to_track_quat('-Z','Y').to_euler()

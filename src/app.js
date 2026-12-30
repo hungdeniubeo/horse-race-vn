@@ -26,7 +26,9 @@ const css=(el,c)=>{el.style.setProperty('--team',c.hex);el.style.setProperty('--
 function place(el,r,c){el.style.top=(r/15*100)+'%';el.style.left=(c/15*100)+'%';}
 function make(tag,cls,parent,text){const el=document.createElement(tag);el.className=cls||'';if(text!==undefined)el.textContent=text;parent?.append(el);return el;}
 function buildBoard(){
- const board=$('board');board.replaceChildren();boardSignature=state.players.map(p=>p.color).join(',');
+ const board=$('board');board.replaceChildren();
+ ['red','yellow','blue','green'].forEach((name,i)=>board.style.setProperty('--team-'+name,COLORS[i].hex));
+ boardSignature=state.players.map(p=>p.color).join(',');
  COLORS.forEach((c,i)=>{
   const yard=make('div','yard'+(state.players.some(p=>p.color===i)?'':' inactive'),board);css(yard,c);place(yard,...c.home);
   make('div','yard-inset',yard);make('div','yard-name',yard,c.name);

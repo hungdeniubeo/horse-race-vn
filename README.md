@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.9**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.10**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 
@@ -68,13 +68,22 @@ Lỡ đóng trình duyệt? Mở lại link trên đúng trình duyệt đó đ�
 
 Thiếu Redis thì bản đã deploy vẫn chơi offline được, chỉ không tạo được phòng online. Gói miễn phí đủ cho nhóm nhỏ, nhưng nên theo dõi quota.
 
+## 🎨 Chỉnh quân cờ và giao diện
+
+- Sửa theme, màu nền, layout và các nút tại `src/style.css`.
+- Sửa kích thước/góc/màu quân tại `src/model-config.js`.
+- Sửa hình dạng trong Blender: `npm run model:edit -- source` → mở scene, chỉnh, lưu → `npm run model:export -- source`.
+- [Hướng dẫn chi tiết cấu trúc model, Blender và export](assets/model/README.md).
+
 ## 📁 Cấu trúc
 
 | Đường dẫn | Nội dung |
 |---|---|
 | `src/rules.js` | Cấu hình luật (muốn chỉnh luật thì sửa ở đây) |
 | `src/engine.js` | Logic game, dùng chung cho client và server |
-| `src/board.js` | Tọa độ bàn cờ |
+| `src/board.js` | Tọa độ và màu từng đội |
+| `src/style.css` | CSS toàn web, theme, board, dialogs, responsive |
+| `src/model-config.js` | Kích thước, góc nhìn, màu và tỷ lệ mesh |
 | `src/` (còn lại) | Giao diện, đồ họa 3D, hiệu ứng, kết nối online |
 | `backend/`, `api/` | Phòng chơi online và lưu trữ |
 | `assets/model/` | Script Blender dựng quân ngựa |

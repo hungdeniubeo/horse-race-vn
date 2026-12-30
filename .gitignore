@@ -4,3 +4,7 @@ public/
 .env
 .env.*
 !.env.example
+
+# Editable Blender workbench (keep local artist files separate from generated runtime JS)
+assets/model/workbench/
+*.blend1
