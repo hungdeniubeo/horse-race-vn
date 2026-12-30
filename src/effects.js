@@ -19,3 +19,7 @@ export function captureEffect(board,captures,colors){
   board.append(effect);setTimeout(()=>effect.remove(),950);
  }
 }
+// Short original percussion-style UI sounds: soft hoof taps, launch and home landing.
+export function stepSound(step=1){if(!context||!enabled)return;const t=context.currentTime;tone(210+(step%3)*28,95,t,.055,.07,'triangle');tone(510,220,t+.012,.045,.025,'sine');}
+export function releaseSound(){if(!context||!enabled)return;const t=context.currentTime;tone(200,490,t,.14,.09,'triangle');tone(130,70,t+.24,.12,.11,'triangle');}
+export function homeSound(){if(!context||!enabled)return;const t=context.currentTime;tone(390,580,t,.10,.065,'sine');tone(580,780,t+.095,.09,.048,'sine');}

@@ -1,4 +1,4 @@
-# Cờ Cá Ngựa VN · v0.2
+# Cờ Cá Ngựa VN · v0.3
 Game cờ cá ngựa độc lập chạy trên trình duyệt. HTML/CSS/JavaScript, không cần thư viện bên ngoài.
 
 ## Chạy thử
@@ -17,7 +17,7 @@ Khi chạy local, phòng chơi ở bộ nhớ máy chủ (mất khi restart). N�
 4. Khi đến lượt, giữ nút **Giữ để tung**, thả để tung; lực ảnh hưởng hoạt ảnh, không ảnh hưởng kết quả.
 5. Token tham gia riêng lưu trên trình duyệt để tải lại trang và vào lại bằng link. Một phòng hết hạn sau 24 giờ không có thao tác thay đổi. Người chơi đang trong ván có thể rời trình duyệt rồi vào lại; không tự động thay người rời bằng bot.
 
-Chế độ máy/đấu bot cũ vẫn dùng được. Online hiện hỗ trợ người chơi thật; đồng bộ định kỳ qua HTTP (1.1s khi đang chơi, chậm hơn ở phòng chờ/tab ẩn), không phải WebSocket. Xúc xắc và các nước hợp lệ được server tính; server dùng kiểm tra phiên bản khi cập nhật, tránh hai người chiếm cùng một màu hoặc thao tác trùng lượt. Âm thanh và xúc xắc 3D là tài nguyên tự tạo, không lấy file từ website khác.
+Chế độ máy/đấu bot cũ vẫn dùng được. Online hiện hỗ trợ người chơi thật; đồng bộ định kỳ qua HTTP (1.1s khi đang chơi, chậm hơn ở phòng chờ/tab ẩn), không phải WebSocket. Xúc xắc và các nước hợp lệ được server tính; server dùng kiểm tra phiên bản khi cập nhật, tránh hai người chiếm cùng một màu hoặc thao tác trùng lượt. Âm thanh và xúc xắc 3D là tài nguyên tự tạo, không lấy file từ website khác. Ngựa nhảy từng ô trên đúng đường đi, xuất chuồng bằng một cú nhảy, va chạm rồi quân bị đá bay về đúng bãi. Mỗi bước di chuyển và lần đá có hiệu ứng riêng; online nhận cùng dữ liệu hoạt ảnh từ server, không thay đổi luật chơi.
 
 ## Deploy Vercel + Upstash
 - Vercel project: import repo `hungdeniubeo/horse-race-vn` từ GitHub.

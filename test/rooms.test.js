@@ -44,6 +44,7 @@ test('capture event has victim position and syncs to both members',async()=>{con
  const current=raw.version;raw.version++;await c.store.update(raw,current);
  const next=(await c.call('move',{version:raw.version,horse:0},code,a.token)).room;
  assert.equal(next.game.players[1].horses[0].zone,'yard');assert.equal(next.events.at(-1).captures[0].color,2);
+ const motion=next.events.at(-1).motion;assert.equal(motion.path.length,6);assert.equal(motion.captures[0].to.zone,'yard');assert.deepEqual(motion.to.position,motion.captures[0].from.position);
  assert.deepEqual((await c.get(code,b.token)).room.events.at(-1),next.events.at(-1));});
 test('lobby host transfer, room full, and minimum players',async()=>{const c=ctx(),a=await c.call('create',{name:'A',color:0}),code=a.room.code;
  await assert.rejects(c.call('start',{},code,a.token),{status:409});

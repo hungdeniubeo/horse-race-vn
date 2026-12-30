@@ -1,6 +1,6 @@
 import {randomBytes,randomInt} from 'node:crypto';
 import {newGame,rollDice,applyMove,legalMoves,passTurn} from '../src/engine.js';
-import {position,COLORS} from '../src/board.js';
+import {describeMove} from '../src/motion.js';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const freshCode=()=>Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');
 const fail=(status,message)=>{throw new RoomError(status,message);};
@@ -75,9 +75,9 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
           }else{
             const move=legalMoves(game).find(m=>m.horse===body.horse);
             if(!move)fail(409,'Nước đi không hợp lệ.');
-            const captures=move.capture.map(c=>{const victim=game.players[c.player];return {player:c.player,horse:c.horse,color:victim.color,position:position(victim,victim.horses[c.horse],c.horse)};});
             room.game=applyMove(game,move);
-            event(room,'move',{actor:p.id,horse:move.horse,captures});
+            const motion=describeMove(game,move,room.game);
+            event(room,'move',{actor:p.id,horse:move.horse,captures:motion.captures,motion});
             if(room.game.phase==='finished')room.status='finished';
           }
         }else fail(400,'Thao tác không hợp lệ.');
