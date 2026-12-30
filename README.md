@@ -1,4 +1,4 @@
-# Cờ Cá Ngựa VN · v0.5
+# Cờ Cá Ngựa VN · v0.5.1
 Game cờ cá ngựa độc lập chạy trên trình duyệt. HTML/CSS/JavaScript, không cần thư viện bên ngoài.
 
 ## Chạy thử
@@ -23,7 +23,7 @@ Chế độ máy/đấu bot cũ vẫn dùng được. Online hiện hỗ trợ n
 - Quân ngựa là tượng toàn thân đúc độc lập, được dựng bằng Blender, tối ưu và xuất mesh có chỉ số, pháp tuyến và nhóm vật liệu. Trình duyệt chiếu sáng và vẽ trực tiếp bằng WebGL; không sử dụng ảnh render 2D cho quân cờ.
 - Xúc xắc là mesh khối bo tròn kín, mã shader vẽ đúng số chấm trên từng mặt, quay theo lực tung và dừng đúng kết quả máy chủ. Ngựa quay theo hướng từng bước, khi bị đá xoay trong không gian 3D.
 - Nguồn dựng: `assets/model/create_horse_mesh.py`; hình học đóng gói: `src/horse-mesh.js`. Render preview Blender chỉ dành để kiểm tra nghệ thuật và không dùng trong game.
-- Một canvas WebGL cho bàn cờ, một canvas cho xúc xắc. Không cần CDN hay cài thư viện ngoài. Trình duyệt không hỗ trợ WebGL dùng quân cờ và xúc xắc 2D đơn giản làm phương án dự phòng.
+- Một canvas WebGL cho bàn cờ, một canvas cho xúc xắc. Không cần CDN hay cài thư viện ngoài. Trình duyệt không hỗ trợ WebGL dùng bộ rasterizer 3D bằng CPU, vẫn vẽ chính mesh đó theo thời gian thực; chỉ dùng ký hiệu đơn giản nếu cả canvas 2D cũng không hoạt động.
 - Vị trí ra quân là góc ngoài ngay dưới cửa vào của màu đỏ, các màu khác xoay 90 độ tương ứng. Đi hết 51 bước tới cửa chuồng. Ván lưu từ bản cũ được chuyển chỉ số để giữ nguyên vị trí vật lý các quân đang trên đường.
 
 ## Deploy Vercel + Upstash

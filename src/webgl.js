@@ -1,3 +1,4 @@
+import {SoftwareScene} from './software3d.js';
 // Shared hardware-accelerated renderer. No textures or imported image assets.
 // Mesh geometry is indexed, with per-vertex normals and sculpt material IDs.
 export const radians=n=>n*Math.PI/180;
@@ -124,7 +125,7 @@ export class GLScene {
  constructor(canvas){
   this.canvas=canvas;this.meshes=new Map();this.ready=false;
   this.init();
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.ready=false;canvas.dataset.webgl='lost';});
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.software();});
   canvas.addEventListener('webglcontextrestored',()=>this.init());
  }
  init(){
@@ -135,8 +136,13 @@ export class GLScene {
    this.attr=Object.fromEntries(['aPosition','aNormal','aPart'].map(k=>[k,gl.getAttribLocation(this.program,k)]));
    this.u=Object.fromEntries(['uRotation','uSize','uOrigin','uScale','uKind','uColor','uOpacity','uHighlight'].map(k=>[k,gl.getUniformLocation(this.program,k)]));
    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-   gl.clearColor(0,0,0,0);this.ready=true;this.canvas.dataset.webgl='ready';this.generation=(this.generation||0)+1;
-  }catch(e){this.canvas.dataset.webgl='unavailable';console.warn('WebGL:',e.message);this.ready=false;}
+   gl.clearColor(0,0,0,0);this.cpuCanvas?.remove();this.cpu=null;this.cpuCanvas=null;this.canvas.style.visibility='';this.ready=true;this.canvas.dataset.webgl='ready';this.generation=(this.generation||0)+1;
+  }catch(e){console.warn('WebGL:',e.message);this.software();}
+ }
+ software(){
+  let canvas=this.canvas,cpu=new SoftwareScene(canvas);
+  if(!cpu.ready){canvas=document.createElement('canvas');canvas.className=this.canvas.className;canvas.setAttribute('aria-hidden','true');cpu=new SoftwareScene(canvas);this.cpuCanvas=canvas;this.canvas.style.visibility='hidden';}
+  this.cpu=cpu;this.ready=cpu.ready;this.canvas.dataset.webgl=cpu.ready?'software-3d':'unavailable';this.generation=(this.generation||0)+1;
  }
  mesh(key,data){
   if(this.meshes.has(key))return this.meshes.get(key);
@@ -147,6 +153,7 @@ export class GLScene {
  }
  begin(){
   if(!this.ready)return null;
+  if(this.cpu){if(this.cpuCanvas&&!this.cpuCanvas.isConnected)this.canvas.after(this.cpuCanvas);return this.cpu.begin();}
   const rect=this.canvas.getBoundingClientRect(),dpr=Math.min(globalThis.devicePixelRatio||1,2);
   if(rect.width<1||rect.height<1)return null;
   const w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));
@@ -155,6 +162,7 @@ export class GLScene {
   gl.uniform2f(this.u.uSize,rect.width,rect.height);this.rect=rect;return rect;
  }
  draw(key,data,{x,y,scale,rotation,color=[1,1,1],kind=0,opacity=1,highlight=0}){
+  if(this.cpu){this.cpu.draw(key,data,{x,y,scale,rotation,color,kind,opacity,highlight});return;}
   const gl=this.gl,mesh=this.mesh(key,data),a=this.attr,u=this.u;
   // Each independent object is painted in screen-depth order; clear depth
   // between objects, never color. All surfaces within each object depth-test.

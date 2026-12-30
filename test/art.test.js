@@ -31,3 +31,18 @@ test('rounded dice geometry is watertight across all six faces after welding',()
  const edges=new Map();for(let i=0;i<indices.length;i+=3){const t=Array.from(indices.slice(i,i+3)).map(k=>weld[k]);for(const [a,b] of [[t[0],t[1]],[t[1],t[2]],[t[2],t[0]]]){const key=[a,b].sort((x,y)=>x-y).join(',');edges.set(key,(edges.get(key)||0)+1);}}
  assert.ok([...edges.values()].every(n=>n===2));
 });
+
+test('software 3D fallback rasterizes the real horse and solid dice, including light and dark pips', async()=>{
+ const {SoftwareScene}=await import('../src/software3d.js');
+ const {rotations}=await import('../src/webgl.js');
+ const old=globalThis.document,rendered=[];
+ function mockCanvas(){const c={width:0,height:0,getBoundingClientRect:()=>({width:100,height:100}),getContext:()=>ctx};const ctx={setTransform(){},clearRect(){},createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},putImageData(img){c.image=img;},drawImage(img){rendered.push(img.image);}};return c;}
+ try{
+  globalThis.document={createElement:()=>mockCanvas()};
+  const scene=new SoftwareScene(mockCanvas());scene.begin();
+  scene.draw('horse',decodeHorse(HORSE_MESH),{x:50,y:50,scale:25,rotation:rotations(.24,-.62),color:[.8,.1,.15]});
+  scene.draw('dice',roundedCube(10),{x:50,y:50,scale:23,rotation:rotations(.2,-.3),kind:1});
+  assert.equal(rendered.length,2);
+  for(const img of rendered){let opaque=0,dark=0,light=0;for(let p=0;p<img.data.length;p+=4){if(img.data[p+3]){opaque++;if(img.data[p]<70)dark++;if(img.data[p]>180)light++;}}assert.ok(opaque>100);if(img===rendered[1]){assert.ok(dark>5);assert.ok(light>100);}}
+ }finally{globalThis.document=old;}
+});
