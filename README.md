@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.15.0**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.16.0**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 
@@ -11,9 +11,9 @@
 - 🌐 Phòng online 2–4 người, vào bằng link hoặc mã phòng
 - 🔴 Chơi trên máy và tạo phòng đều mặc định màu đỏ. Mỗi người nhìn thấy chuồng của mình ở góc dưới bên phải. Khi phòng có một người, khách tiếp theo được gợi ý màu ở góc đối diện.
 - 🐎 Đế quân 3D bám tâm ô khi xoay và nhảy; mẫu truyền thống có đế liền gọn. Kết quả không có nước đi được giữ 0,85–1,05 giây trước khi tự tiếp tục.
-- 💥 Ngựa bật lên khi đá, đối thủ xoay trên không, nảy khi đáp xuống chuồng. Cú thứ hai có hiệu ứng và âm thanh riêng. Chọn **Xem luật chơi → Thử đá một quân hoặc đá đôi** để chơi thử trên bàn riêng, hoặc mở đường dẫn `/?demo=kick`. Cả phòng dùng chung mốc trình diễn theo giờ server (đồng bộ gần đúng theo độ trễ mạng).
-- 🎲 Xúc xắc 2D một mặt và quân ngựa 3D, có hiệu ứng nhảy và đá ngựa
-- 🐴 Bốn kiểu quân: **Mẫu mới · 3D**, **Mẫu gốc · 2D**, **Truyền thống** và **Nguyên thân**
+- 💥 Ngựa bật lên khi đá, đối thủ xoay trên không, nảy khi đáp xuống chuồng. Cú thứ hai có hiệu ứng và âm thanh riêng. Chọn **Xem luật chơi → Thử ra quân, đá ngựa và lên chuồng** để chơi thử trên bàn riêng, hoặc mở đường dẫn `/?demo=kick`. Cả phòng dùng chung mốc trình diễn theo giờ server (đồng bộ gần đúng theo độ trễ mạng).
+- 🎲 Xúc xắc bo tròn xoay 3D trong khay nỉ và dừng ở một mặt.
+- 🐴 Bàn cờ dùng một mẫu ngựa truyền thống với đầu ngựa, cổ cong và đế tròn.
 
 ## 🚀 Chạy thử
 
@@ -77,7 +77,7 @@ Thiếu Redis thì bản đã deploy vẫn chơi offline được, chỉ không 
 
 - Sửa theme, màu nền, layout và các nút tại `src/style.css`.
 - Sửa kích thước/góc/màu quân tại `src/model-config.js`.
-- Sửa hình dạng trong Blender: `npm run model:edit -- source` → mở scene, chỉnh, lưu → `npm run model:export -- source`.
+- Sửa hình dạng trong Blender: `npm run model:edit -- classic` → mở scene, chỉnh, lưu → `npm run model:export -- classic`.
 - [Hướng dẫn chi tiết cấu trúc model, Blender và export](assets/model/README.md).
 
 ## 📁 Cấu trúc
@@ -97,7 +97,6 @@ Thiếu Redis thì bản đã deploy vẫn chơi offline được, chỉ không 
 <details>
 <summary><b>🔧 Ghi chú kỹ thuật</b></summary>
 
-- **Mẫu mới:** dựa trên đường viền ngựa SVG và bảng màu gỗ/kem từ source `co-ca-ngua` do chủ dự án cung cấp. Khối 3D có cạnh bo và đế tròn, dựng bằng `assets/model/create_source_mesh.py`. Có thể chọn chính mẫu SVG trong mục Quân cờ. Không thay backend hay lấy file `.env` từ source.
 - **Đồ họa:** vẽ bằng WebGL, máy không hỗ trợ sẽ dùng bộ vẽ 3D bằng CPU.
 - **Online:** đồng bộ qua HTTP (khoảng 1,1 giây khi đang chơi), không dùng WebSocket.
 - **Công bằng:** xúc xắc, tự động xử lý lượt trống, bộ đếm bảo hiểm và nước đi hợp lệ đều do server tính. Lực tung chỉ ảnh hưởng hoạt ảnh. Luật bảo hiểm là điều kiện đặc biệt công khai; không lấy kết quả xúc xắc từ client.

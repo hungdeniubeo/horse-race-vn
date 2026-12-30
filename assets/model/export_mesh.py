@@ -1,12 +1,12 @@
 """Export the currently opened Blender scene as the game's packed WebGL mesh.
    Blender uses Z-up; the browser uses Y-up. Positive Blender X faces right.
-   Run through npm run model:export -- source [file.blend].
+   Run through npm run model:export -- classic [file.blend].
 """
 import bpy, sys, os, json, struct, base64, math
 from pathlib import Path
 
 def export_mesh(path, variant):
-    names = {'source':'SOURCE_MESH', 'classic':'CLASSIC_MESH', 'full':'HORSE_MESH'}
+    names = {'classic':'CLASSIC_MESH'}
     if variant not in names:
         raise ValueError('Unknown model variant: '+variant)
     deps = bpy.context.evaluated_depsgraph_get()
@@ -64,5 +64,5 @@ def export_mesh(path, variant):
 if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     if len(args) != 2:
-        raise ValueError('Expected output path and source|classic|full')
+        raise ValueError('Expected output path and classic')
     export_mesh(args[0],args[1])

@@ -8,13 +8,11 @@ import {decodeHorse} from '../src/webgl.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const models={
- source:{script:'create_source_mesh.py',blend:'source_mesh.blend',output:'source-mesh.js',key:'SOURCE_MESH'},
  classic:{script:'create_classic_mesh.py',blend:'classic_mesh.blend',output:'classic-mesh.js',key:'CLASSIC_MESH'},
- full:{script:'create_horse_mesh.py',blend:'horse_mesh.blend',output:'horse-mesh.js',key:'HORSE_MESH'},
 };
-const [action,variant='source',customPath]=process.argv.slice(2);
+const [action,variant='classic',customPath]=process.argv.slice(2);
 const model=models[variant];
-if(!model||!['edit','export'].includes(action))throw new Error('Use npm run model:edit -- source|classic|full or npm run model:export -- source|classic|full [file.blend]');
+if(!model||!['edit','export'].includes(action))throw new Error('Use npm run model:edit -- classic or npm run model:export -- classic [file.blend]');
 const folder=join(root,'assets','model'),work=join(folder,'workbench',variant),blend=join(work,model.blend);
 const blender=process.env.BLENDER_PATH||'blender';
 function run(args){

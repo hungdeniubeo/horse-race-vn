@@ -31,3 +31,17 @@ test('dice builds exactly one visible face per value, rolls to authoritative fac
   dice.show([4],1);assert.equal(root.children.length,1);assert.equal(pips(root.children[0]).length,4);
  }finally{Object.assign(globalThis,old);}
 });
+
+test('every numbered surface settles facing the viewer on either side of the tray',async()=>{
+ const {tossPose}=await import('../src/dice.js');
+ const {transformVec}=await import('../src/webgl.js');
+ const normals=[[0,0,1],[1,0,0],[0,1,0],[0,-1,0],[-1,0,0],[0,0,-1]];
+ for(const index of [0,1])for(const force of [0,.5,1]){
+  for(let n=1;n<=6;n++){
+   const pose=tossPose(n,index,1,force);
+   assert.ok(transformVec(pose.rotation,normals[n-1])[2]>.99);
+   assert.ok(Math.abs(pose.lift)<1e-6);
+   assert.ok(tossPose(n,index,.3,force).lift>.12);
+  }
+ }
+});

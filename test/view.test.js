@@ -77,3 +77,12 @@ test('the destination and all animated hop contacts agree for all client perspec
  }
  assert.deepEqual(motion,original);
 });
+
+test('turn card uses the full player name and compact style for lengthy names',async()=>{
+ const {turnTitle}=await import('../src/view.js');
+ assert.equal(turnTitle('Bạn').title,'Tới lượt bạn');
+ assert.equal(turnTitle('Nguyen Van A').title,'Tới lượt Nguyen Van A');
+ const name='Nguyễn Thị Minh Anh Phương';
+ assert.deepEqual(turnTitle(name),{title:'Tới lượt '+name,size:'long'});
+ assert.equal(turnTitle(name,true).title,name+' thắng!');
+});
