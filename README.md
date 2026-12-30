@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.8**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.9**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 
@@ -9,7 +9,7 @@
 
 - 🤖 Đấu với máy, hoặc nhiều người chơi chung một thiết bị
 - 🌐 Phòng online 2–4 người, vào bằng link hoặc mã phòng
-- 🎲 Xúc xắc và quân ngựa 3D, có hiệu ứng nhảy và đá ngựa
+- 🎲 Xúc xắc 2D một mặt và quân ngựa 3D, có hiệu ứng nhảy và đá ngựa
 - 🐴 Bốn kiểu quân: **Mẫu mới · 3D**, **Mẫu gốc · 2D**, **Truyền thống** và **Nguyên thân**
 
 ## 🚀 Chạy thử
@@ -47,13 +47,13 @@ Lỡ đóng trình duyệt? Mở lại link trên đúng trình duyệt đó đ�
 | Được tung thêm khi tung | Đôi hoặc 1 và 6 | 1 hoặc 6 |
 | Thắng khi ngựa đứng đủ ở bậc | 3, 4, 5, 6 | 5, 6 |
 
-- Ngựa đi số ô bằng **tổng xúc xắc**.
+- Ngựa đi số ô bằng **tổng xúc xắc**, trên đường chạy 56 ô gồm cả bốn ô góc sát trung tâm.
 - **Không được nhảy qua** ngựa khác, kể cả ngựa của mình.
 - Dừng đúng ô đối thủ thì **đá ngựa đó về chuồng** (không được thêm lượt).
 - Phải đến **đúng cửa chuồng**, tung dư thì không đi được.
 - Leo chuồng từng bậc: cần mặt **1** để lên bậc 1, mặt **2** để lên bậc 2, cứ thế đến 6.
 - Không có nước đi hợp lệ: hệ thống **tự động tung tiếp** nếu đủ điều kiện thêm lượt; nếu không, tự động chuyển sang người kế tiếp.
-- **Bảo hiểm ra quân:** mỗi người có bộ đếm riêng. Còn ngựa trong chuồng, sau 5 lần tung liên tiếp không đủ điều kiện ra quân, lần 6 được bảo đảm kết quả ra quân; chọn một ngựa trong chuồng rồi nhận thêm lượt tung. Nếu ô xuất phát bị quân mình chặn, quyền bảo hiểm được giữ đến khi có thể ra quân. Hết ngựa trong chuồng thì bộ đếm về 0; lần tung tự nhiên đạt điều kiện cũng đặt lại bộ đếm.
+- **Bảo hiểm ra quân:** chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi trong ván không có nước đi hợp lệ và còn ngựa trong chuồng. Mỗi người đếm riêng; sau 5 lần không có nước đi, lần 6 được bảo đảm kết quả ra quân nếu ô xuất phát hợp lệ. Chọn ngựa ra quân rồi nhận thêm lượt tung. Ngay khi ra quân thành công (tự nhiên hoặc bảo hiểm), quyền bảo hiểm hết hiệu lực suốt ván, kể cả khi bị đá về chuồng. Nếu ô xuất phát bị chặn, quyền bảo hiểm được giữ đến khi có thể ra quân. Ván lưu từ bản cũ giữ vị trí quân; tạo ván mới để dùng đầy đủ quy tắc bảo hiểm mới.
 - Sau khi tung, mọi ô đích hợp lệ phát sáng. Rê chuột hoặc focus vào ngựa để xem đường đi; có thể chọn ngựa hoặc ô đích nếu chỉ có một nước đi tới ô đó.
 
 ## 📦 Deploy Vercel

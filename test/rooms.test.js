@@ -46,7 +46,7 @@ test('online server automatically rerolls qualifying no-move dice and advances, 
 test('online mercy uses authoritative counter, release-only moves, and extra roll',async()=>{
  const faces=[2,3],c=ctx(()=>((faces.shift()||2)-1)/6+.01),{a,b,code}=await pair(c);
  await c.call('start',{},code,a.token);const raw=await c.store.get(code),old=raw.version;raw.version++;
- raw.game.players[0].releaseMisses=5;raw.game.players[0].horses[0]={zone:'track',progress:10};await c.store.update(raw,old);
+ raw.game.players[0].insuranceState='active';raw.game.players[0].releaseMisses=5;raw.game.players[0].horses[0]={zone:'track',progress:10};await c.store.update(raw,old);
  const ready=(await c.call('roll',{version:raw.version,dice:[6,6],mercyRelease:false},code,a.token)).room;
  assert.equal(ready.game.mercyRelease,true);assert.deepEqual(ready.game.dice,[2,2]);assert.equal(ready.events.at(-1).mercy,true);
  await assert.rejects(c.call('move',{version:ready.version,horse:0},code,a.token),{status:409});
@@ -62,7 +62,7 @@ test('player can rename during play but color stays locked',async()=>{
 });
 test('capture event has victim position and syncs to both members',async()=>{const c=ctx(),{a,b,code}=await pair(c);await c.call('start',{},code,a.token);
  const raw=await c.store.get(code);raw.game.phase='move';raw.game.dice=[2,3];
- raw.game.players[0].horses[0]={zone:'track',progress:24};raw.game.players[1].horses[0]={zone:'track',progress:3};
+ raw.game.players[0].horses[0]={zone:'track',progress:26};raw.game.players[1].horses[0]={zone:'track',progress:3};
  const current=raw.version;raw.version++;await c.store.update(raw,current);
  const next=(await c.call('move',{version:raw.version,horse:0},code,a.token)).room;
  assert.equal(next.game.players[1].horses[0].zone,'yard');assert.equal(next.events.at(-1).captures[0].color,2);
@@ -79,3 +79,18 @@ test('HTTP handler supports invite, auth, and invalid JSON',async()=>{const hand
  const publicGet=await handler(new Request(url+'?code='+a.room.code));assert.equal((await publicGet.json()).room.me,null);
  const authed=await handler(new Request(url+'?code='+a.room.code,{headers:{Authorization:'Bearer '+a.token}}));assert.equal((await authed.json()).room.me,a.room.me);
  const bad=await handler(new Request(url,{method:'POST',body:'broken'}));assert.equal(bad.status,400);});
+
+test('online first-roll insurance remains independent, server-owned, and never reactivates after release',async()=>{
+ const faces=[2,3,1,6,2,4,2,3],c=ctx(()=>((faces.shift()||2)-1)/6+.01),{a,b,code}=await pair(c);
+ let r=(await c.call('start',{},code,a.token)).room;
+ r=(await c.call('roll',{version:r.version},code,a.token)).room;
+ assert.deepEqual(r.game.players.map(p=>[p.insuranceState,p.releaseMisses]),[['active',1],['pending',0]]);
+ r=(await c.call('roll',{version:r.version,insuranceState:'active',releaseMisses:5},code,b.token)).room;
+ assert.equal(r.game.players[1].insuranceState,'done');assert.equal(r.game.mercyRelease,false);
+ r=(await c.call('move',{version:r.version,horse:0},code,b.token)).room;
+ r=(await c.call('roll',{version:r.version},code,b.token)).room;
+ r=(await c.call('move',{version:r.version,horse:0},code,b.token)).room;
+ r=(await c.call('roll',{version:r.version},code,a.token)).room;
+ assert.deepEqual(r.game.players.map(p=>[p.insuranceState,p.releaseMisses]),[['active',2],['done',0]]);
+ assert.deepEqual((await c.get(code,b.token)).room.game,r.game);
+});

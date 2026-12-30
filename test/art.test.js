@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {HORSE_MESH} from '../src/horse-mesh.js';
 import {CLASSIC_MESH} from '../src/classic-mesh.js';
 import {SOURCE_MESH} from '../src/source-mesh.js';
-import {decodeHorse,roundedCube,transformVec} from '../src/webgl.js';
+import {decodeHorse,roundedCube} from '../src/webgl.js';
 import {makeHorseArt,yawForStep,YARD_YAW,SOURCE_HORSE_PATH,profileYaw} from '../src/horse-art.js';
-import {DICE_FACE_NORMALS,faceRotation} from '../src/dice.js';
+import {dicePips} from '../src/dice.js';
 test('horse is actual indexed mesh, has normals and four sculpt material parts',()=>{
  const mesh=decodeHorse(HORSE_MESH),v=mesh.vertices,i=mesh.indices;
  assert.equal(v.length,HORSE_MESH.vertexCount*7);assert.equal(i.length,HORSE_MESH.indexCount);
@@ -30,8 +30,13 @@ test('horse hit target has color and no image data',()=>{
 test('horse turns to actual track movement direction',()=>{
  assert.equal(yawForStep([8,0],[8,1]),0);assert.equal(yawForStep([7,2],[8,2]),-Math.PI/2);assert.equal(yawForStep([2,5],[2,5]),YARD_YAW);
 });
-test('every dice result rotates its actual face normal toward the camera',()=>{
- for(let n=1;n<=6;n++){const v=transformVec(faceRotation(n),DICE_FACE_NORMALS[n]);assert.ok(Math.abs(v[0])<1e-6&&Math.abs(v[1])<1e-6&&Math.abs(v[2]-1)<1e-6, String(n));}
+test('each 2D face has exactly its number of pips and only the single pip is red',()=>{
+ for(let n=1;n<=6;n++){
+  const pips=dicePips(n);assert.equal(pips.length,9);
+  assert.equal(pips.filter(p=>p.on).length,n);
+  assert.equal(pips.filter(p=>p.on&&p.red).length,n===1?1:0);
+ }
+ assert.equal(dicePips(1)[4].red,true);
 });
 test('rounded dice geometry is watertight across all six faces after welding',()=>{
  const {vertices,indices}=roundedCube(10),map=new Map(),weld=[];

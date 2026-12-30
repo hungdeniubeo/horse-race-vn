@@ -318,3 +318,23 @@ button.move-target{pointer-events:auto;cursor:pointer}
 .motion-shock{border-width:1.5px;box-shadow:0 0 5px #efc35d;animation-duration:.38s}
 @media(max-width:480px){.dice{height:115px}.move-target{border-width:1px;border-radius:4px}.target-ring{border-width:1.5px}.path-dot{width:1.7%}.target-number{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.move-target,.capture-star{animation:none}.capture-star{opacity:1}}
+
+/* v0.9: top-down dice and a slightly wider board. No perspective faces. */
+.play-area{padding-inline:17px}
+.tile.gate{background:linear-gradient(145deg,var(--cell),oklch(.94 .025 85));border:1px solid oklch(.36 .08 40 / 22%)}
+.dice{height:132px;gap:24px;perspective:none}
+.die-stage{width:86px;height:86px;perspective:none;filter:none}
+.die-face{
+ width:76px;height:76px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);
+ align-items:center;justify-items:center;gap:4px;padding:12px;
+ border:1px solid #d1c6aa;border-radius:13px;
+ background:linear-gradient(145deg,#fffef8,#f3eddf);
+ box-shadow:inset 0 0 0 2px #fffaf0,inset 0 -2px 3px #bfb19755,0 5px 10px #24150f60;
+}
+.die-pip{width:12px;height:12px;border-radius:50%;background:#28211d;opacity:0;box-shadow:inset 0 1px 2px #0d0909b0,0 1px 0 #fff9}
+.die-pip.on{opacity:1}
+.die-pip.red{width:18px;height:18px;background:#c93c3d;box-shadow:inset 0 1px 3px #7c1b26a0,0 1px 0 #fff9}
+.die-stage.blank .die-face{opacity:.65}
+.player-info .player-insurance{display:block;color:#885728;font-weight:700;font-size:10px}
+@media(max-width:850px){.play-area{padding-inline:9px}}
+@media(max-width:480px){.dice{height:115px;gap:18px}.die-stage{width:76px;height:76px}.die-face{width:67px;height:67px;padding:10px;gap:3px}.die-pip{width:10px;height:10px}.die-pip.red{width:16px;height:16px}}

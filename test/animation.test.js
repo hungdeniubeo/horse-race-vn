@@ -23,7 +23,7 @@ test('animation presents one distinct hop per square and removes the moving ghos
  for(let i=0;i<path.length;i++){const land=calls[0].frames.find(f=>f.offset===i/4);assert.equal(land.left,((path[i].position[1]+.5)/15*100)+'%');assert.equal(land.top,((path[i].position[0]+.5)/15*100)+'%');assert.match(land.transform,/translateY\(0px\)/);}assert.equal(board.children.length,0);
 });
 test('capture animation performs all hops before impact and returns victim afterward',async()=>{
- const {board,calls}=mockBoard(),s=newGame([{name:'A',color:0},{name:'B',color:2}]);s.phase='move';s.dice=[2,3];s.players[0].horses[0]={zone:'track',progress:24};s.players[1].horses[0]={zone:'track',progress:3};
+ const {board,calls}=mockBoard(),s=newGame([{name:'A',color:0},{name:'B',color:2}]);s.phase='move';s.dice=[2,3];s.players[0].horses[0]={zone:'track',progress:26};s.players[1].horses[0]={zone:'track',progress:3};
  const move=legalMoves(s)[0],motion=describeMove(s,move,applyMove(s,move)),controller=new AbortController();
  await playMotion(board,motion,controller.signal);
  assert.deepEqual(calls.map(c=>c.duration),[5*175,220,520]);assert.equal(calls[1].element,board);
@@ -32,13 +32,13 @@ test('capture animation performs all hops before impact and returns victim after
 });
 
 test('continuous hop timeline lands at each real square and arcs up between them',()=>{
- const path=[[8,0],[8,1],[8,2],[9,3],[10,3]].map(frame),timeline=hopTimeline({kind:'track',color:0,path},42);
+ const path=[[8,4],[8,5],[8,6],[9,6],[10,6]].map(frame),timeline=hopTimeline({kind:'track',color:0,path},42);
  assert.equal(timeline.duration,700);assert.equal(timeline.frames.length,33);
  for(let i=0;i<=4;i++){const pose=hopPose(timeline,i/4);assert.ok(Math.abs(pose.lift)<1e-8);assert.ok(Math.abs(pose.tilt)<1e-8);}
  for(let i=0;i<4;i++)assert.ok(hopPose(timeline,(i+.5)/4).lift>12);
 });
 test('3D facing blends across a corner and settles at the resting yaw',()=>{
- const path=[[8,4],[8,5],[9,6],[10,6]].map(frame),timeline=hopTimeline({kind:'track',color:0,path},45);
+ const path=[[8,5],[8,6],[9,6],[10,6]].map(frame),timeline=hopTimeline({kind:'track',color:0,path},45);
  for(const contact of [1/3,2/3]){
   const a=hopPose(timeline,contact-.0001),b=hopPose(timeline,contact+.0001);
   assert.ok(Math.abs(angleDelta(a.yaw,b.yaw))<.01);

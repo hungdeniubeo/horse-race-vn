@@ -1,4 +1,4 @@
-import {COLORS,TRACK,LANE,position} from './board.js';
+import {COLORS,TRACK,LANE,position,SEGMENT_LENGTH} from './board.js';
 import {newGame,legalMoves,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
@@ -33,11 +33,11 @@ function buildBoard(){
   const dots=make('div','yard-circles',yard);for(let j=0;j<4;j++)make('span','',dots);
  });
  TRACK.forEach((pos,i)=>{
-   const gate=i%13===12;
-   const cell=make('div','tile'+(i%13===0?' start':gate?' gate':''),board,i%13===0?['➜','⬆','⬅','⬇'][Math.floor(i/13)]:gate?'◆':'');place(cell,...pos);css(cell,COLORS[Math.floor(i/13)]);
-   if(i%13===0)cell.title='Ô xuất chuồng '+COLORS[Math.floor(i/13)].name;
+   const team=Math.floor(i/SEGMENT_LENGTH),start=i%SEGMENT_LENGTH===0,gate=i%SEGMENT_LENGTH===SEGMENT_LENGTH-1;
+   const cell=make('div','tile'+(start?' start':gate?' gate':''),board,start?['➜','⬆','⬅','⬇'][team]:'');place(cell,...pos);css(cell,COLORS[team]);
+   if(start)cell.title='Ô xuất chuồng '+COLORS[team].name;
+   if(gate)cell.title='Cửa chuồng '+COLORS[(team+1)%COLORS.length].name;
  });
- for(const [r,c] of [[6,6],[6,8],[8,6],[8,8]])place(make('div','tile center-corner',board),r,c);
  const center=make('div','center',board);center.setAttribute('aria-hidden','true');place(center,7,7);
  LANE.forEach((lane,i)=>lane.forEach((pos,j)=>{const cell=make('div','tile lane',board,String(j+1));place(cell,...pos);css(cell,COLORS[i]);}));
  attachHorseBoard(board);
@@ -119,7 +119,7 @@ function render(){
  const action=$('action');action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(currentJob?.type==='move'?'Đang di chuyển…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':'Chọn ngựa trên bàn';
  action.disabled=busy||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
  $('powerArea').hidden=!(state.phase==='roll'&&mine&&!busy);
- const showMercy=!over&&p.horses.some(h=>h.zone==='yard');
+ const showMercy=!over&&p.insuranceState==='active'&&p.horses.some(h=>h.zone==='yard');
  const mercy=$('mercyStatus');
  mercy.hidden=!showMercy;
  mercy.textContent=showMercy?(state.mercyRelease&&state.turn===p.id&&!busy?'Bảo hiểm ra quân đã kích hoạt':(p.releaseMisses||0)>=MERCY_MISSES?(releaseAvailable(state,p)?'Bảo hiểm sẵn sàng · lần tung kế tiếp':'Ô xuất quân đang bị chặn · giữ bảo hiểm'):'Bảo hiểm ra quân: '+(p.releaseMisses||0)+'/'+MERCY_MISSES):'';
@@ -128,6 +128,7 @@ function render(){
    const row=make('div','player-card'+(pl.id===p.id?' active':''),$('players'));css(row,COLORS[pl.color]);
    make('div','avatar',row).append(makeHorseArt(pl.color));const info=make('div','player-info',row);make('strong','',info,pl.name+(room&&pl.memberId===room.me?' (Bạn)':''));
    const home=pl.horses.filter(h=>h.zone==='home').length;make('small','',info,(pl.bot?'Máy':'Người chơi')+' · '+home+'/'+state.rules.horses+' về chuồng');
+   if(pl.insuranceState==='active')make('small','player-insurance',info,'Bảo hiểm '+pl.releaseMisses+'/'+MERCY_MISSES);
    const prog=make('div','progress',row);for(let i=0;i<state.rules.horses;i++)make('span',i<home?'done':'',prog);
  });
  $('log').replaceChildren();state.log.forEach(s=>make('p','',$('log'),s));
@@ -210,7 +211,7 @@ function openSetup(){clearTimeout(timer);$('setup').showModal();$('preset').valu
 $('count').onchange=seats;$('new').onclick=()=>{if(room){if(confirm('Rời chế độ online và trở về chơi trên máy?'))leave();}else openSetup();};$('closeSetup').onclick=()=>$('setup').close();
 $('setup').addEventListener('close',render);
 $('setupForm').onsubmit=e=>{e.preventDefault();clearTimeout(timer);stopAnimations();preset=$('preset').value;const config=[...$('seatSettings').children].map(row=>({color:Number(row.dataset.color),name:row.querySelector('input').value.trim()||COLORS[Number(row.dataset.color)].name,bot:row.querySelector('select').value==='bot',level:$('difficulty').value}));state=newGame(config,preset);buildBoard();$('setup').close();render();};
-$('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Ra quân khi tung đôi hoặc cặp 1 và 6.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt.':'Không có lượt thêm.','Bảo hiểm ra quân: còn ngựa trong chuồng và 5 lần liên tiếp không tung được điều kiện ra quân, lần thứ 6 được bảo đảm ra quân nếu ô xuất phát hợp lệ, sau đó tung tiếp.','Đi theo tổng số nút, ngược chiều kim đồng hồ.',r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.','Phải dừng đúng cửa chuồng. Lên các bậc theo thứ tự, cần mặt xúc xắc tương ứng.','Thắng khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};
+$('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Ra quân khi tung đôi hoặc cặp 1 và 6.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt.':'Không có lượt thêm.','Bảo hiểm ra quân chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi không có nước đi hợp lệ. Sau 5 lần không có nước đi, lần thứ 6 được bảo đảm ra quân nếu ô xuất phát hợp lệ, rồi tung tiếp. Ra quân thành công thì hết bảo hiểm suốt ván.','Đi theo tổng số nút, ngược chiều kim đồng hồ. Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.','Phải dừng đúng cửa chuồng. Lên các bậc theo thứ tự, cần mặt xúc xắc tương ứng.','Thắng khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};
 $('closeRules').onclick=()=>$('rulesDialog').close();$('rulesDialog').addEventListener('close',render);
 
 // Online rooms
