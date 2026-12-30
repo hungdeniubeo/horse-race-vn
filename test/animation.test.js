@@ -26,7 +26,7 @@ test('capture animation performs all hops before impact and returns victim after
  const {board,calls}=mockBoard(),s=newGame([{name:'A',color:0},{name:'B',color:2}]);s.phase='move';s.dice=[2,3];s.players[0].horses[0]={zone:'track',progress:26};s.players[1].horses[0]={zone:'track',progress:3};
  const move=legalMoves(s)[0],motion=describeMove(s,move,applyMove(s,move)),controller=new AbortController();
  await playMotion(board,motion,controller.signal);
- assert.deepEqual(calls.map(c=>c.duration),[5*175,220,240,680]);assert.equal(calls[1].element,board);
+ assert.deepEqual(calls.map(c=>c.duration),[5*175,185,310,680,170]);assert.equal(calls[1].element,board);
  assert.equal(calls[3].frames.at(-1).left,((motion.captures[0].to.position[1]+.5)/15*100)+'%');
  assert.equal(board.dataset.lastCaptureId,'local');assert.equal(board.dataset.lastCaptureLanded,'local');assert.equal(board.dataset.lastCaptureSound,'locked');assert.ok(board.children.some(e=>e.className==='capture-home'));
  controller.abort();assert.equal(board.children.length,0);
@@ -80,12 +80,12 @@ test('double capture contacts, audio and returns follow each landing in every pe
    const turns=perspectiveTurns(color),{board,calls}=mockBoard(),controller=new AbortController();
    tones.length=0;
    await playMotion(board,motion,controller.signal,turns,{id:42});
-   assert.deepEqual(calls.map(c=>c.duration),[175,220,240,680,175,220,240,680]);
+   assert.deepEqual(calls.map(c=>c.duration),[175,185,310,680,170,175,185,310,680,170]);
    const impacts=board.children.filter(e=>e.className==='motion-impact');
    assert.equal(impacts.length,2);
    for(const [i,victim] of motion.captures.entries()){
     const [r,c]=viewPosition(victim.from.position,turns),[yr,yc]=viewPosition(victim.to.position,turns);
-    const hop=calls[4*i].frames.at(-1),retreat=calls[4*i+3].frames.at(-1);
+    const hop=calls[5*i].frames.at(-1),retreat=calls[5*i+3].frames.at(-1);
     assert.deepEqual([impacts[i].style.top,impacts[i].style.left],[pct(r),pct(c)]);
     assert.deepEqual([hop.top,hop.left],[pct(r),pct(c)]);
     assert.deepEqual([retreat.top,retreat.left],[pct(yr),pct(yc)]);
@@ -95,4 +95,14 @@ test('double capture contacts, audio and returns follow each landing in every pe
    controller.abort();assert.equal(board.children.length,0);
   }
  }finally{delete globalThis.window;}
+});
+
+test('aborting a scheduled online kick removes its warning and all pieces without an impact',async()=>{
+ const {kickExample}=await import('../src/kick-demo.js');
+ const {board,calls}=mockBoard(),controller=new AbortController();
+ const job=playMotion(board,kickExample(true).motion,controller.signal,2,{startAt:Date.now()+1100});
+ assert.ok(board.children.some(el=>el.className==='kick-warning'));
+ controller.abort();await job;
+ assert.equal(calls.length,0);assert.equal(board.children.length,0);
+ assert.equal(board.dataset.lastCaptureId,undefined);
 });

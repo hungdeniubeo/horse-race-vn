@@ -10,6 +10,9 @@ import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
 import {describeMove,previewMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
 import {playMotion,turnEffect,winEffect} from './animation.js';
 import {makeHorseArt,attachHorseBoard,restYaw} from './horse-art.js';
+import {kickExample} from './kick-demo.js';
+const params=new URL(location.href).searchParams;
+const demo=params.get('demo')==='kick'&&!params.has('room');
 const $=id=>document.getElementById(id);
 let pieceStyle='source';
 try{const preferred=localStorage.getItem('horse-piece-style-v2');if(['source','svg','classic','full'].includes(preferred))pieceStyle=preferred;}catch{}
@@ -23,7 +26,7 @@ let frontPoll=null;
 let playError='',room=null,frontRoom=null,frontColor=DEFAULT_COLOR,frontPicked=false,lobbyColor=DEFAULT_COLOR,lobbyIdentity='',pollTimer=null,epoch=0,frontRequest=0,boardSignature='';
 const client=new OnlineClient(),diceDisplay=new DiceDisplay($('dice'));
 let animationId=0,animationQueue=[],currentJob=null,animationAbort=null,lastTurn=null,lastWin=false;
-const save=()=>{if(room)return;try{localStorage.setItem('horse-race-vn-v1',JSON.stringify({state,preset}));}catch{}};
+const save=()=>{if(room||demo)return;try{localStorage.setItem('horse-race-vn-v1',JSON.stringify({state,preset}));}catch{}};
 const css=(el,c)=>{el.style.setProperty('--team',c.hex);el.style.setProperty('--soft',c.soft);};
 function place(el,r,c){el.style.top=(r/15*100)+'%';el.style.left=(c/15*100)+'%';}
 const turnsForView=()=>perspectiveTurns(viewerColor(state,room));
@@ -51,7 +54,7 @@ function buildBoard(){
  attachHorseBoard(board);
 }
 function myTurn(){return room?room.status==='playing'&&state.players[state.turn].memberId===room.me:!state.players[state.turn].bot;}
-function canAct(){return myTurn()&&!busy&&!pending;}
+function canAct(){return !demo&&myTurn()&&!busy&&!pending;}
 // Show every legal destination, and the full path for a focused/hovered
 // horse (or the only possible path). Uses the same validated move as execution.
 let previewHorse=null,selectedHorse=null;
@@ -105,6 +108,7 @@ function renderPreviews(){
  for(const {preview,moves:options} of groups.values()){
    const single=options.length===1,marker=make(single?'button':'span','move-preview move-target'+(focused&&options.some(m=>m.horse===focused.horse)?' focused':''),board);
    css(marker,COLORS[p.color]);placeAtCenter(marker,preview.to.position,turns);
+   if(options.some(m=>m.capture.length))marker.classList.add('capture-target');
    const mark=make('span','target-ring',marker);mark.setAttribute('aria-hidden','true');
    if(single){marker.type='button';marker.setAttribute('aria-label','Ngựa '+(options[0].horse+1)+' · '+moveLabel(options[0]));marker.onclick=()=>chooseMove(options[0]);}
    else marker.setAttribute('aria-hidden','true');
@@ -141,6 +145,14 @@ function localMove(move){
  if(after===before)return;
  const motion=describeMove(before,move,after);state=after;enqueue([{type:'move',motion}]);
 }
+function moveMessage(motion){
+ if(!motion.captures.length)return 'Ngựa đang di chuyển…';
+ const player=id=>state.players[id];
+ const isMe=id=>room?player(id).memberId===room.me:!player(id).bot&&player(id).name==='Bạn';
+ const actor=isMe(motion.player)?'Bạn':player(motion.player).name;
+ const names=motion.captures.map(c=>isMe(c.player)?'bạn':player(c.player).name);
+ return (names.length>1?'Đá đôi! ':'')+actor+' đá ngựa của '+names.join(' và ')+' về chuồng!';
+}
 function render(){
  clearTimeout(timer);save();
  if(boardSignature!==signature())buildBoard();
@@ -154,7 +166,7 @@ function render(){
  $('modeLabel').textContent=(room?'Online · ':'')+state.rules.dice+' xúc xắc · '+state.rules.horses+' ngựa';
  const resolving=currentJob?.type==='roll'&&currentJob.revealed;
  const rollMessage=resolving?(currentJob.outcome==='reroll'?'Không có nước đi · tự động tung tiếp…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.mercy?'Bảo hiểm ra quân · chọn ngựa trong chuồng.':''):'';
- $('hint').textContent=playError||(over?'Ván đấu đã kết thúc.':busy?(currentJob?.type==='move'?'Ngựa đang di chuyển…':rollMessage||'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.mercyRelease?'Bảo hiểm ra quân! Chọn ngựa trong chuồng, sau đó được tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
+ $('hint').textContent=playError||(over?'Ván đấu đã kết thúc.':busy?(currentJob?.type==='move'?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.mercyRelease?'Bảo hiểm ra quân! Chọn ngựa trong chuồng, sau đó được tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
  const action=$('action');action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(currentJob?.type==='move'?'Đang di chuyển…':resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':'Chọn ngựa trên bàn';
  action.disabled=busy||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
  $('powerArea').hidden=!(state.phase==='roll'&&mine&&!busy);
@@ -405,4 +417,36 @@ async function restore(){
  }
  showFront(code);
 }
-buildBoard();render();restore();
+function setupKickDemo(){
+ document.body.classList.add('kick-demo');
+ document.querySelector('.board-head .eyebrow').textContent='CHƠI THỬ · ĐÔI 2';
+ document.querySelector('h1').textContent='Đá ngựa';
+ $('round').hidden=$('new').hidden=true;
+ $('onlineButton').textContent='Vào chơi';
+ $('onlineButton').onclick=()=>location.assign('./');
+ const controls=document.querySelector('.board-foot');
+ controls.replaceChildren();
+ const single=make('button','outline',controls,'Đá một quân');
+ const double=make('button','primary',controls,'Đá đôi');
+ const caption=make('p','demo-caption',controls,'Chọn đi 2 hoặc 4 ô để xem ngựa đỏ ra đòn.');
+ caption.setAttribute('role','status');
+ state=kickExample(false).before;
+ buildBoard();renderHorses();
+ const play=async both=>{
+  if(busy)return;
+  unlockSound();busy=single.disabled=double.disabled=true;
+  const {before,after,motion}=kickExample(both);
+  const controller=new AbortController();
+  state=before;currentJob={type:'move',motion};renderHorses();
+  caption.textContent=both?'Đỏ đi 4 ô, đá xanh dương rồi đá vàng!':'Đỏ đi 2 ô, đá xanh dương!';
+  try{
+   await playMotion($('board'),motion,controller.signal,turnsForView(),{startAt:Date.now()+420});
+  }finally{
+   state=after;currentJob=null;renderHorses();
+   busy=single.disabled=double.disabled=false;
+  }
+ };
+ single.onclick=()=>play(false);double.onclick=()=>play(true);
+}
+if(demo)setupKickDemo();
+else{buildBoard();render();restore();}

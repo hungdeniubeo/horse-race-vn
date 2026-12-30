@@ -1,12 +1,13 @@
 // DOM hit targets are independent of the graphics layer; the board paints
 // the actual indexed equine mesh using one transparent WebGL canvas.
 import {GLScene,decodeHorse,mul,rx,ry,rz,radians,transformVec} from './webgl.js';
+import {flightPose} from './kick-motion.js';
 import {HORSE_MESH} from './horse-mesh.js';
 import {CLASSIC_MESH} from './classic-mesh.js';
 import {SOURCE_MESH} from './source-mesh.js';
 import {COLORS} from './board.js';
 import {PIECE_LAYOUT,MODEL_STYLES,HORSE_COLORS} from './model-config.js';
-import {YARD_YAW,hopPose,angleDelta} from './hop-motion.js';
+import {YARD_YAW,hopPose} from './hop-motion.js';
 export {YARD_YAW,yawForStep,restYaw} from './hop-motion.js';
 export {HORSE_COLORS} from './model-config.js';
 // The supplied Board.tsx silhouette also serves as an accessible 2D fallback
@@ -81,7 +82,11 @@ export function attachHorseBoard(board){
    if(token.classList.contains('motion-ghost')){
     const a=token.getAnimations?.()[0];
     const p=a?.effect?.getComputedTiming()?.progress??0;
-    if(token.captureYaw){const {from,to}=token.captureYaw;const ease=p*p*(3-2*p);yaw=from+angleDelta(from,to)*ease+p*Math.PI*2;tilt=Math.sin(p*Math.PI)*.48;lift=Math.sin(p*Math.PI)*35;yardWeight=p;}
+    if(token.flight){({yaw,tilt,lift,yardWeight}=flightPose(token.flight,p));}
+    else if(token.recoil){
+     tilt=token.recoil.direction*.34*Math.sin(2*Math.PI*p)*(1-p);
+     lift=token.recoil.height*Math.sin(Math.PI*Math.max(0,(p-.18)/.82));
+    }
     else if(token.hopTimeline){({yaw,tilt,lift}=hopPose(token.hopTimeline,p));if(token.hopTimeline.release)yardWeight=1-p;}
    }
    const size=Math.min(box.width,box.height),scale=size*(settings.scale+(settings.yardScale-settings.scale)*yardWeight);

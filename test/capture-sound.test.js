@@ -19,3 +19,16 @@ test('sound unlock, four contact events, four landing sounds, and mute preferenc
  assert.equal(toggleSound(),false);assert.equal(soundStatus(),'muted');assert.equal(captureSound(),false);assert.equal(captureLandingSound(),false);assert.equal(starts.length,24);
  assert.equal(toggleSound(),true);delete globalThis.window;
 });
+
+test('double hit has a distinct accent and muting or aborting stops scheduled sounds',()=>{
+ const controller=new AbortController(),before=starts.length;
+ captureSound(true,controller.signal);
+ assert.equal(starts.length-before,5);
+ const scheduled=stops.length;
+ controller.abort();assert.equal(stops.length-scheduled,5);
+ assert.equal(captureSound(true,controller.signal),false);
+ captureLandingSound(true);
+ const landing=stops.length;
+ toggleSound();assert.ok(stops.length>=landing+2);
+ toggleSound();
+});

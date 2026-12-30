@@ -224,47 +224,107 @@ button.move-target { z-index: 30; pointer-events: auto; cursor: pointer; }
 @keyframes target-pulse { 50% { box-shadow: inset 0 0 0 1px #fffdf0, 0 0 0 3px #e9bc5448, 0 0 12px #efb33070; } }
 .horse.motion-ghost { z-index: 50; transition: none; animation: none; will-change: left, top, transform, width; }
 .horse.motion-hidden { visibility: hidden; }
-.motion-impact, .capture-home { position: absolute; z-index: 55; width: 7%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; display: grid; place-items: center; }
-.motion-shock { position: absolute; inset: 4%; border: 2px solid #ffdd75; border-radius: 50%; box-shadow: 0 0 7px #efc35d, inset 0 0 5px #f6bf68; animation: motion-shock .45s ease-out forwards; }
-@keyframes motion-shock { from { transform: scale(.55); opacity: 1; } to { transform: scale(2.65); opacity: 0; } }
-.capture-flash { position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, #fffbe9e5 0%, #ffdf7d9c 40%, transparent 72%); animation: capture-flash .32s ease-out forwards; }
-@keyframes capture-flash { from { transform: scale(.6); opacity: .95; } to { transform: scale(2.1); opacity: 0; } }
-.capture-star {
-  position: absolute; left: 50%; top: 50%; font-size: clamp(10px, 1.5vw, 15px); color: #ffd76b;
-  text-shadow: 0 1px 0 #9b5627, 0 0 4px #f8b63e; opacity: 0;
-  animation: capture-star-out .64s cubic-bezier(.12,.7,.32,1) var(--star-delay) forwards;
+/* Effects scale with cells, independent of the viewer's board rotation. */
+.motion-impact, .capture-home, .kick-warning {
+ position: absolute; z-index: 55; width: calc(100% / 15); aspect-ratio: 1;
+ transform: translate(-50%, -50%); pointer-events: none; display: grid; place-items: center;
 }
-.capture-star:nth-of-type(2n) { color: #fff8d6; }
-@keyframes capture-star-out {
-  0% { transform: translate(-50%, -50%) scale(.22); opacity: 0; }
-  16% { opacity: 1; }
-  40% { opacity: 1; }
-  100% { transform: translate(calc(-50% + var(--sx)*clamp(20px,3vw,36px)), calc(-50% + var(--sy)*clamp(20px,3vw,36px))) rotate(var(--spin)) scale(.45); opacity: 0; }
+.kick-warning i {
+ position:absolute; inset:54% -12% -8%; border-radius:50%; border:2px dashed #fff8c3;
+ box-shadow:0 0 0 2px #ba3c18,0 0 10px #ff7129; animation:warning-pulse .43s ease-in-out infinite alternate;
+}
+.kick-warning b {
+ position:absolute; display:grid; place-items:center; width:51%; height:58%; color:white; background:#d53424;
+ border:1.5px solid #fff3c3; border-radius:60% 60% 55% 16%; box-shadow:0 2px 0 #822517;
+ font:1000 clamp(10px,1.4vw,18px)/1 system-ui; transform:translate(var(--warn-x),var(--warn-y)) rotate(13deg);
+ animation:warn-bob .32s ease-in-out infinite alternate;
+}
+@keyframes warning-pulse { to { transform:scale(.78); opacity:.6 } }
+@keyframes warn-bob { to { translate:0 -12%; rotate:-10deg } }
+.kick-burst, .motion-shock {
+ position:absolute; width:100%; height:100%; overflow:visible; animation:kick-burst .31s ease-out forwards;
+}
+.kick-burst { filter:drop-shadow(0 1px 0 #fffbe3); }
+.combo .kick-burst { width:130%; height:130%; }
+.motion-shock { border-radius:50%; border:2px solid #fff9dd; box-shadow:0 0 4px #f29523; animation:shock .4s ease-out forwards; }
+@keyframes kick-burst {
+ 0% { transform:scale(.36) rotate(-15deg) }
+ 26% { transform:scale(1.68) rotate(4deg) }
+ 48% { opacity:1 }
+ to { transform:scale(1.89) rotate(12deg); opacity:0 }
+}
+@keyframes shock { from { transform:scale(.48) } to { transform:scale(2.5); opacity:0 } }
+.capture-star {
+ position:absolute; left:50%; top:50%; width:33%; aspect-ratio:1; opacity:0;
+ filter:drop-shadow(0 1px 0 #6d320c) drop-shadow(0 0 2px #ffd34b);
+ animation:kick-stars .55s cubic-bezier(.16,.75,.44,1) var(--delay) forwards;
+}
+.capture-star::before { content:""; display:block; width:100%; height:100%; background:#ffdb45; clip-path:polygon(50% 0,65% 33%,100% 40%,74% 65%,80% 100%,50% 82%,17% 98%,25% 64%,0 38%,35% 33%); }
+.capture-star:nth-child(odd)::before { background:#fffbe1; scale:.76; }
+@keyframes kick-stars {
+ 0% { transform:translate(-50%,-50%) scale(.35) }
+ 12%,55% { opacity:1 }
+ 50% { transform:translate(calc(-50% + var(--sx)*315%),calc(-100% + var(--sy)*300%)) rotate(var(--spin)) }
+ to { opacity:0; transform:translate(calc(-50% + var(--sx)*405%),calc(5% + var(--sy)*400%)) rotate(calc(var(--spin)*2)) scale(.26) }
 }
 .capture-pop {
-  position: absolute; bottom: 50%; left: 50%; white-space: nowrap;
-  font: 900 clamp(11px, 1.6vw, 18px)/1 system-ui, sans-serif; letter-spacing: -.04em; color: #fff7dc;
-  -webkit-text-stroke: .7px #673e20; text-shadow: 0 2px 0 #784624, 0 2px 5px #754c3250;
-  background: color-mix(in srgb, var(--impact-team) 85%, #57321c); border: 1.5px solid #ffdf8a; border-radius: 8px; padding: 3px 5px;
-  transform: translate(-50%, -16%) scale(.25); opacity: 0; animation: capture-pop .82s cubic-bezier(.19,.85,.32,1) forwards;
+ position:absolute; left:calc(50% + var(--pop-x)); top:calc(50% + var(--pop-y)); white-space:nowrap;
+ font:italic 1000 clamp(13px,2vw,24px)/1.28 system-ui,sans-serif; letter-spacing:-.045em;
+ color:#fff3ac; -webkit-text-stroke:.155em #4c241b; paint-order:stroke fill;
+ filter:drop-shadow(0 .095em 0 var(--impact-team)) drop-shadow(0 1px 0 #fff2d1);
+ animation:kick-pop .81s ease-out both;
 }
-@keyframes capture-pop {
-  0% { transform: translate(-50%, -12%) scale(.25) rotate(-12deg); opacity: 0; }
-  20% { transform: translate(-50%, -80%) scale(1.06) rotate(-5deg); opacity: 1; }
-  45% { transform: translate(-50%, -110%) scale(.98) rotate(3deg); opacity: 1; }
-  72% { opacity: 1; }
-  100% { transform: translate(-50%, -162%) scale(.72); opacity: 0; }
+.combo .capture-pop { color:#ffde39; filter:drop-shadow(0 .105em 0 #e03918) drop-shadow(0 1px 0 #fff2d1); }
+@keyframes kick-pop {
+ from { transform:translate(-50%,-40%) rotate(-17deg) scale(.24); opacity:0 }
+ 18% { transform:translate(-50%,-50%) rotate(-9deg) scale(1.21); opacity:1 }
+ 33% { transform:translate(-50%,-50%) rotate(-5deg) scale(.95) }
+ 70% { transform:translate(-50%,-55%) rotate(-7deg); opacity:1 }
+ to { transform:translate(-50%,-90%) rotate(-4deg) scale(.8); opacity:0 }
 }
-.capture-home { z-index: 52; width: 9%; }
-.capture-home span { position: absolute; inset: 46% 10% 9%; border-radius: 50%; border: 1.5px solid color-mix(in srgb,var(--impact-team) 48%,#ffe5a4); animation: capture-home-ring .48s ease-out forwards; }
-.capture-home i { position: absolute; left: 50%; top: 64%; width: 7px; height: 7px; border-radius: 50%; background: #fff1bf; box-shadow: 0 0 2px #dfb566; animation: capture-dust .42s ease-out forwards; --dust-x: -22px; }
-.capture-home i:nth-child(2) { --dust-x: 20px; animation-delay: .02s; }
-.capture-home i:nth-child(3) { --dust-x: 0px; animation-delay: .05s; }
-@keyframes capture-home-ring { from { transform: scale(.7); opacity: .9; } to { transform: scale(1.8); opacity: 0; } }
-@keyframes capture-dust { from { transform: translate(-50%,-50%) scale(.5); opacity: .9; } to { transform: translate(calc(-50% + var(--dust-x)),-18px) scale(.15); opacity: 0; } }
+.kick-trail { position:absolute; inset:0; pointer-events:none; z-index:2; overflow:hidden; }
+.kick-trail svg { width:100%; height:100%; }
+.kick-trail path { stroke:var(--trail-team); stroke-width:14; stroke-linecap:round; stroke-dasharray:18 110; animation:kick-trail var(--flight-ms) linear both; }
+.kick-trail path+path { stroke:#fff5c1; stroke-width:5; stroke-dasharray:12 110; }
+@keyframes kick-trail {
+ 0%,6.5% { stroke-dashoffset:20; opacity:0 }
+ 20%,69% { opacity:.68 }
+ to { stroke-dashoffset:-86; opacity:0 }
+}
+.board:not(.webgl-ready) .capture-spin > .horse-art { animation:kick-spin var(--flight-ms) ease-in-out; }
+@keyframes kick-spin { to { rotate:1turn } }
+.capture-home { z-index:52; width:9%; }
+.capture-home span { position:absolute; inset:46% 10% 9%; border-radius:50%; border:2px solid color-mix(in srgb,var(--impact-team) 42%,#ffe5a4); animation:home-ring .4s ease-out forwards; }
+.capture-home i { position:absolute; left:50%; top:69%; width:17%; height:14%; border-radius:50%; background:#fff6d7; box-shadow:0 0 2px #dfb566; animation:capture-dust .39s ease-out forwards; --dust-x:-320%; }
+.capture-home i:nth-child(2) { --dust-x:260%; animation-delay:.02s }
+.capture-home i:nth-child(3) { --dust-x:110%; animation-delay:.06s }
+@keyframes home-ring { from { transform:scale(.7); opacity:.9 } to { transform:scale(1.8); opacity:0 } }
+@keyframes capture-dust { from { transform:translate(-50%,-50%) scale(.5) } to { transform:translate(var(--dust-x),-210%) scale(1.4); opacity:0 } }
+.capture-home b { position:absolute; top:-28%; color:#ffcf33; text-shadow:0 1px 1px #653717,0 0 4px #fff9da; font-size:clamp(10px,1.4vw,16px); animation:seeing-stars .64s linear both; }
+.capture-home b:nth-last-child(2) { animation-delay:.07s; color:#ffec71; }
+.capture-home b:last-child { animation-delay:.14s; }
+@keyframes seeing-stars {
+ from { transform:translate(-170%,0) scale(.3); opacity:0 }
+ 20% { transform:translate(-80%,-27%); opacity:1 }
+ 40% { transform:translate(120%,-20%) scale(.87) }
+ 60% { transform:translate(154%,2%); opacity:1 }
+ 80% { transform:translate(23%,26%) scale(1.1) }
+ to { transform:translate(-136%,0) scale(.26); opacity:0 }
+}
 .motion-confetti { position: absolute; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
 .motion-confetti i { position: absolute; top: -5%; width: 8px; height: 12px; border-radius: 2px; animation: confetti-down 1.45s ease-in forwards; }
 @keyframes confetti-down { to { top: 105%; transform: translateX(var(--dx)) rotate(540deg); opacity: .2; } }
+
+/* Capture choices frame the opponent without covering its face. */
+.move-target.capture-target { border-color:#d94828; background:transparent; }
+.capture-target .target-ring { width:100%; height:100%; border:2px dashed #ffec9c; background:none; box-shadow:none; border-radius:6px; }
+.demo-link { color:var(--ink); font-size:14px; font-weight:800; text-underline-offset:3px; }
+.kick-demo .top,.kick-demo main { max-width:min(785px, calc(100svh - 195px)); min-width:min(100%,440px); }
+.kick-demo main { display:block; }
+.kick-demo .side { display:none; }
+.kick-demo .board-foot { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:20px; }
+.kick-demo .board-foot button { min-height:44px; padding:10px 4px; font-size:14px; }
+.demo-caption { grid-column:1/-1; font-size:13px; text-align:center; margin:2px 0; }
 
 /* Turn, flat dice, players and log */
 .turn-card {
@@ -416,5 +476,6 @@ input::placeholder { color: #a18a70; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .capture-star { opacity: 1; }
+  .kick-trail, .kick-burst, .motion-shock, .capture-star, .capture-home { display:none; }
+  .capture-pop { transform:translate(-50%,-50%); }
 }
