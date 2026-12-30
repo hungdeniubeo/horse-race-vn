@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#203f3b">
+<title>Cờ Cá Ngựa • Horse Race VN</title><link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<header class="top"><div class="brand"><span class="brand-mark">♞</span><div><strong>Cờ Cá Ngựa</strong><small>HORSE RACE VN</small></div></div><button id="new" class="outline">Ván mới</button></header>
+<main>
+<section class="play-area">
+<div class="board-head"><div><span class="eyebrow">BÀN CHƠI</span><h1>Đường đua về nhà</h1></div><span id="round" class="pill">Vòng 1</span></div>
+<div id="board" class="board" aria-label="Bàn cờ cá ngựa"></div>
+<div class="board-foot"><span><i class="dot"></i> Ngựa có viền sáng là nước đi hợp lệ</span><button id="rulesButton" class="text-button">Xem luật chơi</button></div>
+</section>
+<aside class="side">
+<div class="turn-card" id="turnCard"><div id="turnLabel" class="eyebrow">ĐẾN LƯỢT</div><div class="turn-title" id="turnName">Người chơi</div><div id="dice" class="dice" aria-label="Xúc xắc"></div><div id="hint" aria-live="polite">Tung xúc xắc để bắt đầu.</div><button class="primary" id="action">Tung xúc xắc</button></div>
+<section class="panel"><div class="section-title"><h2>Người chơi</h2><span id="modeLabel"></span></div><div id="players"></div></section>
+<section class="panel log"><div class="section-title"><h2>Nhật ký ván</h2></div><div id="log"></div></section>
+</aside>
+</main>
+<dialog id="setup"><form id="setupForm"><div class="dialog-head"><div><span class="eyebrow">VÁN MỚI</span><h2>Thiết lập bàn chơi</h2></div><button type="button" class="close" id="closeSetup" aria-label="Đóng">×</button></div>
+<label>Kiểu luật<select id="preset"><option value="vietnam">2 xúc xắc · 4 ngựa</option><option value="quick">1 xúc xắc · 2 ngựa</option></select></label>
+<label>Số người chơi<select id="count"><option value="2">2 người</option><option value="3">3 người</option><option value="4" selected>4 người</option></select></label>
+<label>Độ khó máy<select id="difficulty"><option value="easy">Dễ</option><option value="medium" selected>Vừa</option><option value="hard">Khó</option></select></label>
+<div id="seatSettings"></div><button type="submit" class="primary">Bắt đầu ván</button></form></dialog>
+<dialog id="rulesDialog"><div class="dialog-head"><h2>Luật đang áp dụng</h2><button class="close" id="closeRules" aria-label="Đóng">×</button></div><div id="ruleText"></div></dialog>
+<script type="module" src="./src/app.js"></script>
+</body></html>

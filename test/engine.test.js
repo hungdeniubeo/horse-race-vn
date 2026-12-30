@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGame,rollDice,legalMoves,applyMove,passTurn,botMove} from '../src/engine.js';
+import {TRACK,LANE} from '../src/board.js';
+const seats=[{name:'A',color:0},{name:'B',color:2}];
+const rolled=(s,dice)=>{s.phase='move';s.dice=dice;return s;};
+test('board has 52 unique track and 24 unique lane squares',()=>{assert.equal(new Set(TRACK.map(String)).size,52);assert.equal(new Set(LANE.flat().map(String)).size,24);assert.equal(LANE.flat().filter(p=>TRACK.some(q=>String(p)===String(q))).length,0);});
+test('no release with 2 and 3, pass turn',()=>{let s=newGame(seats);let values=[.2,.4];s=rollDice(s,()=>values.shift());assert.equal(s.phase,'pass');assert.equal(passTurn(s).turn,1);});
+test('double permits release and extra turn',()=>{let s=rolled(newGame(seats),[2,2]);assert.equal(legalMoves(s).length,4);s=applyMove(s,legalMoves(s)[0]);assert.deepEqual(s.players[0].horses[0],{zone:'track',progress:0});assert.equal(s.turn,0);});
+test('block passing, allow capture exactly at destination',()=>{let s=rolled(newGame(seats),[2,3]);s.players[0].horses[0]={zone:'track',progress:24};s.players[1].horses[0]={zone:'track',progress:1};assert.equal(legalMoves(s).length,0);s.players[1].horses[0].progress=3;let m=legalMoves(s)[0];assert.equal(m.capture.length,1);s=applyMove(s,m);assert.equal(s.players[1].horses[0].zone,'yard');assert.equal(s.turn,1);});
+test('must land at gate and climb sequentially',()=>{let s=rolled(newGame(seats),[2,3]);s.players[0].horses[0]={zone:'track',progress:46};assert.equal(legalMoves(s).length,0);s.players[0].horses[0].progress=45;assert.equal(legalMoves(s)[0].progress,50);s.players[0].horses[0].progress=50;s.dice=[1,4];assert.equal(legalMoves(s)[0].step,1);});
+test('winning positions finish the game',()=>{let s=rolled(newGame(seats,'quick'),[5]);s.players[0].horses=[{zone:'home',step:6},{zone:'home',step:4}];s=applyMove(s,legalMoves(s)[0]);assert.equal(s.winner,0);assert.equal(s.phase,'finished');});
+test('bots choose legal moves',()=>{let s=rolled(newGame(seats),[1,6]);for(const level of ['easy','medium','hard']){const chosen=botMove(s,level);assert.ok(legalMoves(s).some(m=>m.horse===chosen.horse));}});
