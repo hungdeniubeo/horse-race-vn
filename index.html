@@ -6,7 +6,7 @@
 <title>Cờ Cá Ngựa • Horse Race VN</title><link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
-<header class="top"><div class="brand"><span class="brand-mark">♞</span><div><strong>Cờ Cá Ngựa</strong><small>HORSE RACE VN</small></div></div><button id="new" class="outline">Ván mới</button></header>
+<header class="top"><div class="brand"><span class="brand-mark">♞</span><div><strong>Cờ Cá Ngựa</strong><small>HORSE RACE VN</small></div></div><div class="head-actions"><button id="sound" class="outline icon-btn" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh">🔊</button><button id="onlineButton" class="outline online-btn">Chơi online</button><button id="new" class="outline">Ván mới</button></div></header>
 <main>
 <section class="play-area">
 <div class="board-head"><div><span class="eyebrow">BÀN CHƠI</span><h1>Đường đua về nhà</h1></div><span id="round" class="pill">Vòng 1</span></div>
@@ -14,7 +14,7 @@
 <div class="board-foot"><span><i class="dot"></i> Ngựa có viền sáng là nước đi hợp lệ</span><button id="rulesButton" class="text-button">Xem luật chơi</button></div>
 </section>
 <aside class="side">
-<div class="turn-card" id="turnCard"><div id="turnLabel" class="eyebrow">ĐẾN LƯỢT</div><div class="turn-title" id="turnName">Người chơi</div><div id="dice" class="dice" aria-label="Xúc xắc"></div><div id="hint" aria-live="polite">Tung xúc xắc để bắt đầu.</div><button class="primary" id="action">Tung xúc xắc</button></div>
+<div class="turn-card" id="turnCard"><div id="turnLabel" class="eyebrow">ĐẾN LƯỢT</div><div class="turn-title" id="turnName">Người chơi</div><div id="dice" class="dice" aria-label="Xúc xắc"></div><div id="powerArea" class="power-area" hidden><div><span>LỰC TUNG</span><span id="powerPercent">0%</span></div><div class="power-track"><div id="powerBar"></div></div><small>Giữ nút tung để lấy lực · thả để tung</small></div><div id="hint" aria-live="polite">Tung xúc xắc để bắt đầu.</div><button class="primary" id="action">Tung xúc xắc</button></div>
 <section class="panel"><div class="section-title"><h2>Người chơi</h2><span id="modeLabel"></span></div><div id="players"></div></section>
 <section class="panel log"><div class="section-title"><h2>Nhật ký ván</h2></div><div id="log"></div></section>
 </aside>
@@ -25,5 +25,18 @@
 <label>Độ khó máy<select id="difficulty"><option value="easy">Dễ</option><option value="medium" selected>Vừa</option><option value="hard">Khó</option></select></label>
 <div id="seatSettings"></div><button type="submit" class="primary">Bắt đầu ván</button></form></dialog>
 <dialog id="rulesDialog"><div class="dialog-head"><h2>Luật đang áp dụng</h2><button class="close" id="closeRules" aria-label="Đóng">×</button></div><div id="ruleText"></div></dialog>
+<dialog id="onlineDialog">
+  <div class="dialog-head"><div><span class="eyebrow">MULTIPLAYER</span><h2 id="onlineTitle">Chơi cùng bạn bè</h2></div><button type="button" class="close" id="onlineClose" aria-label="Đóng">×</button></div>
+  <div id="onlineFront"><p class="muted">Tạo phòng mới hoặc nhập mã phòng bạn bè gửi.</p><label>Tên của bạn<input id="onlineName" maxlength="25" placeholder="Tên hiển thị" autocomplete="nickname"></label><label>Chọn màu ngựa</label><div id="onlineColors" class="color-picker"></div><button id="createRoom" class="primary">Tạo phòng online</button><div class="join-row"><input id="joinCode" maxlength="6" placeholder="MÃ PHÒNG" aria-label="Mã phòng"><button id="joinRoom" class="outline">Vào phòng</button></div></div>
+  <div id="lobby" hidden>
+    <div class="room-code"><div><span class="eyebrow">MÃ PHÒNG</span><strong id="roomCode"></strong></div><button id="copyRoom" class="outline">Sao chép link</button></div>
+    <p class="muted" id="lobbyInfo"></p><div id="lobbyPlayers"></div>
+    <div id="lobbyProfile"><label>Tên của bạn<input id="lobbyName" maxlength="25" autocomplete="nickname"></label><label>Đổi màu ngựa</label><div id="lobbyColors" class="color-picker"></div>
+    <button id="saveProfile" class="outline wide">Lưu tên và màu</button></div>
+    <label id="lobbyPresetLabel">Kiểu luật<select id="lobbyPreset"><option value="vietnam">2 xúc xắc · 4 ngựa</option><option value="quick">1 xúc xắc · 2 ngựa</option></select></label>
+    <button id="startRoom" class="primary">Bắt đầu ván</button><button id="leaveRoom" class="text-button wide">Rời phòng</button>
+  </div>
+  <p id="onlineError" role="status" class="online-error"></p>
+</dialog>
 <script type="module" src="./src/app.js"></script>
 </body></html>

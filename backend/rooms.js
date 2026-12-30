@@ -1,0 +1,90 @@
+import {randomBytes,randomInt} from 'node:crypto';
+import {newGame,rollDice,applyMove,legalMoves,passTurn} from '../src/engine.js';
+import {position,COLORS} from '../src/board.js';
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const freshCode=()=>Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');
+const fail=(status,message)=>{throw new RoomError(status,message);};
+export class RoomError extends Error {constructor(status,message){super(message);this.status=status;}}
+function nameOf(value){if(typeof value!=='string'||!value.trim())fail(400,'Nhập tên người chơi.');return value.trim().slice(0,25);}
+function colorOf(value){if(!Number.isInteger(value)||value<0||value>3)fail(400,'Chọn màu ngựa.');return value;}
+function playerOf(room,token){return room.players.find(p=>p.token===token);}
+function ensureLobby(room){if(room.status!=='lobby')fail(409,'Ván đấu đã bắt đầu.');}
+function checkColor(room,color,except){if(room.players.some(p=>p.color===color&&p.id!==except))fail(409,'Màu này đã có người chọn.');}
+function seat(name,color){return {id:randomBytes(8).toString('hex'),token:randomBytes(24).toString('hex'),name,color};}
+function event(room,type,data={}){room.eventId=(room.eventId||0)+1;room.events.push({id:room.eventId,type,at:Date.now(),...data});room.events=room.events.slice(-24);}
+export function publicRoom(room,token,summary=false){
+  const player=playerOf(room,token);
+  const base={code:room.code,version:room.version,status:room.status,hostId:room.hostId,players:room.players.map(({id,name,color})=>({id,name,color})),preset:room.preset};
+  if(summary||!player)return {...base,me:null};
+  return {...base,me:player.id,game:room.game,events:room.events,eventId:room.eventId};
+}
+function codeOf(value){const code=String(value||'').trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code))fail(400,'Mã phòng không hợp lệ.');return code;}
+function presetOf(value){if(value!=='vietnam'&&value!=='quick')fail(400,'Chọn kiểu luật hợp lệ.');return value;}
+export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
+  async function load(code){const room=await store.get(code);if(!room)fail(404,'Không tìm thấy phòng hoặc phòng đã hết hạn.');return room;}
+  return async function service({method='GET',code,token,body={}}){
+    if(method==='GET'){const room=await load(codeOf(code));if(token&&!playerOf(room,token))fail(401,'Phiên phòng không còn hợp lệ.');return {room:publicRoom(room,token)};}
+    if(method!=='POST')fail(405,'Phương thức không được hỗ trợ.');
+    const action=body.action;
+    if(action==='create'){
+      const p=seat(nameOf(body.name),colorOf(body.color)),preset=presetOf(body.preset||'vietnam');
+      for(let i=0;i<8;i++){
+        const room={code:freshCode(),version:1,status:'lobby',hostId:p.id,players:[p],preset,game:null,events:[],eventId:0};
+        if(await store.create(room))return {room:publicRoom(room,p.token),token:p.token};
+      }
+      fail(503,'Không tạo được phòng, thử lại.');
+    }
+    const roomCode=codeOf(code||body.code);
+    for(let tries=0;tries<6;tries++){
+      const room=await load(roomCode),expected=room.version;
+      let p=playerOf(room,token),issuedToken;
+      if(action==='join'){
+        ensureLobby(room);
+        if(p)return {room:publicRoom(room,token)};
+        if(room.players.length>=4)fail(409,'Phòng đã đầy.');
+        const color=colorOf(body.color);checkColor(room,color);p=seat(nameOf(body.name),color);room.players.push(p);issuedToken=p.token;
+      }else{
+        if(!p)fail(401,'Bạn chưa tham gia phòng.');
+        if(action==='profile'){
+          ensureLobby(room);const color=colorOf(body.color);checkColor(room,color,p.id);p.name=nameOf(body.name);p.color=color;
+        }else if(action==='leave'){
+          ensureLobby(room);room.players=room.players.filter(x=>x.id!==p.id);if(room.hostId===p.id)room.hostId=room.players[0]?.id||null;
+          if(!room.players.length)room.status='closed';
+        }else if(action==='start'){
+          ensureLobby(room);if(p.id!==room.hostId)fail(403,'Chỉ chủ phòng được bắt đầu.');
+          if(room.players.length<2)fail(409,'Cần ít nhất 2 người chơi.');
+          room.preset=presetOf(body.preset||room.preset);
+          room.players.sort((a,b)=>a.color-b.color);
+          room.game=newGame(room.players.map(({id,name,color})=>({memberId:id,name,color,bot:false})),room.preset);
+          room.status='playing';event(room,'start');
+        }else if(action==='rematch'){
+          if(room.status!=='finished'||p.id!==room.hostId)fail(403,'Chỉ chủ phòng được mở ván mới sau khi kết thúc.');
+          room.status='lobby';room.game=null;event(room,'lobby');
+        }else if(['roll','move','pass'].includes(action)){
+          if(room.status!=='playing')fail(409,'Ván đấu chưa bắt đầu hoặc đã kết thúc.');
+          const game=room.game;
+          if(game.players[game.turn].memberId!==p.id)fail(403,'Chưa đến lượt bạn.');
+          if(body.version!==expected)fail(409,'Bàn cờ vừa thay đổi, vui lòng thử lại.');
+          if(action==='roll'){
+            if(game.phase!=='roll')fail(409,'Chưa thể tung xúc xắc.');
+            room.game=rollDice(game,rng);const force=Math.min(1,Math.max(0,Number(body.force)||0));
+            event(room,'roll',{actor:p.id,dice:room.game.dice,force});
+          }else if(action==='pass'){
+            if(game.phase!=='pass')fail(409,'Vẫn còn nước đi hợp lệ.');
+            room.game=passTurn(game);event(room,'pass',{actor:p.id});
+          }else{
+            const move=legalMoves(game).find(m=>m.horse===body.horse);
+            if(!move)fail(409,'Nước đi không hợp lệ.');
+            const captures=move.capture.map(c=>{const victim=game.players[c.player];return {player:c.player,horse:c.horse,color:victim.color,position:position(victim,victim.horses[c.horse],c.horse)};});
+            room.game=applyMove(game,move);
+            event(room,'move',{actor:p.id,horse:move.horse,captures});
+            if(room.game.phase==='finished')room.status='finished';
+          }
+        }else fail(400,'Thao tác không hợp lệ.');
+      }
+      room.version=expected+1;
+      if(await store.update(room,expected))return {room:publicRoom(room,issuedToken||token),...(issuedToken?{token:issuedToken}:{})};
+    }
+    fail(409,'Phòng đang thay đổi, vui lòng thử lại.');
+  };
+}
