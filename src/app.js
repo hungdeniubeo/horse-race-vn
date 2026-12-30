@@ -6,7 +6,9 @@ import {OnlineClient} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
 import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
 import {playMotion,turnEffect,winEffect} from './animation.js';
+import {makeHorseArt} from './horse-art.js';
 const $=id=>document.getElementById(id);
+$('brandArt').append(makeHorseArt(1));
 const defaultSeats=()=>COLORS.map((c,i)=>({color:i,name:i===0?'Bạn':'Máy '+c.name,bot:i!==0,level:'medium'}));
 function localGame(){try{const saved=JSON.parse(localStorage.getItem('horse-race-vn-v1')||'null');if(saved?.state?.players?.length)return saved;}catch{}return {state:newGame(defaultSeats(),'vietnam'),preset:'vietnam'};}
 let {state,preset}=localGame(),timer=null,busy=false,pending=false;
@@ -40,13 +42,13 @@ function renderHorses(){
  const hidden=new Set(currentJob?.type==='move'?motionPieces(currentJob.motion).map(p=>pieceKey(p.player,p.horse)):[]);
  state.players.forEach(p=>p.horses.forEach((h,i)=>{
    const key=pieceKey(p.id,i);activeKeys.add(key);let token=board.querySelector('[data-horse="'+key+'"]');
-   if(!token){token=make('button','horse',board,'♞');token.dataset.horse=key;token.type='button';make('span','horse-num',token,String(i+1));}
+   if(!token){token=make('button','horse',board);token.append(makeHorseArt(p.color));token.dataset.horse=key;token.type='button';make('span','horse-num',token,String(i+1));}
    const visual=overrides.get(key);
    token.className='horse'+((visual?.zone||h.zone)==='yard'?' yardpiece':'')+(visual?' motion-wait':'')+(hidden.has(key)?' motion-hidden':'');css(token,COLORS[p.color]);
    const move=p.id===state.turn&&valid.find(m=>m.horse===i);
    if(move&&human)token.classList.add('valid');
    token.disabled=!(move&&human);token.setAttribute('aria-label',p.name+' - Ngựa '+(i+1)+(move?' (nước đi hợp lệ)':''));
-   const [r,c]=visual?.position||position(p,h,i);place(token,r+.5,c+.5);
+   const [r,c]=visual?.position||position(p,h,i);place(token,r+.5,c+.5);token.style.zIndex=String(move&&human?35:5+Math.floor(r));
    token.onclick=()=>{if(move&&canAct()){unlockSound();if(room)send('move',{horse:i});else localMove(move);}};
  }));
  board.querySelectorAll('[data-horse]').forEach(el=>{if(!activeKeys.has(el.dataset.horse))el.remove();});
@@ -67,14 +69,14 @@ function render(){
  $('turnName').textContent=over?state.players[state.winner].name+' thắng!':p.name;
  $('turnName').style.color=COLORS[p.color].soft;
  $('modeLabel').textContent=(room?'Online · ':'')+state.rules.dice+' xúc xắc · '+state.rules.horses+' ngựa';
- $('hint').textContent=playError|| (over?'Ván đấu đã kết thúc.':busy?(currentJob?.type==='move'?'Ngựa đang di chuyển…':'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Không có nước đi, nhưng vẫn được tung thêm!':'Không có nước đi hợp lệ.'):mine?'Chọn một quân ngựa có viền vàng để di chuyển.':p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
+ $('hint').textContent=playError|| (over?'Ván đấu đã kết thúc.':busy?(currentJob?.type==='move'?'Ngựa đang di chuyển…':'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Không có nước đi, nhưng vẫn được tung thêm!':'Không có nước đi hợp lệ.'):mine?'Chọn ngựa có ánh sáng vàng để di chuyển.':p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
  const action=$('action');action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?(bonus?'Tiếp tục lượt':'Chuyển lượt'):'Chọn ngựa trên bàn';
  action.disabled=busy||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase==='move';
  $('powerArea').hidden=!(state.phase==='roll'&&mine&&!busy);
  $('players').replaceChildren();
  state.players.forEach((pl)=>{
    const row=make('div','player-card'+(pl.id===p.id?' active':''),$('players'));css(row,COLORS[pl.color]);
-   make('div','avatar',row,'♞');const info=make('div','player-info',row);make('strong','',info,pl.name+(room&&pl.memberId===room.me?' (Bạn)':''));
+   make('div','avatar',row).append(makeHorseArt(pl.color));const info=make('div','player-info',row);make('strong','',info,pl.name+(room&&pl.memberId===room.me?' (Bạn)':''));
    const home=pl.horses.filter(h=>h.zone==='home').length;make('small','',info,(pl.bot?'Máy':'Người chơi')+' · '+home+'/'+state.rules.horses+' về chuồng');
    const prog=make('div','progress',row);for(let i=0;i<state.rules.horses;i++)make('span',i<home?'done':'',prog);
  });
@@ -160,7 +162,7 @@ function nameCache(name){try{localStorage.setItem('horse-player-name',name);}cat
 function cachedName(){try{return localStorage.getItem('horse-player-name')||'';}catch{return '';}}
 function colorPicker(target,selected,taken,onPick){
  const el=$(target);el.replaceChildren();
- COLORS.forEach((c,i)=>{const button=make('button','color-option'+(selected===i?' selected':''),el);button.type='button';button.disabled=taken.includes(i);button.setAttribute('aria-pressed',String(selected===i));css(button,c);make('span','',button,'♞');make('span','',button,c.name);button.onclick=()=>onPick(i);});
+ COLORS.forEach((c,i)=>{const button=make('button','color-option'+(selected===i?' selected':''),el);button.type='button';button.disabled=taken.includes(i);button.setAttribute('aria-pressed',String(selected===i));css(button,c);make('span','',button).append(makeHorseArt(i));make('span','',button,c.name);button.onclick=()=>onPick(i);});
 }
 function renderFront(){
  const taken=frontRoom?.players.map(p=>p.color)||[];
@@ -182,7 +184,7 @@ function drawLobby(){
  if(!room)return;const me=room.players.find(p=>p.id===room.me),isHost=room.hostId===room.me,lobby=room.status==='lobby';
  $('onlineFront').hidden=true;$('lobby').hidden=false;$('onlineTitle').textContent=lobby?'Phòng chờ':'Thông tin phòng';$('roomCode').textContent=room.code;
  $('lobbyInfo').textContent=room.players.length+'/4 người · '+(lobby?(isHost?'Bạn là chủ phòng.':'Đang chờ chủ phòng bắt đầu.'):'Ván '+(room.status==='finished'?'đã kết thúc.':'đang diễn ra.'));
- const rows=$('lobbyPlayers');rows.replaceChildren();room.players.forEach(p=>{const row=make('div','lobby-player',rows);css(row,COLORS[p.color]);make('div','avatar',row,'♞');make('strong','',row,p.name+(p.id===room.me?' (Bạn)':''));make('small','',row,p.id===room.hostId?'Chủ phòng':COLORS[p.color].name);});
+ const rows=$('lobbyPlayers');rows.replaceChildren();room.players.forEach(p=>{const row=make('div','lobby-player',rows);css(row,COLORS[p.color]);make('div','avatar',row).append(makeHorseArt(p.color));make('strong','',row,p.name+(p.id===room.me?' (Bạn)':''));make('small','',row,p.id===room.hostId?'Chủ phòng':COLORS[p.color].name);});
  $('lobbyProfile').hidden=!lobby;
  if(lobby&&me){
   const identity=me.id+':'+me.name+':'+me.color;

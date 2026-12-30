@@ -1,3 +1,4 @@
+import {makeHorseArt} from './horse-art.js';
 import {COLORS} from './board.js';
 import {stepSound,releaseSound,captureSound,homeSound} from './effects.js';
 const pct=n=>((n+.5)/15*100)+'%';
@@ -7,7 +8,7 @@ const reduced=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 function setFrame(el,frame){Object.assign(el.style,styleFrame(frame));el.classList.toggle('yardpiece',frame.zone==='yard');}
 function ghost(board,piece){
  const el=document.createElement('div');el.className='horse motion-ghost';el.setAttribute('aria-hidden','true');
- el.style.setProperty('--team',COLORS[piece.color].hex);el.style.setProperty('--soft',COLORS[piece.color].soft);el.textContent='♞';
+ el.style.setProperty('--team',COLORS[piece.color].hex);el.style.setProperty('--soft',COLORS[piece.color].soft);el.append(makeHorseArt(piece.color));
  const number=document.createElement('span');number.className='horse-num';number.textContent=piece.horse+1;el.append(number);
  setFrame(el,piece.from);board.append(el);return el;
 }

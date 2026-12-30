@@ -1,4 +1,4 @@
-# Cờ Cá Ngựa VN · v0.3
+# Cờ Cá Ngựa VN · v0.4
 Game cờ cá ngựa độc lập chạy trên trình duyệt. HTML/CSS/JavaScript, không cần thư viện bên ngoài.
 
 ## Chạy thử
@@ -18,6 +18,12 @@ Khi chạy local, phòng chơi ở bộ nhớ máy chủ (mất khi restart). N�
 5. Token tham gia riêng lưu trên trình duyệt để tải lại trang và vào lại bằng link. Một phòng hết hạn sau 24 giờ không có thao tác thay đổi. Người chơi đang trong ván có thể rời trình duyệt rồi vào lại; không tự động thay người rời bằng bot.
 
 Chế độ máy/đấu bot cũ vẫn dùng được. Online hiện hỗ trợ người chơi thật; đồng bộ định kỳ qua HTTP (1.1s khi đang chơi, chậm hơn ở phòng chờ/tab ẩn), không phải WebSocket. Xúc xắc và các nước hợp lệ được server tính; server dùng kiểm tra phiên bản khi cập nhật, tránh hai người chiếm cùng một màu hoặc thao tác trùng lượt. Âm thanh và xúc xắc 3D là tài nguyên tự tạo, không lấy file từ website khác. Ngựa nhảy từng ô trên đúng đường đi, xuất chuồng bằng một cú nhảy, va chạm rồi quân bị đá bay về đúng bãi. Mỗi bước di chuyển và lần đá có hiệu ứng riêng; online nhận cùng dữ liệu hoạt ảnh từ server, không thay đổi luật chơi.
+
+## Hình ảnh quân ngựa
+Tượng ngựa được dựng nguyên thân từ mesh 3D tự tạo bằng Blender (không sử dụng tài nguyên của game khác). Bốn màu được render thành sprite WebP nền trong suốt để chạy nhẹ trên trình duyệt, không cần WebGL; hình ảnh của quân cờ, ô chọn màu, avatar và bản sao di chuyển đều dùng cùng bộ sprite. 
+- Nguồn dựng hình: `assets/model/create_horse.py` (Blender 4.x).
+- Bộ sprite đóng gói: `src/horse-art.js`.
+- Có thể render lại bằng `blender -b -P assets/model/create_horse.py -- /tmp/horse-model`, sau đó `python assets/model/pack_art.py /tmp/horse-model` (cần Pillow).
 
 ## Deploy Vercel + Upstash
 - Vercel project: import repo `hungdeniubeo/horse-race-vn` từ GitHub.
