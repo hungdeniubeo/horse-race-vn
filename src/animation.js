@@ -1,28 +1,47 @@
-import {makeHorseArt,yawForStep,YARD_YAW} from './horse-art.js';
+import {makeHorseArt} from './horse-art.js';
+import {hopTimeline,restYaw,motionTransform,TRACK_WIDTH,YARD_WIDTH} from './hop-motion.js';
 import {COLORS} from './board.js';
 import {stepSound,releaseSound,captureSound,homeSound} from './effects.js';
 const pct=n=>((n+.5)/15*100)+'%';
-const styleFrame=(frame)=>({left:pct(frame.position[1]),top:pct(frame.position[0]),width:frame.zone==='yard'?'9.5%':'5.5%'});
-const transform=(lift=0,scale=1,rotation=0)=>'translate(-50%, -50%) translateY('+lift+'px) scale('+scale+') rotate('+rotation+'deg)';
+const styleFrame=(frame)=>({left:pct(frame.position[1]),top:pct(frame.position[0]),width:(frame.zone==='yard'?YARD_WIDTH:TRACK_WIDTH)+'%'});
+const transform=motionTransform;
 const reduced=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function setFrame(el,frame){Object.assign(el.style,styleFrame(frame));el.classList.toggle('yardpiece',frame.zone==='yard');}
 function ghost(board,piece){
  const el=document.createElement('div');el.className='horse motion-ghost';el.setAttribute('aria-hidden','true');
  el.style.setProperty('--team',COLORS[piece.color].hex);el.style.setProperty('--soft',COLORS[piece.color].soft);el.append(makeHorseArt(piece.color));
  const number=document.createElement('span');number.className='horse-num';number.textContent=piece.horse+1;el.append(number);
- el.setAttribute('data-yaw',String(YARD_YAW));setFrame(el,piece.from);board.append(el);return el;
+ el.setAttribute('data-yaw',String(restYaw(piece.from,piece.color)));setFrame(el,piece.from);board.append(el);return el;
+}
+function applyFinal(el,frame){
+ const {offset,easing,...styles}=frame;Object.assign(el.style,styles);
 }
 async function animate(el,frames,options,signal){
- if(signal.aborted)return;
- if(!el.animate||reduced()){Object.assign(el.style,frames.at(-1));return;}
- const anim=el.animate(frames,options);const cancel=()=>anim.cancel();signal.addEventListener('abort',cancel,{once:true});
- try{await anim.finished;}catch{}finally{signal.removeEventListener('abort',cancel);anim.cancel();}
+ if(signal.aborted||!frames.length)return;
+ if(!el.animate||reduced()){applyFinal(el,frames.at(-1));return;}
+ const anim=el.animate(frames,{...options,fill:'both'});const cancel=()=>anim.cancel();signal.addEventListener('abort',cancel,{once:true});
+ try{
+  await anim.finished;
+  // Commit the landed layout BEFORE removing the animation, so there is no
+  // intervening frame at the original square.
+  if(!signal.aborted)applyFinal(el,frames.at(-1));
+ }catch{}finally{signal.removeEventListener('abort',cancel);anim.cancel();}
 }
-async function hop(el,a,b,duration,high,signal){
- el.setAttribute('data-yaw',String(yawForStep(a.position,b.position)));
- const start=styleFrame(a),end=styleFrame(b),mid={left:pct((a.position[1]+b.position[1])/2),top:pct((a.position[0]+b.position[0])/2),width:a.zone===b.zone?start.width:'7%'};
- await animate(el,[{...start,transform:transform()},{...mid,transform:transform(-high,1.14,-4),offset:.47},{...end,transform:transform(0,.94,0),offset:.88},{...end,transform:transform()}],{duration,easing:'linear',fill:'none'},signal);
- if(!signal.aborted)setFrame(el,b);
+async function moveAlongPath(board,el,motion,signal){
+ const cell=(board.clientWidth||660)/15,timeline=hopTimeline(motion,cell);
+ if(!timeline.segments)return;
+ const release=motion.kind==='release',home=motion.kind==='home';
+ el.hopTimeline=timeline;
+ if(release)releaseSound();
+ const timers=[],played=new Set();
+ const land=i=>{if(signal.aborted||played.has(i)||release)return;played.add(i);if(home)homeSound();else stepSound(i);};
+ if(!release&&!reduced())for(let i=1;i<=timeline.segments;i++)timers.push(setTimeout(()=>land(i),Math.max(0,i*timeline.stepMs-4)));
+ try{
+  await animate(el,timeline.frames,{duration:timeline.duration,easing:'linear'},signal);
+  if(!signal.aborted){land(timeline.segments);setFrame(el,motion.to);el.setAttribute('data-yaw',String(timeline.final));}
+ }finally{
+  timers.forEach(clearTimeout);delete el.hopTimeline;
+ }
 }
 function impact(board,at,signal){
  const el=document.createElement('div');el.className='motion-impact';el.style.left=pct(at[1]);el.style.top=pct(at[0]);
@@ -36,22 +55,17 @@ function impact(board,at,signal){
 }
 async function retreat(el,piece,signal){
  el.setAttribute('data-spin','1');
+ el.captureYaw={from:restYaw(piece.from,piece.color),to:restYaw(piece.to,piece.color)};
  const a=styleFrame(piece.from),b=styleFrame(piece.to);
  const mid={left:pct(piece.from.position[1]*.46+piece.to.position[1]*.54),top:pct(piece.from.position[0]*.46+piece.to.position[0]*.54),width:'7.5%'};
  await animate(el,[{...a,transform:transform()},{...a,transform:transform(-8,1.2,0),offset:.12},{...mid,transform:transform(-35,.85,0),offset:.52},{...b,transform:transform(-6,1.08,0),offset:.88},{...b,transform:transform(0,1,0)}],{duration:520,easing:'cubic-bezier(.23,.65,.3,1)',fill:'none'},signal);
- if(!signal.aborted)setFrame(el,piece.to);
+ if(!signal.aborted){setFrame(el,piece.to);el.setAttribute('data-yaw',String(el.captureYaw.to));}delete el.captureYaw;
 }
 export async function playMotion(board,motion,signal){
  if(signal.aborted)return;
  const mover=ghost(board,motion),victims=motion.captures.map(c=>({piece:c,element:ghost(board,c)}));
  try{
-  for(let i=1;i<motion.path.length&&!signal.aborted;i++){
-   const release=motion.kind==='release',home=motion.kind==='home';
-   // The last hop always ends at the real square; play the contact sound on landing.
-   if(release)releaseSound();
-   await hop(mover,motion.path[i-1],motion.path[i],release?400:home?245:125,release?29:home?16:11,signal);
-   if(!signal.aborted&&!release){if(home)homeSound();else stepSound(i);}
-  }
+  await moveAlongPath(board,mover,motion,signal);
   if(victims.length&&!signal.aborted){
    captureSound();impact(board,motion.to.position,signal);
    mover.classList.add('motion-landing');

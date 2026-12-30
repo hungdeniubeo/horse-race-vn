@@ -1,4 +1,4 @@
-"""Original full-body enamel equine sculpture; exports indexed 3D geometry for WebGL.
+"""Original molded full-body tabletop horse sculpture; exports indexed 3D geometry for WebGL.
 Blender 4.x: blender -b -t 8 -P assets/model/create_horse_mesh.py -- /tmp/equine
 """
 import bpy, math, sys, os, json, struct, base64
@@ -57,56 +57,60 @@ def join_union(objects,name,part,voxel=.022,ratio=.45):
  dec=o.modifiers.new('Optimized real-time mesh','DECIMATE');dec.ratio=ratio;bpy.ops.object.modifier_apply(modifier=dec.name)
  finish(o,name,part)
  return o
-# Elegant anatomically proportioned, compact standing horse: long legs, tapered
-# barrel, defined shoulders, high arched neck and smaller refined head.
-ell('Barrel',(-.16,0,1.48),(.68,.265,.285),group=body)
-ell('Ribcage',(.13,0,1.52),(.43,.30,.31),group=body)
-ell('Chest',(.45,0,1.51),(.29,.28,.35),group=body,axis=(.22,0,1))
-ell('Hindquarters',(-.61,0,1.53),(.34,.285,.33),group=body)
-ell('Flank',(-.41,0,1.36),(.29,.20,.19),group=body)
-# A single sculpted curved crest, lighter head scale and a squared muzzle.
-tube('Arched neck',[(.34,0,1.48),(.47,0,1.72),(.52,0,1.99),(.60,0,2.23),(.76,0,2.40)],[(.285,.245),(.28,.215),(.22,.17),(.16,.13),(.12,.105)],group=body)
-ell('Poll',(.80,0,2.39),(.155,.13,.17),group=body)
-tube('Sloped face',[(.79,0,2.40),(.94,0,2.34),(1.09,0,2.18),(1.19,0,2.11)],[(.15,.115),(.135,.10),(.102,.088),(.096,.084)],group=body)
-ell('Cheek',(.83,0,2.25),(.16,.128,.155),group=body)
-ell('Muzzle',(1.19,0,2.10),(.125,.108,.099),group=body)
-# Two fore legs and two hind legs, with visible fetlocks and muscular haunch.
+# Original classic molded tabletop figurine. Compact proportions, thick
+# legs and connected silhouette rather than a miniature anatomical horse.
+ell('Compact barrel',(-.10,0,1.10),(.64,.30,.29),group=body)
+ell('Shoulder',(.34,0,1.15),(.30,.30,.35),group=body,axis=(.20,0,1))
+ell('Rounded hindquarters',(-.56,0,1.14),(.34,.31,.32),group=body)
+ell('Lower belly',(-.12,0,1.01),(.46,.25,.20),group=body)
+# Graceful short, arched neck, with a defined throat and compact head.
+tube('Arched neck',[(.22,0,1.13),(.37,0,1.34),(.43,0,1.57),(.53,0,1.79),(.65,0,1.96)],[(.28,.25),(.28,.24),(.23,.20),(.19,.16),(.145,.13)],group=body)
+ell('Poll',(.67,0,1.94),(.18,.15,.175),group=body)
+ell('Jaw',(.73,0,1.80),(.19,.17,.17),group=body)
+tube('Forehead and muzzle',[(.69,0,1.99),(.85,0,1.91),(.98,0,1.78),(1.065,0,1.72)],[(.155,.13),(.15,.125),(.12,.11),(.115,.10)],group=body)
+ell('Muzzle', (1.065,0,1.719),(.145,.125,.108),group=body)
+# Four sturdy molded legs with rounded, flattened hooves and one poised foreleg.
 legs=[
- ('far hind',[(-.60,.16,1.48),(-.66,.18,1.14),(-.89,.18,.87),(-.72,.19,.57),(-.70,.19,.32)],[.16,.135,.083,.049,.056]),
- ('near hind',[(-.62,-.16,1.48),(-.48,-.21,1.13),(-.71,-.23,.84),(-.52,-.23,.52),(-.49,-.23,.32)],[.175,.13,.075,.047,.055]),
- ('far fore',[(.40,.16,1.48),(.47,.18,1.16),(.43,.19,.82),(.46,.19,.54),(.49,.19,.32)],[.145,.10,.066,.048,.055]),
- ('near fore',[(.41,-.16,1.49),(.48,-.19,1.18),(.65,-.22,.93),(.83,-.22,.85),(.87,-.22,.64)],[.153,.105,.07,.047,.054])
+ ('far hind',[(-.53,.175,1.15),(-.61,.20,.94),(-.75,.21,.69),(-.62,.21,.46),(-.58,.21,.28)],[.188,.155,.116,.082,.083]),
+ ('near hind',[(-.56,-.17,1.13),(-.43,-.215,.91),(-.60,-.23,.66),(-.49,-.23,.43),(-.43,-.23,.28)],[.20,.16,.115,.082,.083]),
+ ('far fore',[(.36,.165,1.14),(.42,.20,.92),(.45,.22,.67),(.42,.22,.44),(.47,.22,.28)],[.165,.133,.096,.076,.084]),
+ ('near fore',[(.36,-.165,1.15),(.46,-.20,.94),(.65,-.22,.77),(.78,-.23,.72),(.78,-.23,.54)],[.18,.13,.096,.077,.083])
 ]
 for name,points,r in legs:
- tube(name,points,r,group=body)
- x,y,z=points[-1];ell(name+' hoof',(x+.022,y,z-.043),(.09,.069,.062),1)
-# Ears are small and sculpted into the head; smooth union of the silhouette.
-for y in (-.075,.075):
- tube('Ear',[(.77,y,2.48),(.74,y*1.32,2.58),(.77,y*1.43,2.69)],[(.055,.04),(.043,.028),(.009,.007)],group=body,quality=5)
-join_union(body,'Continuous equine sculpture',0,.025,.22)
-# Mane as a continuous flowing profile, sculpted with subtle trailing ridges.
+ tube(name,points,r,group=body,sides=20)
+ x,y,z=points[-1];ell(name+' integrated hoof',(x+.035,y,z-.032),(.13,.10,.065),group=body)
+# Small rounded triangular ears are part of the mold rather than floating details.
+for y in (-.09,.09):
+ tube('Ear',[(.63,y,2.045),(.605,y*1.21,2.15),(.648,y*1.29,2.25)],[(.063,.052),(.052,.038),(.016,.012)],group=body,quality=6)
+# Subtle eyelid bumps create an equine profile even at game scale.
+for side in [-1,1]:
+ ell('Brow',(.78,side*.125,1.957),(.085,.035,.045),group=body,axis=(.9,0,-.2))
+join_union(body,'Continuous molded horse',0,.021,.16)
+# Single continuous plastic mane with controlled, sloped grooves.
 mane=[]
-tube('Main crest',[(.75,0,2.49),(.57,.028,2.45),(.43,.045,2.27),(.35,.06,2.05),(.23,.07,1.83),(.25,.025,1.65)],[(.064,.075),(.10,.12),(.095,.135),(.105,.14),(.09,.13),(.018,.02)],1,mane)
+tube('Mane crest',[(.63,0,2.06),(.48,0,2.00),(.36,.005,1.86),(.26,.018,1.66),(.18,.025,1.46),(.10,.0,1.23)],[(.06,.07),(.09,.10),(.10,.12),(.11,.13),(.095,.12),(.025,.04)],1,mane)
 for j in range(7):
- x=.60-.054*j;z=2.43-.105*j
- tube('Mane wave',[(x,.005,z),(x-.085,-.070,z-.035),(x-.145,-.105,z-.14),(x-.18,-.12,z-.21)],[.055,.064,.04,.008],1,mane)
-tube('Forelock',[(.79,0,2.50),(.89,-.027,2.45),(.94,-.08,2.37),(.96,-.09,2.32)],[.055,.059,.037,.008],1,mane)
-join_union(mane,'Sculpted flowing mane',1,.024,.24)
+ x=.50-.054*j;z=2.00-.101*j
+ tube('Molded hair ridge',[(x,.0,z),(x-.07,-.07,z-.025),(x-.12,-.12,z-.09),(x-.14,-.13,z-.17)],[.065,.06,.037,.014],1,mane,quality=4)
+tube('Forelock',[(.68,0,2.06),(.77,-.016,2.01),(.84,-.08,1.95),(.87,-.11,1.89)],[.054,.06,.045,.02],1,mane)
+join_union(mane,'Molded mane',1,.021,.18)
+# Tail sits close to the hind leg, with a subtle sweeping S-curve.
 tail=[]
-tube('Sculpted tail',[(-.83,0,1.57),(-1.04,.015,1.50),(-1.16,.015,1.30),(-1.21,-.02,1.02),(-1.18,-.07,.76),(-1.02,-.12,.58),(-.88,-.15,.60)],[(.10,.09),(.13,.11),(.13,.105),(.12,.09),(.105,.078),(.068,.059),(.012,.013)],1,tail,sides=20)
+tube('Solid tail',[(-.83,0,1.28),(-.99,.01,1.21),(-1.065,.01,1.02),(-1.06,-.025,.80),(-.98,-.08,.60),(-.84,-.14,.43),(-.69,-.17,.40)],[(.115,.12),(.13,.12),(.145,.115),(.13,.105),(.112,.09),(.09,.075),(.032,.035)],1,tail,sides=20)
 for offset in [-.045,.04]:
- tube('Tail lock',[(-.92,offset,1.52),(-1.13,offset,1.32),(-1.17,offset-.02,1.00),(-1.11,offset-.07,.76),(-.94,offset-.13,.61)],[.05,.055,.05,.036,.006],1,tail)
-join_union(tail,'Integrated flowing tail',1,.024,.24)
-# Restrained sculpting details, no cartoon eyeballs.
-for y in [-1,1]:
- ell('Eye',(.89,y*.121,2.36),(.024,.012,.022),3)
- ell('Nostril',(1.23,y*.090,2.12),(.019,.010,.013),3)
-# Compact round plinth with two molded bevels, not an oversized oval disk.
+ tube('Tail relief',[(-.96,offset,1.23),(-1.06,offset,1.02),(-1.04,offset-.02,.77),(-.94,offset-.07,.58),(-.80,offset-.13,.43)],[.05,.057,.053,.037,.01],1,tail,quality=4)
+join_union(tail,'Molded tail',1,.021,.20)
+# Tiny low-relief details, deliberately monochrome; no painted cartoon face.
+for side in [-1,1]:
+ ell('Eye relief',(.795,side*.157,1.948),(.029,.014,.022),3)
+ ell('Nostril relief',(1.12,side*.116,1.747),(.025,.012,.018),3)
+# A broad lathed two-step circular base, as on an injection-molded board token.
 def plinth(name,z,r,h):
- bpy.ops.mesh.primitive_cylinder_add(vertices=64,radius=r,depth=h,location=(0,0,z));o=bpy.context.object;o.scale=(1.11,.76,1);bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
- mod=o.modifiers.new('Rounded rim','BEVEL');mod.width=.035;mod.segments=3
+ bpy.ops.mesh.primitive_cylinder_add(vertices=64,radius=r,depth=h,location=(0,0,z));o=bpy.context.object
+ mod=o.modifiers.new('Rounded rim','BEVEL');mod.width=.036;mod.segments=3
  mod=o.modifiers.new('Weighted normals','WEIGHTED_NORMAL');finish(o,name,2)
-plinth('Lower rim',.075,1.02,.15);plinth('Raised base',.19,.97,.105)
+plinth('Round base',.077,1.02,.154)
+plinth('Beveled upper lip',.183,.94,.105)
 # Grounded hooves sit on the top surface. Export every evaluated mesh, in
 # right-handed Y-up coordinates, quantized and indexed per material.
 deps=bpy.context.evaluated_depsgraph_get();meshes=[];allpos=[]
@@ -137,7 +141,7 @@ open(os.path.join(out,'horse-mesh.js'),'w').write('// Original sculpture generat
 print('Mesh vertices',offset,'triangles',len(idx)//6,'bounds',bounds)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out,'horse_mesh.blend'))
 # Preview for artists only (not shipped or used at runtime).
-bpy.ops.object.camera_add(location=(4.6,-8.8,4.4));cam=bpy.context.object;cam.rotation_euler=(Vector((0,0,1.37))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.type='ORTHO';cam.data.ortho_scale=3.3;bpy.context.scene.camera=cam
+bpy.ops.object.camera_add(location=(4.5,-8.8,4.8));cam=bpy.context.object;cam.rotation_euler=(Vector((0,0,1.13))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.type='ORTHO';cam.data.ortho_scale=2.85;bpy.context.scene.camera=cam
 for loc,power,size in [((2,-4,6),600,4),((-4,-2,5),350,3),((1,3,5),700,3)]:
  bpy.ops.object.light_add(type='AREA',location=loc);l=bpy.context.object;l.data.energy=power;l.data.shape='DISK';l.data.size=size;l.rotation_euler=(Vector((0,0,1.3))-l.location).to_track_quat('-Z','Y').to_euler()
 s=bpy.context.scene;s.render.engine='CYCLES';s.cycles.samples=80;s.cycles.use_denoising=False;s.render.film_transparent=True;s.render.resolution_x=480;s.render.resolution_y=480;s.render.resolution_percentage=100;s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGBA';s.render.filepath=os.path.join(out,'preview.png');bpy.ops.render.render(write_still=True)

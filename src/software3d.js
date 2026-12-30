@@ -5,12 +5,6 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const unit=v=>{const l=Math.hypot(...v);return v.map(x=>x/l);};
 const L=unit([-.57,.78,.70]),L2=unit([.83,.32,-.32]),H=unit([L[0],L[1],L[2]+1]),H2=unit([L2[0],L2[1],L2[2]+1]);
-const light=(n,gloss,shine,highlight)=>{
- const lum=.43+.54*Math.max(0,dot(n,L))+.20*Math.max(0,dot(n,L2));
- const spec=shine*Math.pow(Math.max(0,dot(n,H)),gloss)+.12*Math.pow(Math.max(0,dot(n,H2)),24)+.08*Math.pow(1-Math.max(n[2],0),3);
- const rim=highlight?.10*Math.pow(1-Math.max(n[2],0),2):0;
- return [lum,spec+rim];
-};
 const marks={1:[[0,0]],2:[[-.39,.39],[.39,-.39]],3:[[-.39,.39],[0,0],[.39,-.39]],4:[[-.39,.39],[.39,-.39],[.39,.39],[-.39,-.39]],5:[[-.39,.39],[.39,-.39],[.39,.39],[-.39,-.39],[0,0]],6:[[-.39,.39],[.39,-.39],[.39,.39],[-.39,-.39],[-.39,0],[.39,0]]};
 function diceColor(x,y,z){
  const a=Math.abs(x),b=Math.abs(y),c=Math.abs(z);let n,q,r;
@@ -30,11 +24,15 @@ function raster(data,rotation,scale,color,kind,highlight,pixels){
  for(let i=0;i<n;i++){
   const j=i*7,k=i*3,px=v[j],py=v[j+1],pz=v[j+2],nx=v[j+3],ny=v[j+4],nz=v[j+5],part=v[j+6];
   x[i]=half+(m[0]*px+m[3]*py+m[6]*pz)*scale;y[i]=half-(m[1]*px+m[4]*py+m[7]*pz)*scale;z[i]=m[2]*px+m[5]*py+m[8]*pz;
-  const norm=unit([m[0]*nx+m[3]*ny+m[6]*nz,m[1]*nx+m[4]*ny+m[7]*nz,m[2]*nx+m[5]*ny+m[8]*nz]);
-  const [lum,spec]=light(norm,kind?55:part===2?60:45,kind?.25:part===2?.40:part===3?.09:.36,highlight);
+  let u=m[0]*nx+m[3]*ny+m[6]*nz,w=m[1]*nx+m[4]*ny+m[7]*nz,q=m[2]*nx+m[5]*ny+m[8]*nz;
+  const inv=1/Math.sqrt(u*u+w*w+q*q);u*=inv;w*=inv;q*=inv;
+  const nl=Math.max(0,u*L[0]+w*L[1]+q*L[2]),nl2=Math.max(0,u*L2[0]+w*L2[1]+q*L2[2]);
+  const nh=Math.max(0,u*H[0]+w*H[1]+q*H[2]),nh2=Math.max(0,u*H2[0]+w*H2[1]+q*H2[2]),rim=1-Math.max(q,0);
+  const lum=(kind?.43:.50)+.54*nl+.20*nl2;
+  const spec=(kind?.25:part===2?.40:part===3?.09:.36)*Math.pow(nh,kind?55:part===2?60:45)+.12*Math.pow(nh2,24)+.08*rim*rim*rim+(highlight?.1*rim*rim:0);
   if(kind){shade[k]=lum;shade[k+1]=spec;shade[k+2]=0;}
   else{
-   const tint=part===1?.74:part===2?.86:part===3?.18:1;
+   const tint=part===1?.88:part===2?.94:part===3?.45:1;
    shade[k]=clamp(color[0]*tint*lum+spec);shade[k+1]=clamp(color[1]*tint*lum+spec*.96);shade[k+2]=clamp(color[2]*tint*lum+spec*.89);
   }
  }
@@ -73,7 +71,7 @@ export class SoftwareScene {
  draw(key,data,{x,y,scale,rotation,color=[1,1,1],kind=0,opacity=1,highlight=0}){
   // Supersampling gives clean, antialiased contours at playing-piece scale.
   const size=Math.max(16,Math.ceil(scale*3.6)),px=Math.max(32,Math.min(256,Math.ceil(size*this.dpr*1.35)));
-  const sig=[key,px,rotation.map(v=>Math.round(v*160)).join(','),color.join(','),highlight].join('|');
+  const sig=[key,px,Math.round(scale*4),rotation.map(v=>Math.round(v*110)).join(','),color.join(','),highlight].join('|');
   let bmp=this.cache.get(sig);
   if(!bmp){
    bmp=raster(data,rotation,scale*px/size,color,kind,highlight,px);

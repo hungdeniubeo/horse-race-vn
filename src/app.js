@@ -1,4 +1,4 @@
-import {COLORS,TRACK,LANE,position,globalSquare} from './board.js';
+import {COLORS,TRACK,LANE,position} from './board.js';
 import {newGame,legalMoves,rollDice,applyMove,passTurn,botMove,upgradeBoardState} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
@@ -6,8 +6,13 @@ import {OnlineClient} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
 import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
 import {playMotion,turnEffect,winEffect} from './animation.js';
-import {makeHorseArt,attachHorseBoard,yawForStep,YARD_YAW} from './horse-art.js';
+import {makeHorseArt,attachHorseBoard,restYaw} from './horse-art.js';
 const $=id=>document.getElementById(id);
+let pieceStyle='classic';
+try{if(localStorage.getItem('horse-piece-style')==='full')pieceStyle='full';}catch{}
+$('pieceStyle').value=pieceStyle;
+$('board').dataset.pieceStyle=pieceStyle;
+$('pieceStyle').onchange=()=>{pieceStyle=$('pieceStyle').value;$('board').dataset.pieceStyle=pieceStyle;try{localStorage.setItem('horse-piece-style',pieceStyle);}catch{}};
 $('brandArt').append(makeHorseArt(1));
 const defaultSeats=()=>COLORS.map((c,i)=>({color:i,name:i===0?'Bạn':'Máy '+c.name,bot:i!==0,level:'medium'}));
 function localGame(){try{const saved=JSON.parse(localStorage.getItem('horse-race-vn-v1')||'null');if(saved?.state?.players?.length)return {...saved,state:upgradeBoardState(saved.state)};}catch{}return {state:newGame(defaultSeats(),'vietnam'),preset:'vietnam'};}
@@ -50,7 +55,7 @@ function renderHorses(){
    if(move&&human)token.classList.add('valid');
    token.disabled=!(move&&human);token.setAttribute('aria-label',p.name+' - Ngựa '+(i+1)+(move?' (nước đi hợp lệ)':''));
    const [r,c]=visual?.position||position(p,h,i);place(token,r+.5,c+.5);
-   let yaw=YARD_YAW;if(!visual&&h.zone==='track'){const next=TRACK[(globalSquare(p.color,h.progress)+1)%TRACK.length];yaw=yawForStep([r,c],h.progress===state.rules.gateProgress?LANE[p.color][0]:next);}else if(!visual&&h.zone==='home'){const next=LANE[p.color][Math.min(5,h.step)]||LANE[p.color][5];yaw=yawForStep(h.step===6?LANE[p.color][4]:[r,c],next);}token.setAttribute('data-yaw',String(yaw));token.style.zIndex=String(move&&human?35:5+Math.floor(r));
+   token.setAttribute('data-yaw',String(restYaw({zone:visual?.zone||h.zone,position:[r,c]},p.color)));token.style.zIndex=String(move&&human?35:5+Math.floor(r));
    token.onclick=()=>{if(move&&canAct()){unlockSound();if(room)send('move',{horse:i});else localMove(move);}};
  }));
  board.querySelectorAll('[data-horse]').forEach(el=>{if(!activeKeys.has(el.dataset.horse))el.remove();});

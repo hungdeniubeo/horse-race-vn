@@ -1,4 +1,4 @@
-# Cờ Cá Ngựa VN · v0.5.1
+# Cờ Cá Ngựa VN · v0.6
 Game cờ cá ngựa độc lập chạy trên trình duyệt. HTML/CSS/JavaScript, không cần thư viện bên ngoài.
 
 ## Chạy thử
@@ -20,9 +20,9 @@ Khi chạy local, phòng chơi ở bộ nhớ máy chủ (mất khi restart). N�
 Chế độ máy/đấu bot cũ vẫn dùng được. Online hiện hỗ trợ người chơi thật; đồng bộ định kỳ qua HTTP (1.1s khi đang chơi, chậm hơn ở phòng chờ/tab ẩn), không phải WebSocket. Xúc xắc và các nước hợp lệ được server tính; server dùng kiểm tra phiên bản khi cập nhật, tránh hai người chiếm cùng một màu hoặc thao tác trùng lượt. Âm thanh và xúc xắc 3D là tài nguyên tự tạo, không lấy file từ website khác. Ngựa nhảy từng ô trên đúng đường đi, xuất chuồng bằng một cú nhảy, va chạm rồi quân bị đá bay về đúng bãi. Mỗi bước di chuyển và lần đá có hiệu ứng riêng; online nhận cùng dữ liệu hoạt ảnh từ server, không thay đổi luật chơi.
 
 ## WebGL và hình học 3D
-- Quân ngựa là tượng toàn thân đúc độc lập, được dựng bằng Blender, tối ưu và xuất mesh có chỉ số, pháp tuyến và nhóm vật liệu. Trình duyệt chiếu sáng và vẽ trực tiếp bằng WebGL; không sử dụng ảnh render 2D cho quân cờ.
-- Xúc xắc là mesh khối bo tròn kín, mã shader vẽ đúng số chấm trên từng mặt, quay theo lực tung và dừng đúng kết quả máy chủ. Ngựa quay theo hướng từng bước, khi bị đá xoay trong không gian 3D.
-- Nguồn dựng: `assets/model/create_horse_mesh.py`; hình học đóng gói: `src/horse-mesh.js`. Render preview Blender chỉ dành để kiểm tra nghệ thuật và không dùng trong game.
+- Quân cờ mặc định là tượng đầu và cổ ngựa truyền thống trên đế tròn nhiều tầng, có thể đổi sang kiểu nguyên thân trong mục Quân cờ. Hai mẫu được dựng độc lập bằng Blender, tối ưu và xuất mesh có chỉ số, pháp tuyến và nhóm vật liệu. Trình duyệt chiếu sáng và vẽ trực tiếp bằng WebGL; không sử dụng ảnh render 2D cho quân cờ.
+- Xúc xắc là mesh khối bo tròn kín, mã shader vẽ đúng số chấm trên từng mặt, quay theo lực tung và dừng đúng kết quả máy chủ. Ngựa nhảy theo một timeline liên tục đi qua tất cả các ô, có quỹ đạo cong, bóng tiếp đất, hướng quay được nội suy tại khúc cua; khi bị đá xoay trong không gian 3D.
+- Nguồn dựng: `assets/model/create_horse_mesh.py`, `assets/model/create_classic_mesh.py`; hình học đóng gói: `src/horse-mesh.js`, `src/classic-mesh.js`. Render preview Blender chỉ dành để kiểm tra nghệ thuật và không dùng trong game.
 - Một canvas WebGL cho bàn cờ, một canvas cho xúc xắc. Không cần CDN hay cài thư viện ngoài. Trình duyệt không hỗ trợ WebGL dùng bộ rasterizer 3D bằng CPU, vẫn vẽ chính mesh đó theo thời gian thực; chỉ dùng ký hiệu đơn giản nếu cả canvas 2D cũng không hoạt động.
 - Vị trí ra quân là góc ngoài ngay dưới cửa vào của màu đỏ, các màu khác xoay 90 độ tương ứng. Đi hết 51 bước tới cửa chuồng. Ván lưu từ bản cũ được chuyển chỉ số để giữ nguyên vị trí vật lý các quân đang trên đường.
 

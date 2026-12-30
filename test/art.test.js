@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HORSE_MESH} from '../src/horse-mesh.js';
+import {CLASSIC_MESH} from '../src/classic-mesh.js';
 import {decodeHorse,roundedCube,transformVec} from '../src/webgl.js';
 import {makeHorseArt,yawForStep,YARD_YAW} from '../src/horse-art.js';
 import {DICE_FACE_NORMALS,faceRotation} from '../src/dice.js';
@@ -10,6 +11,12 @@ test('horse is actual indexed mesh, has normals and four sculpt material parts',
  assert.ok(v.length>5000);assert.ok(i.length>10000);
  assert.ok(i.every(x=>x<HORSE_MESH.vertexCount));
  const parts=new Set();for(let j=0;j<v.length;j+=7){parts.add(v[j+6]);assert.ok(Number.isFinite(v[j]));assert.ok(Math.abs(Math.hypot(v[j+3],v[j+4],v[j+5])-1)<.05);}
+ assert.deepEqual([...parts].sort(),[0,1,2,3]);
+});
+test('traditional head-and-neck token is a distinct solid indexed mesh',()=>{
+ const classic=decodeHorse(CLASSIC_MESH);assert.notEqual(CLASSIC_MESH.vertices,HORSE_MESH.vertices);
+ assert.ok(CLASSIC_MESH.vertexCount>1000);assert.ok(classic.indices.every(i=>i<CLASSIC_MESH.vertexCount));
+ const parts=new Set();for(let j=6;j<classic.vertices.length;j+=7)parts.add(classic.vertices[j]);
  assert.deepEqual([...parts].sort(),[0,1,2,3]);
 });
 test('horse hit target has color and no image data',()=>{
