@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/readme/cover.svg" alt="Cờ Cá Ngựa VN – minh họa" width="960">
+</p>
+
 # Cờ Cá Ngựa VN
 
 Game cờ cá ngựa trên trình duyệt, hỗ trợ chơi offline và online cùng bạn bè. Viết bằng HTML, CSS và JavaScript thuần.
@@ -8,6 +12,22 @@ Game cờ cá ngựa trên trình duyệt, hỗ trợ chơi offline và online c
 - Tạo phòng online cho 2–4 người, tham gia bằng link hoặc mã phòng.
 - Hai chế độ: 2 xúc xắc / 4 ngựa và 1 xúc xắc / 2 ngựa.
 - Quân cờ và xúc xắc 3D, hỗ trợ cả máy tính và điện thoại.
+
+## Luật chơi
+
+![Minh họa bốn bước chơi](assets/readme/rules.svg)
+
+| Điều kiện | 2 xúc xắc / 4 ngựa | 1 xúc xắc / 2 ngựa |
+|---|---|---|
+| Ra quân và thêm lượt | Tung đôi hoặc 1 và 6 | Tung 1 hoặc 6 |
+| Thắng | Đủ bậc 3, 4, 5, 6 | Đủ bậc 5, 6 |
+
+1. **Ra quân:** Tung đúng điều kiện để đưa ngựa ra ô xuất phát.
+2. **Di chuyển:** Đi theo kết quả xúc xắc, không nhảy qua quân khác. Với hai xúc xắc, thông thường đi theo tổng hai viên.
+3. **Đá ngựa:** Dừng đúng ô đối thủ để đưa quân đó về chuồng. Tung đôi có thể đá hai quân nếu cả hai chặng đều hợp lệ.
+4. **Về đích:** Đi đúng số ô đến cửa chuồng, sau đó dùng một mặt xúc xắc để lên bậc cao hơn. Đủ các bậc yêu cầu thì thắng.
+
+**Bảo hiểm ra quân:** Nếu 5 lần tung đầu đều không có nước đi, lần thứ 6 được hỗ trợ ra quân theo điều kiện của game. Chi tiết ở cuối trang.
 
 ## Chạy local
 
@@ -51,7 +71,7 @@ Không có Redis, bản deploy vẫn chơi offline được. Không commit token
 | `test/`, `scripts/` | Kiểm thử và công cụ hỗ trợ |
 
 <details>
-<summary>Luật chơi chi tiết</summary>
+<summary>Luật đặc biệt và các tình huống chi tiết</summary>
 
 | | 2 xúc xắc · 4 ngựa | 1 xúc xắc · 2 ngựa |
 |---|:---:|:---:|
