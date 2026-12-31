@@ -23,12 +23,14 @@ Khi không có nước đi, game tự tung tiếp nếu bạn được thêm lư
 
 ![Bốn bước từ ra quân, di chuyển, đá ngựa đến về đích](assets/readme/rules.svg)
 
-| Kiểu luật | Kết quả cho phép ra quân và tung thêm | Các bậc cần chiếm để thắng |
+| Kiểu luật | Kết quả cho phép ra quân và tung thêm | Các bậc cần chiếm để về đích |
 | --- | --- | --- |
 | 2 xúc xắc · 4 ngựa | Ra đôi hoặc cặp 1 và 6, bất kể thứ tự | 3, 4, 5, 6 |
 | 1 xúc xắc · 2 ngựa | Ra 1 hoặc 6 | 5, 6 |
 
-**Vào chuồng chưa chắc đã thắng.** Ví dụ, nếu bốn ngựa đang đứng ở bậc 2, 4, 5 và 6, bạn vẫn cần đưa ngựa ở bậc 2 lên bậc 3 để thắng.
+**Xếp hạng theo thứ tự về đích.** Ví dụ, nếu bốn ngựa đang đứng ở bậc 2, 4, 5 và 6, bạn cần đưa ngựa ở bậc 2 lên bậc 3 để về đích.
+
+Người về đích đầu tiên giữ hạng 1 và dừng tung, kể cả khi vừa ra đôi. Những người còn lại tiếp tục chơi. Trong ván 4 người, khi có người về hạng 3, người còn lại tự nhận hạng 4. Bảng xếp hạng cuối ván hiển thị theo thứ tự từ hạng 1 đến hạng cuối. Luật này áp dụng cho cả hai kiểu chơi, trên một máy và online.
 
 <details>
 <summary>Di chuyển, đá đôi và lên chuồng</summary>

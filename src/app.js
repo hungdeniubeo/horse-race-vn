@@ -1,5 +1,5 @@
 import {COLORS,TRACK,LANE,position,SEGMENT_LENGTH} from './board.js';
-import {turnTitle,DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,localSeats,availableColor,upgradeLocalDefault} from './view.js';
+import {standings,turnTitle,DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,localSeats,availableColor,upgradeLocalDefault} from './view.js';
 import {newGame,legalMoves,matchMove,resolveMove,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,insuranceEligible,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
@@ -240,9 +240,18 @@ function render(){
  const visualPlayer=currentJob?.type==='move'?currentJob.motion.player:currentJob?.player;
  const p=state.players[visualPlayer??state.turn]||state.players[state.turn],over=state.phase==='finished'&&!busy,mine=busy?(room?p.memberId===room.me:!p.bot):myTurn(),bonus=state.phase==='pass'&&state.rules.bonusOnRelease&&canRelease(state.dice,state.rules);
  $('round').textContent='Vòng '+state.round;
+ const rows=standings(state,over);
+ // Show each place only after the finishing horse has landed on this device.
+ const pendingFinishes=new Set([currentJob,...animationQueue].filter(job=>job?.motion?.kind==='home').map(job=>job.motion.player));
+ const rankVisible=pl=>pl.rank&&(over||pl.rank<rows.length&&!pendingFinishes.has(pl.id));
+ const placed=rows.filter(rankVisible).length;
  const leader=over?state.players[state.winner]:p;
+ const humans=rows.filter(pl=>!pl.bot);
+ const viewer=room?rows.find(pl=>pl.memberId===room.me):humans.length===1?humans[0]:null;
+ const result=viewer?.rank?'Bạn xếp hạng '+viewer.rank+'/'+rows.length+'.':'Ván đấu đã kết thúc.';
+ $('playersTitle').textContent=over?'Bảng xếp hạng':'Người chơi';
  const label=$('turnLabel'),name=$('turnName');
- const caption=over?'Chiến thắng':'Đến lượt';
+ const caption=over?'Hạng 1':'Đến lượt';
  if(label.textContent!==caption)label.textContent=caption;
  if(name.textContent!==leader.name)name.textContent=leader.name;
  name.title=leader.name;
@@ -253,15 +262,17 @@ function render(){
   yard.classList.toggle('on-turn',!over&&Number(yard.dataset.color)===p.color);
   yard.classList.toggle('winner',over&&Number(yard.dataset.color)===state.players[state.winner].color);
  }
- $('modeLabel').textContent=(room?'Online · ':'')+state.rules.dice+' xúc xắc · '+state.rules.horses+' ngựa';
+ const mode=(room?'Online · ':'')+state.rules.dice+' xúc xắc · '+state.rules.horses+' ngựa';
+ $('modeLabel').textContent=!over&&placed&&room?.status!=='lobby'?'Đang tranh hạng '+(placed+1):mode;
  const moving=busy&&currentJob?.type==='move';
  const resolving=currentJob?.type==='roll'&&currentJob.revealed;
  const rollMessage=resolving?(currentJob.outcome==='reroll'?'Không có nước đi · tự động tung tiếp…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.outcome==='auto'?'Ngựa vừa ra sẽ tự đi theo kết quả.':''):'';
- $('hint').textContent=playError||(over?'Ván đấu đã kết thúc.':busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
+ $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
  const action=$('action');
  action.hidden=moving;
  action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
  action.disabled=busy||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
+ if(!over&&!busy&&viewer?.rank&&room?.status!=='lobby')action.textContent='Bạn đã về hạng '+viewer.rank;
  const shortcut=canAct()&&homeShortcut(state,valid);
  if(shortcut){
   if(!playError)$('hint').textContent=shortcut.hint;
@@ -282,7 +293,7 @@ function render(){
  mercy.hidden=!message;
  mercy.textContent=message;
  $('players').replaceChildren();
- state.players.forEach(pl=>{
+ rows.forEach(pl=>{
    const current=over?pl.id===state.winner:room?.status!=='lobby'&&pl.id===p.id;
    const row=make('div','player-card'+(current?' active':''),$('players'));
    css(row,COLORS[pl.color]);
@@ -293,10 +304,14 @@ function render(){
    const isMe=room&&pl.memberId===room.me;
    const bot=pl.bot&&!/^Máy(?:\s|$)/i.test(pl.name)?' (Máy)':'';
    make('strong','',name,pl.name+(isMe?' (Bạn)':bot));
-   if(current)make('span','turn-tag',name,over?'Thắng':'Đến lượt');
+   if(current&&!over)make('span','turn-tag',name,'Đến lượt');
+   else if(rankVisible(pl)){
+    row.dataset.rank=String(pl.rank);
+    make('span','rank-tag',name,'Hạng '+pl.rank);
+   }
    const steps=pl.horses.filter(h=>h.zone==='home').map(h=>h.step).sort((a,b)=>a-b);
    make('small','home-count',info,steps.length+'/'+state.rules.horses+' trong chuồng');
-   if(pl.insuranceState!=='done'){
+   if(!over&&!pl.rank&&pl.insuranceState!=='done'){
     const paused=!insuranceEligible(pl);
     make('small','player-insurance',info,'Bảo hiểm '+pl.releaseMisses+'/'+MERCY_MISSES+(paused?' · Tạm dừng':''));
    }
@@ -411,7 +426,7 @@ $('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rule
   'Đứng ngay cửa thì tính tổng hai viên. Đôi 1 vào bậc 2. Tổng trên 6 (ví dụ 3 + 4) thì ngựa này đứng yên.',
   'Từ bậc 1 đến bậc 5, ra đôi bất kỳ mới được lên đúng một bậc. Bậc kế tiếp phải trống. Bậc 6 là cao nhất.'
  ]:['Phải dừng đúng cửa chuồng. Từ cửa, lên bậc theo mặt xúc xắc. Trong chuồng, phải tung được số cao hơn bậc đang đứng.']),
- 'Thắng khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};
+ 'Về đích khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'. Người về đích trước xếp hạng 1 và ngừng tung. Những người còn lại tiếp tục tranh hạng. Người cuối cùng tự nhận hạng cuối.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};
 $('closeRules').onclick=()=>$('rulesDialog').close();$('rulesDialog').addEventListener('close',render);
 
 // Online rooms

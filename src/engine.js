@@ -3,7 +3,7 @@ import {globalSquare,GATE_PROGRESS} from './board.js';
 import {describeMove} from './motion.js';
 export function newGame(seats, preset='vietnam', overrides={}) {
   const rules=rulesFor(preset,overrides);
-  return {rules,players:seats.map((s,i)=>({...s, id:i,insuranceState:'pending',releaseMisses:0,horses:Array.from({length:rules.horses},()=>({zone:'yard'}))})), turn:0,dice:[],phase:'roll',winner:null,round:1,log:['Ván mới bắt đầu.']};
+  return {rules,players:seats.map((s,i)=>({...s, id:i,rank:null,insuranceState:'pending',releaseMisses:0,horses:Array.from({length:rules.horses},()=>({zone:'yard'}))})), turn:0,dice:[],phase:'roll',winner:null,round:1,log:['Ván mới bắt đầu.']};
 }
 export function occupants(state,square) {
   return state.players.flatMap(p=>p.horses.flatMap((h,i)=>h.zone==='track'&&globalSquare(p.color,h.progress)===square?[{player:p.id,horse:i}]:[]));
@@ -162,7 +162,13 @@ export function rollDice(state,rng){
 }
 function nextTurn(s,bonus){
   if(!bonus||s.phase!=='pass')delete s.forcedHorse;
-  if(!bonus){s.turn=(s.turn+1)%s.players.length;if(s.turn===0)s.round++;}
+  if(!bonus){
+    // Preserve seat IDs for board positions, room membership and replay.
+    do{
+      s.turn=(s.turn+1)%s.players.length;
+      if(s.turn===0)s.round++;
+    }while(s.players[s.turn].rank);
+  }
   s.phase='roll';s.dice=[];s.mercyRelease=false;
   return s;
 }
@@ -226,7 +232,19 @@ function commitMove(state,move){
   addLog(s,p.name+' · Ngựa'+(move.kind==='release'?' xuất chuồng':move.kind==='home'?' lên bậc '+move.step:' tiến '+(move.progress-state.players[state.turn].horses[move.horse].progress)+' ô')+(move.capture.length?' và đá '+move.capture.length+' ngựa đối thủ':'')+'.');
   const home=p.horses.filter(h=>h.zone==='home').map(h=>h.step).sort((a,b)=>a-b);
   if(home.length===s.rules.targetSteps.length&&home.every((step,i)=>step===s.rules.targetSteps[i])){
-    s.phase='finished';s.winner=p.id;addLog(s,p.name+' chiến thắng!');return s;
+    p.rank=1+s.players.filter(player=>player.rank).length;
+    if(p.rank===1)s.winner=p.id;
+    addLog(s,p.name+' về hạng '+p.rank+'.');
+    // Finishing takes precedence over bonus rolls, including doubles.
+    if(p.rank<s.players.length-1)return nextTurn(s,false);
+    const last=s.players.find(player=>!player.rank);
+    if(last){
+      last.rank=s.players.length;
+      addLog(s,last.name+' xếp hạng '+last.rank+'.');
+    }
+    delete s.forcedHorse;
+    s.phase='finished';
+    return s;
   }
   return nextTurn(s,!!s.mercyRelease||(s.rules.bonusOnRelease&&canRelease(s.dice,s.rules))||(s.rules.bonusOnCapture&&move.capture.length>0));
 }

@@ -33,3 +33,14 @@ export function turnTitle(name,over=false){
  const length=Array.from(title).length;
  return {title,size:length>24?'long':length>16?'medium':'short'};
 }
+
+// Keep the live list in seat order. Only the final table is sorted by rank.
+// Older games ended at the first finish, so only two-seat results can be inferred.
+export function standings(state,over){
+ if(!over)return state.players;
+ return state.players.map(p=>{
+  if(p.rank)return p;
+  if(p.id===state.winner)return {...p,rank:1};
+  return state.players.length===2?{...p,rank:2}:p;
+ }).sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
+}

@@ -105,8 +105,8 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
             room.game=applyMove(game,move);
             const motion=describeMove(game,move,room.game);
             moveEvent(room,p.id,motion);
-            if(room.game.phase==='finished')room.status='finished';
           }
+          if(room.game.phase==='finished')room.status='finished';
         }else fail(400,'Thao tác không hợp lệ.');
       }
       room.version=expected+1;
