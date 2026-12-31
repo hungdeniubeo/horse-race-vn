@@ -773,6 +773,52 @@ input::placeholder { color: #a18a70; }
   .room-code { flex-wrap: wrap; }
   .color-option > span:first-child { width: 36px; height: 36px; }
 }
+
+/* Player list. The six positions correspond to the six actual home steps. */
+#players { container-type:inline-size; gap:0; }
+#players .player-card {
+ display:grid; grid-template-columns:40px minmax(0,1fr) auto;
+ gap:9px; align-items:center; padding:11px 9px;
+ background:none; border:1px solid transparent; border-radius:0; box-shadow:none;
+}
+#players .player-card:not(.active) + .player-card:not(.active) { border-top-color:#eadcc2; }
+#players .player-card.active {
+ background:linear-gradient(110deg,var(--soft),#fffcf4);
+ border-color:color-mix(in srgb,var(--team) 43%,white);
+ border-radius:12px; box-shadow:inset 3px 0 0 var(--team);
+}
+#players .avatar { width:100%; aspect-ratio:1; border-width:1.5px; }
+#players .player-heading { display:flex; align-items:center; gap:4px 7px; flex-wrap:wrap; }
+#players .player-heading strong { font-size:15px; color:#392a21; line-height:1.25; }
+#players .turn-tag {
+ font-size:10.5px; line-height:1.4; padding:2px 7px; font-weight:750;
+ border-radius:99px; color:white; background:color-mix(in srgb,var(--team) 62%,#251c12);
+}
+#players .home-count { display:block; font-size:12px; color:#71604e; margin-top:3px; }
+#players .player-insurance { display:block; margin:2px 0 0; }
+#players .player-lane { display:flex; gap:3px; }
+#players .player-lane span {
+ display:grid; place-items:center; width:clamp(19px,5.6cqi,25px); aspect-ratio:1;
+ border-radius:6px; font-size:12px; font-weight:600;
+ color:#88775e; background:#f9f2e4; border:1px solid #e6d9c1;
+}
+#players .player-lane .occupied {
+ background:var(--team); color:white; font-weight:850;
+ border-color:color-mix(in srgb,var(--team) 85%,#452106);
+ box-shadow:inset 0 1px 0 #fff6,0 1px 2px #55390922;
+}
+#players .player-card[data-color="1"] .occupied { color:#452900; }
+@container (max-width:370px) {
+ #players .player-card { grid-template-columns:35px minmax(0,1fr); gap:5px 9px; padding:8px; }
+ #players .avatar { grid-row:1/3; grid-column:1; }
+ #players .player-info { display:contents; }
+ #players .player-heading { grid-column:2; grid-row:1; }
+ #players .home-count { grid-column:2; grid-row:2; margin:0; }
+ #players .player-lane { grid-column:2; grid-row:3; }
+ #players .player-insurance { grid-column:2; grid-row:4; }
+ #players .player-lane span { width:clamp(18px,7.4cqi,22px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .launch-pad,.launch-trail,.launch-hit::after,.lane.arrived::before,.lane.arrived::after,

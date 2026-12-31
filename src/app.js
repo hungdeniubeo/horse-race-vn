@@ -271,12 +271,28 @@ function render(){
  mercy.hidden=!message;
  mercy.textContent=message;
  $('players').replaceChildren();
- state.players.forEach((pl)=>{
-   const row=make('div','player-card'+(pl.id===p.id?' active':''),$('players'));css(row,COLORS[pl.color]);
-   make('div','avatar',row).append(makeHorseArt(pl.color));const info=make('div','player-info',row);make('strong','',info,pl.name+(room&&pl.memberId===room.me?' (Bạn)':''));
-   const home=pl.horses.filter(h=>h.zone==='home').length;make('small','',info,(pl.bot?'Máy':'Người chơi')+' · '+home+'/'+state.rules.horses+' về chuồng');
+ state.players.forEach(pl=>{
+   const current=over?pl.id===state.winner:room?.status!=='lobby'&&pl.id===p.id;
+   const row=make('div','player-card'+(current?' active':''),$('players'));
+   css(row,COLORS[pl.color]);
+   row.dataset.color=String(pl.color);
+   make('div','avatar',row).append(makeHorseArt(pl.color));
+   const info=make('div','player-info',row);
+   const name=make('div','player-heading',info);
+   const isMe=room&&pl.memberId===room.me;
+   const bot=pl.bot&&!/^Máy(?:\s|$)/i.test(pl.name)?' (Máy)':'';
+   make('strong','',name,pl.name+(isMe?' (Bạn)':bot));
+   if(current)make('span','turn-tag',name,over?'Thắng':'Đến lượt');
+   const steps=pl.horses.filter(h=>h.zone==='home').map(h=>h.step).sort((a,b)=>a-b);
+   make('small','home-count',info,steps.length+'/'+state.rules.horses+' trong chuồng');
    if(pl.insuranceState==='active')make('small','player-insurance',info,'Bảo hiểm '+pl.releaseMisses+'/'+MERCY_MISSES);
-   const prog=make('div','progress',row);for(let i=0;i<state.rules.horses;i++)make('span',i<home?'done':'',prog);
+   const lane=make('div','player-lane',row);
+   lane.setAttribute('role','img');
+   lane.title=steps.length?'Ngựa ở bậc '+steps.join(', '):'Chưa có ngựa trong chuồng';
+   lane.setAttribute('aria-label',lane.title);
+   for(let step=1;step<=LANE[pl.color].length;step++){
+     make('span',steps.includes(step)?'occupied':'',lane,String(step));
+   }
  });
 
  if(!busy&&room?.status!=='lobby'){
