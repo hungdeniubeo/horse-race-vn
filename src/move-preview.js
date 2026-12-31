@@ -28,20 +28,19 @@ export function previewRoute(groups,horse,landing){
 
 // Each intermediate square gets one dot, unless a destination or its
 // approach chevrons already mark that square. SVG uses 100 units per cell.
+
 export function routeDots(route,groups,turns,landing){
  const targets=new Map(groups.map(g=>[g.to.position.join(','),g]));
  const dots=[];
  for(let i=1;i<route.path.length-1;i++){
-  const {zone,position}=route.path[i],next=route.path[i+1];
+  const {zone,position}=route.path[i];
   if(targets.has(position.join(',')))continue;
-  const approach=targets.get(next.position.join(','));
-  if(next.zone!=='home'&&approach?.options.some(({move})=>
-   move.horse===route.horse&&!move.capture.length&&(landing==null||move.progress===landing)))continue;
   const [r,c]=viewPosition(position,turns);
   dots.push({x:(c+.5)*100,y:(r+.5)*100,radius:zone==='home'?25:13,zone});
  }
  return dots;
 }
+
 
 // Prefer a downward chevron. Avoid the first step and the horse directly
 // above, particularly in a full yard or on the top edge of a rotated board.
@@ -69,18 +68,14 @@ export function approachAngle(route,turns){
  return Math.atan2(r-y-offset,c-x)*180/Math.PI;
 }
 
-const chevron='<path class="approach-chevron" d="M8 6l24 22L8 50"/>';
+
 export const destinationArt=`<span class="target-glow" aria-hidden="true"></span>
  <svg class="target-art" viewBox="0 0 200 200" aria-hidden="true">
   <circle class="target-ripple" cx="100" cy="100" r="56"/>
   <circle class="target-ripple" cx="100" cy="100" r="56"/>
   <circle class="target-ring" cx="100" cy="100" r="44" stroke-dasharray="22 24.1"/>
   <circle class="target-center" cx="100" cy="100" r="18"/>
-  <g class="target-approach">
-   <g transform="translate(-130 72)">${chevron}</g>
-   <g transform="translate(-88 72)">${chevron}</g>
-   <g transform="translate(-46 72)">${chevron}</g>
-  </g>
+ 
   <g class="target-pointer">
    <g><path transform="translate(66 -83) scale(2)" d="M10 3h14v17h8L17 37 2 20h8z"/></g>
   </g>
