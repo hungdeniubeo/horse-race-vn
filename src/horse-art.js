@@ -74,7 +74,12 @@ function poses(tokens,r){
    const size=Math.min(box.width,box.height),scale=size*(settings.scale+(settings.yardScale-settings.scale)*yardWeight);
    const base=.09+(PIECE_LAYOUT.yardFoot-.09)*yardWeight;
    const footX=box.left-r.left+box.width/2,footY=box.top-r.top+box.height/2+size*base;
+   // Keep the upright projected height at the smaller, track-safe size.
+   // Scale only the screen vertical axis; horizontal footprint and foot stay fixed.
    const rotation=mul(mul(camera,ry(profileYaw(yaw,settings.profileBias))),rz(tilt));
+   const boardWidth=r.width/1.16;
+   const heightRatio=Math.min(1,boardWidth*PIECE_LAYOUT.trackWidth/100*settings.scale/scale);
+   for(const i of [1,4,7])rotation[i]*=heightRatio;
    models.push({token,base,size,footX,footY,scale,c,rotation,yaw,lift,glow:token.classList.contains('valid')?1:0,z:+(token.style.zIndex||0)|| (token.classList.contains('motion-ghost')?50:5)});
   }
   models.sort((a,b)=>a.z-b.z||a.y-b.y);
