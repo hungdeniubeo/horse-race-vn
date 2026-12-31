@@ -26,28 +26,21 @@ export function previewRoute(groups,horse,landing){
  return route;
 }
 
-// SVG uses 100 units per square. Leave gaps at landings and around lane
-// numbers so that a route never draws through another destination.
-export function routeGeometry(route,groups,turns,landing){
- const yardBase=PIECE_LAYOUT.yardFoot*PIECE_LAYOUT.yardWidth*15;
+// Each intermediate square gets one dot, unless a destination or its
+// approach chevrons already mark that square. SVG uses 100 units per cell.
+export function routeDots(route,groups,turns,landing){
  const targets=new Map(groups.map(g=>[g.to.position.join(','),g]));
- const points=route.path.map(({zone,position},i)=>{
+ const dots=[];
+ for(let i=1;i<route.path.length-1;i++){
+  const {zone,position}=route.path[i],next=route.path[i+1];
+  if(targets.has(position.join(',')))continue;
+  const approach=targets.get(next.position.join(','));
+  if(next.zone!=='home'&&approach?.options.some(({move})=>
+   move.horse===route.horse&&!move.capture.length&&(landing==null||move.progress===landing)))continue;
   const [r,c]=viewPosition(position,turns);
-  const target=targets.get(position.join(','));
-  const chevrons=zone!=='home'&&target?.options.some(({move})=>
-   move.horse===route.horse&&!move.capture.length&&(landing==null||move.progress===landing));
-  const radius=i===0?0:target?35:zone==='home'?25:13;
-  return {x:(c+.5)*100,y:(r+.5)*100+(zone==='yard'?yardBase:0),radius,target,zone,chevrons};
- });
- const segments=[];
- for(let i=1;i<points.length;i++){
-  const a=points[i-1],b=points[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
-  const at=t=>(a.x+t*dx/len)+','+(a.y+t*dy/len);
-  // Approach chevrons occupy the last square before a free landing.
-  const end=len-(b.chevrons?117:b.radius);
-  if(end>a.radius)segments.push('M'+at(a.radius)+' L'+at(end));
+  dots.push({x:(c+.5)*100,y:(r+.5)*100,radius:zone==='home'?25:13,zone});
  }
- return {line:segments.join(' '),dots:points.slice(1,-1).filter((p,i)=>!p.target&&!points[i+2].chevrons)};
+ return dots;
 }
 
 // Prefer a downward chevron. Avoid the first step and the horse directly

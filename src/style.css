@@ -288,9 +288,7 @@ body:not(.kick-demo) .board-head {
 .horse-arrow path+path { fill:none; stroke:#fff6ad; stroke-width:4; }
 @keyframes arrow-bob { 50% { transform:translateY(-24%); } }
 .move-route { width:100%; aspect-ratio:1; z-index:1; }
-.move-route svg { width:100%; display:block; fill:none; stroke:#79410f; stroke-width:10; stroke-linecap:round; }
-.move-route path+path { stroke:#ffda4b; stroke-width:6; stroke-dasharray:12 12; animation:route-flow .7s linear infinite; }
-@keyframes route-flow { to { stroke-dashoffset:-24; } }
+.move-route svg { width:100%; display:block; }
 .path-dot { stroke:#502908; stroke-width:6; fill:#fff6cd; }
 .path-dot.home { fill:none; stroke:#fff391; stroke-width:4; }
 .move-target {

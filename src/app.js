@@ -8,7 +8,7 @@ import {isCapture,presentationPlan} from './presentation.js';
 import {OnlineClient} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
 import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
-import {previewGroups,previewRoute,routeGeometry,arrowPlacement,approachAngle,destinationArt} from './move-preview.js';
+import {previewGroups,previewRoute,routeDots,arrowPlacement,approachAngle,destinationArt} from './move-preview.js';
 import {playMotion,turnEffect,winEffect,kickCue} from './animation.js';
 import {makeHorseArt,attachHorseBoard,restYaw} from './horse-art.js';
 import {kickExample,milestoneExample} from './kick-demo.js';
@@ -117,10 +117,12 @@ function renderPreviews(valid){
   }
   trail?.remove();arrow?.remove();
   if(!route)return;
-  const {line,dots}=routeGeometry(route,groups,turns,landing);
-  trail=cue('move-route',[7,7]);
-  trail.innerHTML='<svg viewBox="0 0 1500 1500"><path d="'+line+'"/><path d="'+line+'"/>'+
-   dots.map(({x,y,radius,zone})=>'<circle class="path-dot '+zone+'" cx="'+x+'" cy="'+y+'" r="'+radius+'"/>').join('')+'</svg>';
+  const dots=routeDots(route,groups,turns,landing);
+  if(dots.length){
+   trail=cue('move-route',[7,7]);
+   trail.innerHTML='<svg viewBox="0 0 1500 1500">'+
+    dots.map(({x,y,radius,zone})=>'<circle class="path-dot '+zone+'" cx="'+x+'" cy="'+y+'" r="'+radius+'"/>').join('')+'</svg>';
+  }
   if(horse==null)return;
   const {row,col,angle}=arrowPlacement(state,route,turns);
   arrow=cue('horse-arrow');
