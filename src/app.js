@@ -5,7 +5,7 @@ import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
 import {PACE,revealDelay,captureStartAt,pollDelay} from './timing.js';
 import {isCapture,presentationPlan} from './presentation.js';
-import {OnlineClient} from './online.js';
+import {OnlineClient,roomUpdate} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
 import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
 import {homeShortcut,previewGroups,previewRoute,routeDots,arrowPlacement,approachAngle,destinationArt} from './move-preview.js';
@@ -19,7 +19,7 @@ const $=id=>document.getElementById(id);
 $('brandArt').append(makeHorseArt(1));
 function localGame(){try{const saved=JSON.parse(localStorage.getItem('horse-race-vn-v1')||'null');if(saved?.state?.players?.length)return {...saved,state:upgradeLocalDefault(upgradeBoardState(saved.state))};}catch{}return {state:newGame(localSeats(),'vietnam'),preset:'vietnam'};}
 let {state,preset}=localGame(),timer=null,busy=false,pending=false;
-let frontPoll=null;
+let recentRoom=null,frontPoll=null,restoreTimer=null,activePoll=null,refreshNeeded=false;
 let playError='',room=null,frontRoom=null,frontColor=DEFAULT_COLOR,frontPicked=false,lobbyColor=DEFAULT_COLOR,lobbyIdentity='',pollTimer=null,epoch=0,frontRequest=0,boardSignature='';
 const client=new OnlineClient(),diceDisplay=new DiceDisplay($('dice'));
 let animationId=0,animationQueue=[],currentJob=null,animationAbort=null,lastTurn=null,lastWin=false;
@@ -51,7 +51,7 @@ function buildBoard(){
  attachHorseBoard(board);
 }
 function myTurn(){return room?room.status==='playing'&&state.players[state.turn].memberId===room.me:!state.players[state.turn].bot;}
-function canAct(){return !demo&&myTurn()&&!busy&&!pending;}
+function canAct(){return !demo&&myTurn()&&!busy&&!pending&&!refreshNeeded;}
 // Show every legal destination, and the full path for a focused/hovered
 // horse (or the only possible path). Uses the same validated move as execution.
 let selectedHorse=null,previewEvents=null;
@@ -271,7 +271,8 @@ function render(){
  const action=$('action');
  action.hidden=moving;
  action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
- action.disabled=busy||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
+ action.disabled=busy||refreshNeeded||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
+ if(charging)chargeStyle(true);
  if(!over&&!busy&&viewer?.rank&&room?.status!=='lobby')action.textContent='Bạn đã về hạng '+viewer.rank;
  const shortcut=canAct()&&homeShortcut(state,valid);
  if(shortcut){
@@ -330,7 +331,7 @@ function render(){
    if(over&&!lastWin)winEffect($('board'));lastWin=over;
  }
  const noDialog=!$('setup').open&&!$('rulesDialog').open&&!$('onlineDialog').open;
- if(!over&&!busy&&!pending&&state.phase==='pass'&&noDialog&&(!room||myTurn())){
+ if(!over&&!busy&&!pending&&!refreshNeeded&&state.phase==='pass'&&noDialog&&(!room||myTurn())){
    // Only a legacy in-progress turn or a very long automatic reroll chain
    // reaches this state. Continue without requiring user input.
    timer=setTimeout(()=>{if(room)send('pass',{force:.36});else resolveLocal(.36);},PACE.resumePass);
@@ -359,7 +360,7 @@ async function runAnimation(){
  const generation=animationId;const job=animationQueue.shift();currentJob=job;busy=true;animationAbort=new AbortController();
  try{
    if(job.type==='roll'){
-     diceSound();const playback=diceDisplay.roll(job.dice,job.force);render();await playback;
+     diceSound();const playback=diceDisplay.roll(job.dice,job.force,job.at?client.serverNow()-job.at:0);render();await playback;
      if(generation!==animationId)return;
      if(job.outcome&&job.outcome!=='move'){job.revealed=true;render();await new Promise(resolve=>setTimeout(resolve,revealDelay(job.outcome,!!room)));}
    }else{render();await playMotion($('board'),job.motion,animationAbort.signal,turnsForView(),{id:job.id,startAt:job.startAt,now:()=>client.serverNow()});}
@@ -376,22 +377,51 @@ function resolveLocal(force){
  enqueue(result.events);
 }
 function startRoll(force=.35){
- if(busy||pending||state.phase!=='roll'||(room&&!myTurn()))return;
+ if(busy||pending||refreshNeeded||state.phase!=='roll'||(room&&!myTurn()))return;
  if(room){send('roll',{force});return;}
  resolveLocal(force);
 }
 let charging=false,chargeStart=0,chargeFrame=0,power=0,chargePointer=null,skipClick=false;
-function paintPower(value){power=value;$('powerBar').style.width=(value*100)+'%';$('powerPercent').textContent=Math.round(value*100)+'%';}
-function tick(now){if(!charging)return;const phase=((now-chargeStart)/800)%2;paintPower(Math.max(.08,phase<=1?phase:2-phase));chargeFrame=requestAnimationFrame(tick);}
-function finishCharge(launch){
- if(!charging)return;charging=false;cancelAnimationFrame(chargeFrame);$('action').classList.remove('charging');
- const force=power;chargePointer=null;paintPower(0);if(launch){skipClick=true;setTimeout(()=>skipClick=false,350);startRoll(force);}
+function paintPower(value){
+ power=value;
+ const percent=Math.round(value*100),bar=$('powerBar');
+ bar.style.setProperty('--level',(value*100)+'%');
+ if(bar.getAttribute('aria-valuenow')!==String(percent)){
+  bar.setAttribute('aria-valuenow',String(percent));
+  $('powerPercent').textContent=percent+'%';
+ }
 }
-$('action').addEventListener('pointerdown',e=>{if(e.button!==0||!canAct()||state.phase!=='roll')return;e.preventDefault();unlockSound();charging=true;chargePointer=e.pointerId;chargeStart=performance.now();paintPower(.1);$('action').classList.add('charging');try{$('action').setPointerCapture(e.pointerId);}catch{}chargeFrame=requestAnimationFrame(tick);});
+function tick(now){
+ if(!charging)return;
+ const phase=((now-chargeStart)/800)%2;
+ paintPower(Math.max(.08,phase<=1?phase:2-phase));
+ chargeFrame=requestAnimationFrame(tick);
+}
+function chargeStyle(active){
+ $('powerArea').classList.toggle('charging',active);
+ $('action').classList.toggle('charging',active);
+ $('action').textContent=active?'Thả để tung':'Giữ để tung';
+}
+function finishCharge(launch){
+ if(!charging)return;
+ charging=false;cancelAnimationFrame(chargeFrame);chargeStyle(false);
+ const force=power;chargePointer=null;paintPower(0);
+ if(launch){skipClick=true;setTimeout(()=>skipClick=false,350);startRoll(force);}
+}
+$('action').addEventListener('pointerdown',e=>{
+ if(charging||e.button!==0||!canAct()||state.phase!=='roll')return;
+ e.preventDefault();unlockSound();charging=true;chargePointer=e.pointerId;chargeStart=performance.now();
+ paintPower(.1);chargeStyle(true);
+ try{$('action').setPointerCapture(e.pointerId);}catch{}
+ chargeFrame=requestAnimationFrame(tick);
+});
 $('action').addEventListener('pointerup',e=>{if(charging&&e.pointerId===chargePointer){e.preventDefault();finishCharge(true);}});
-$('action').addEventListener('pointercancel',()=>finishCharge(false));
+for(const type of ['pointercancel','lostpointercapture']){
+ $('action').addEventListener(type,e=>{if(e.pointerId===chargePointer)finishCharge(false);});
+}
+window.addEventListener('blur',()=>finishCharge(false));
 $('action').onclick=()=>{
- if(skipClick)return;
+ if(skipClick||refreshNeeded)return;
  unlockSound();
  if(state.phase==='finished'){if(room)send('rematch');else openSetup();return;}
  if(!canAct())return;
@@ -443,10 +473,15 @@ function colorPicker(target,selected,taken,onPick){
 }
 function renderFront(){
  const taken=frontRoom?.players.map(p=>p.color)||[];
+ const resume=$('resumeRoom');
+ resume.hidden=!recentRoom||$('createRoom').hidden||!OnlineClient.tokenFor(recentRoom);
+ resume.disabled=pending;
+ if(!resume.hidden)resume.textContent='Vào lại phòng '+recentRoom;
  const code=$('joinCode').value.trim().toUpperCase(),savedToken=/^[A-HJ-NP-Z2-9]{6}$/.test(code)&&OnlineClient.tokenFor(code);
  $('joinOtherLabel').hidden=!savedToken;
  if(!savedToken)$('joinOther').checked=false;
  const rejoin=savedToken&&!$('joinOther').checked;
+ $('joinRoom').textContent=rejoin?'Vào lại phòng':'Vào phòng';
  if(!frontPicked||taken.includes(frontColor)){frontPicked=false;frontColor=availableColor(taken);}
  colorPicker('onlineColors',frontColor,taken,i=>{frontPicked=true;frontColor=i;renderFront();});
  $('joinRoom').disabled=pending||frontRoom?.status==='closed'||(!rejoin&&(frontColor===-1||frontRoom?.status==='playing'||frontRoom?.status==='finished'));
@@ -455,7 +490,7 @@ function renderFront(){
 async function inspectCode(code){
  const id=++frontRequest;frontRoom=null;renderFront();
  if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code))return;
- try{const summaryClient=new OnlineClient();summaryClient.use(code);const found=await summaryClient.request();if(id!==frontRequest||room)return;frontRoom=found;error(found.status==='lobby'?'':found.status==='closed'?'Phòng đã đóng.':'Phòng đã bắt đầu.');renderFront();}
+ try{const summaryClient=new OnlineClient();summaryClient.use(code);const found=await summaryClient.request();if(id!==frontRequest||room)return;frontRoom=found;error(found.status==='closed'?'Phòng đã đóng.':found.status==='lobby'||OnlineClient.tokenFor(code)?'':'Phòng đã bắt đầu.');renderFront();}
  catch(e){if(id===frontRequest&&!room){frontRoom=null;error(e.message);renderFront();}}
 }
 function watchFront(){
@@ -484,29 +519,32 @@ function drawLobby(){
  }
  $('lobbyPresetLabel').hidden=!lobby||!isHost;
  if($('lobbyPreset').dataset.room!==room.code||!lobby){$('lobbyPreset').value=room.preset;$('lobbyPreset').dataset.room=room.code;}
- $('startRoom').hidden=!lobby||!isHost;$('startRoom').disabled=pending||room.players.length<2;
- $('saveProfile').disabled=pending;$('leaveRoom').disabled=pending;
+ $('startRoom').hidden=!lobby||!isHost;$('startRoom').disabled=pending||refreshNeeded||room.players.length<2;
+ $('saveProfile').disabled=pending||refreshNeeded;$('leaveRoom').disabled=pending;
  $('onlineButton').textContent='Phòng '+room.code;$('new').textContent='Rời phòng';
 }
-function accept(next){
- if(!next?.me)return;
- if(room?.code===next.code&&next.version<=room.version)return;
- playError='';const old=room,initial=!old||old.code!==next.code,oldEvent=initial?next.eventId:old.eventId;
- room=next;
- if(initial)setURL(room.code);
+function accept(next,refresh=false){
+ const update=roomUpdate(room,next,{refresh,hidden:document.hidden,backlog:animationQueue.length});
+ if(!update)return;
+ const {initial,reset,snap,events}=update;
+ const old=room,previous=state;
+ playError='';room=next;
+ if(initial){setURL(room.code);error();}
+ if(snap||old?.eventId!==room.eventId){
+  finishCharge(false);selectedHorse=null;$('moveChoices').hidden=true;
+ }
  if(initial||room.status==='lobby'||$('onlineDialog').open)drawLobby();
  if(room.status==='lobby'){
-   if(initial||old.status!=='lobby'){stopAnimations();showDialog();}
-   render();return;
+  if(initial||old.status!=='lobby'){stopAnimations();showDialog();}
+  render();return;
  }
  if(!room.game)return;
- const previous=state;
  state=room.game;preset=room.preset;
- if(initial||old.status==='lobby'){stopAnimations();$('onlineDialog').close();boardSignature='';}
- const events=initial||old.status==='lobby'?[]:room.events.filter(e=>e.id>oldEvent);
+ if(reset){$('onlineDialog').close();boardSignature='';}
+ if(snap){if(busy||reset)stopAnimations();render();return;}
  const jobs=[];
  for(const e of events){
-   if(e.type==='roll')jobs.push({type:'roll',dice:e.dice,force:e.force,outcome:e.outcome,mercy:e.mercy,player:state.players.find(p=>p.memberId===e.actor)?.id});
+   if(e.type==='roll')jobs.push({type:'roll',at:jobs.length?0:e.at,dice:e.dice,force:e.force,outcome:e.outcome,mercy:e.mercy,player:state.players.find(p=>p.memberId===e.actor)?.id});
    else if(e.type==='move'){
      // Old rooms may contain events sent by the prior deployment.
      let motion=e.motion;
@@ -514,67 +552,132 @@ function accept(next){
        const move=resolveMove(previous,e);
        if(move&&previous.players[previous.turn].memberId===e.actor)motion=describeMove(previous,move,state);
      }
-     if(motion)jobs.push({type:'move',motion,mercy:e.mercy,id:e.id,startAt:motion.captures?.length?captureStartAt(e):0});
+     if(motion)jobs.push({type:'move',motion,mercy:e.mercy,id:e.id,startAt:motion.captures?.length?captureStartAt(e):jobs.length?0:e.at});
    }
  }
  enqueue(jobs);
 }
-let pollingEpoch=null;
+function cancelPoll(){
+ clearTimeout(pollTimer);
+ activePoll?.abort();activePoll=null;
+}
 function schedulePoll(delay){
  clearTimeout(pollTimer);
- if(room&&pollingEpoch!==epoch)pollTimer=setTimeout(poll,delay??pollDelay(room.status,myTurn(),document.hidden));
+ if(room&&!activePoll&&!pending&&!document.hidden)
+  pollTimer=setTimeout(poll,delay??pollDelay(room.status,myTurn(),false));
+}
+function resync(){
+ finishCharge(false);
+ if(!room){
+  if(restoreTimer&&!pending&&!document.hidden){clearTimeout(restoreTimer);restore();}
+  return;
+ }
+ cancelPoll();clearTimeout(timer);
+ refreshNeeded=true;
+ if(busy)stopAnimations();
+ if($('onlineDialog').open)drawLobby();
+ playError='Đang đồng bộ lại bàn cờ…';
+ render();
+ if(!pending&&!document.hidden)poll();
 }
 async function poll(){
  clearTimeout(pollTimer);
- if(!room||pollingEpoch===epoch)return;
- if(pending){schedulePoll();return;}
- const current=pollingEpoch=epoch;
+ if(!room||activePoll||pending||document.hidden)return;
+ const controller=activePoll=new AbortController();
+ const started=performance.now(),full=refreshNeeded;
  let retry;
  try{
-  const next=await client.request(null,{version:room.version,eventId:room.eventId});
-  if(current===epoch)accept(next);
+  const cursor=full?{}:{version:room.version,eventId:room.eventId};
+  const next=await client.request(null,cursor,controller.signal);
+  if(activePoll!==controller)return;
+  if(full&&(next?.me!==room.me||next.code!==room.code||next.version<room.version))throw new Error('Đang đồng bộ lại bàn cờ…');
+  refreshNeeded=false;
+  if(full)error();
+  accept(next,full);
  }catch(e){
-  if(current!==epoch)return;
-  notice(e.message);
-  if(e.status===401||e.status===404){resetOnline(false);showFront();error(e.message);return;}
-  retry=1800;
+  if(activePoll!==controller)return;
+  if(e.status===401||e.status===404){resetOnline(true);showFront();error(e.message);return;}
+  refreshNeeded=true;finishCharge(false);
+  playError='Đang kết nối lại với phòng…';
+  if($('onlineDialog').open){drawLobby();error(playError);}
+  render();
+  retry=900;
  }finally{
-  if(pollingEpoch===current)pollingEpoch=null;
-  if(current===epoch)schedulePoll(retry);
+  if(activePoll===controller){
+   activePoll=null;
+   // Count the request time toward the interval instead of adding it again.
+   schedulePoll(retry??Math.max(80,pollDelay(room.status,myTurn(),false)-(performance.now()-started)));
+  }
  }
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
+document.addEventListener('visibilitychange',resync);
+window.addEventListener('online',resync);
+window.addEventListener('pageshow',event=>{if(event.persisted)resync();});
 async function send(action,body={}){
- if(!room||pending)return;
- const current=epoch;pending=true;playError='';error();render();drawLobby();
- try{const next=await client.request(action,{...body,version:room.version});if(current!==epoch)return;if(action==='leave'){resetOnline(true);return;}accept(next);}
- catch(e){if(current===epoch){notice(e.message);if(e.status===409){try{accept(await client.request());}catch{}}}}
- finally{if(current===epoch){pending=false;render();drawLobby();schedulePoll();}}
+ if(!room||pending||refreshNeeded)return;
+ cancelPoll();
+ const current=epoch;pending=true;playError='';error();render();
+ if($('onlineDialog').open)drawLobby();
+ try{
+  const next=await client.request(action,{...body,version:room.version,eventId:room.eventId});
+  if(current!==epoch)return;
+  if(action==='leave'){resetOnline(true);return;}
+  accept(next,refreshNeeded);
+ }catch(e){
+  if(current!==epoch)return;
+  // The server may have committed a move before the response was lost.
+  // Read back its state; never resend a roll or a move automatically.
+  if(['roll','move','pass','start','rematch'].includes(action)||!e.status||e.status>=500)refreshNeeded=true;
+  notice(e.message);
+ }finally{
+  if(current===epoch){
+   pending=false;
+   if(refreshNeeded)resync();
+   else{render();schedulePoll();}
+   if($('onlineDialog').open)drawLobby();
+  }
+ }
 }
 function resetOnline(forget){
- epoch++;clearTimeout(pollTimer);stopAnimations();pending=false;finishCharge(false);
+ if(!forget&&room?.game)recentRoom=room.code;
+ else if(recentRoom===room?.code)recentRoom=null;
+ epoch++;cancelPoll();clearTimeout(restoreTimer);restoreTimer=null;refreshNeeded=false;stopAnimations();pending=false;finishCharge(false);
  playError='';if(forget)client.forget();client.use(null,null);room=null;lobbyIdentity='';setURL(null);
  const local=localGame();state=local.state;preset=local.preset;boardSignature='';$('onlineButton').textContent='Chơi online';$('new').textContent='Ván mới';
  if($('onlineDialog').open)$('onlineDialog').close();render();
 }
-function leave(){if(room?.status==='lobby')send('leave');else resetOnline(false);}
+function leave(){if(room?.status==='lobby'&&!refreshNeeded)send('leave');else resetOnline(false);}
 async function connect(action){
- if(pending)return;const name=$('onlineName').value.trim();if(!name){error('Nhập tên của bạn trước.');$('onlineName').focus();return;}
+ if(pending)return;const name=$('onlineName').value.trim();
  const code=$('joinCode').value.trim().toUpperCase();if(action==='join'&&!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){error('Nhập mã phòng gồm 6 ký tự.');return;}
  const token=action==='join'&&!$('joinOther').checked?OnlineClient.tokenFor(code):null;
+ if(!name&&!token){error('Nhập tên của bạn trước.');$('onlineName').focus();return;}
  if(frontColor<0&&!token){error('Không còn màu ngựa trống.');return;}
- pending=true;renderFront();error();clearTimeout(timer);nameCache(name);
+ epoch++;clearTimeout(restoreTimer);restoreTimer=null;pending=true;renderFront();error();clearTimeout(timer);if(name)nameCache(name);
  try{
   client.use(action==='join'?code:null,token);
   let next;
-  if(action==='join'&&client.token){try{next=await client.request();}catch(e){if(e.status!==401)throw e;client.forget();}}
+  if(action==='join'&&client.token){
+   try{next=await client.request();}
+   catch(e){
+    if(e.status===401||e.status===404)client.forget();
+    if(e.status!==401)throw e;
+   }
+  }
   next||=await client.request(action,{name,color:frontColor,preset:'vietnam'});
-  epoch++;accept(next);poll();
+  accept(next);
  }catch(e){error(e.message);if(action==='join')inspectCode(code).then(()=>{if(!room)error(e.message);});}
- finally{pending=false;renderFront();render();drawLobby();}
+ finally{pending=false;renderFront();render();drawLobby();schedulePoll();}
 }
 $('onlineButton').onclick=()=>{if(room){drawLobby();showDialog();}else showFront(new URL(location.href).searchParams.get('room')||'');};$('onlineClose').onclick=()=>$('onlineDialog').close();
-$('onlineDialog').addEventListener('close',()=>{clearTimeout(frontPoll);render();});
+$('onlineDialog').addEventListener('close',()=>{
+ clearTimeout(frontPoll);
+ if(!room&&restoreTimer){
+  clearTimeout(restoreTimer);restoreTimer=null;epoch++;client.use(null,null);pending=false;playError='';
+ }
+ render();
+});
+$('resumeRoom').onclick=()=>{$('joinCode').value=recentRoom;$('joinOther').checked=false;connect('join');};
 $('createRoom').onclick=()=>connect('create');$('joinRoom').onclick=()=>connect('join');
 $('joinOther').onchange=renderFront;
 $('joinCode').oninput=()=>{$('joinOther').checked=false;const code=$('joinCode').value.toUpperCase();$('joinCode').value=code;error();inspectCode(code);};
@@ -584,14 +687,31 @@ $('leaveRoom').onclick=()=>{if(room?.status==='lobby'||confirm('Rời bàn chơi
 $('copyRoom').onclick=async()=>{try{await navigator.clipboard.writeText(shareURL());$('copyRoom').textContent='Đã sao chép';setTimeout(()=>$('copyRoom').textContent='Sao chép link',1500);}catch{prompt('Sao chép link phòng:',shareURL());}};
 async function restore(){
  const code=new URL(location.href).searchParams.get('room')?.toUpperCase();
- if(!code)return;
+ if(!code||room||pending)return;
  const token=OnlineClient.tokenFor(code);
- if(token){
-   client.use(code,token);
-   try{const next=await client.request();epoch++;accept(next);poll();return;}
-   catch(e){if(e.status===401)client.forget();}
+ if(!token){showFront(code);return;}
+ const current=++epoch;
+ client.use(code,token);
+ pending=true;clearTimeout(timer);render();
+ try{
+  const next=await client.request();
+  if(current===epoch){restoreTimer=null;accept(next);}
+ }catch(e){
+  if(current!==epoch)return;
+  if(e.status===401||e.status===404){
+   restoreTimer=null;client.forget();showFront(code);error(e.message);
+  }else{
+   // Keep the saved seat during transient failures, including a page reload.
+   if(!$('onlineDialog').open)showFront(code);
+   error('Đang kết nối lại với phòng…');
+   restoreTimer=setTimeout(restore,1200);
+  }
+ }finally{
+  if(current===epoch){
+   pending=false;render();schedulePoll();
+   if($('onlineDialog').open){if(room)drawLobby();else renderFront();}
+  }
  }
- showFront(code);
 }
 function setupKickDemo(){
  document.body.classList.add('kick-demo');

@@ -58,11 +58,12 @@ export class DiceDisplay {
   canvas.className='dice-flight';canvas.setAttribute('aria-hidden','true');
   this.el.append(canvas);this.canvas=canvas;this.scene=new GLScene(canvas);
  }
- roll(values,force=.45){
+ roll(values,force=.45,late=0){
   this.setup(values.length);this.cancel();this.animated=true;const serial=this.serial;
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if(!reduced)this.prepare();
-  const duration=reduced?70:710+force*270,start=performance.now();
+  // Absorb up to one observer poll of network delay while keeping the roll readable.
+  const duration=reduced?70:Math.max(420,710+force*270-Math.min(320,Math.max(0,late))),start=performance.now();
   const previous=this.items.map((_,i)=>this.values[i]||(i?5:6));
   let facesReady=false;
   this.items.forEach(({stage})=>stage.setAttribute('aria-label','Đang tung'));

@@ -176,7 +176,7 @@ export async function playMotion(board,motion,signal,turns=0,{id,startAt,now=Dat
    const hit=victims.filter(({piece})=>piece.from.position[0]===r&&piece.from.position[1]===c);
    if(!hit.length&&end<path.length-1)continue;
    const leg={...motion,from:path[start],to,path:path.slice(start,end+1)};
-   const late=start===0&&victims.length&&startAt?Math.max(0,now()-startAt):0;
+   const late=start===0&&startAt?Math.max(0,now()-startAt):0;
    if(start)mover.classList.remove?.('motion-landing');
    if(hit.length&&!warning&&!reduced())warning=incoming(board,hit[0].piece,turns,signal);
    await moveAlongPath(board,mover,leg,signal,turns,late,hit.length>0);

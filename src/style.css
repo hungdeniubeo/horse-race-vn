@@ -607,17 +607,52 @@ button.move-target { pointer-events:auto; cursor:pointer; }
 /* Reserve the same compact space for a roll and its movement feedback. */
 .turn-controls {
  display:flex; flex-direction:column; justify-content:center; gap:5px;
- --button-height:48px; min-height:calc(var(--button-height) + 46px);
+ --button-height:48px; min-height:calc(var(--button-height) + 57px);
 }
 .power-area {
- display:flex; align-items:center; gap:10px; color:#ffebca;
- font-size:10px; line-height:14px; font-weight:800; letter-spacing:.08em;
+ display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px;
+ padding:3px 1px; color:#ffebbf; user-select:none;
 }
-#powerPercent { min-width:4ch; text-align:right; font-variant-numeric:tabular-nums; }
-.power-track { flex:1; height:7px; border-radius:9px; overflow:hidden; background:#ffffff2c; }
-.power-track > div { width: 0; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #74c6a1, #f7d27d, #ff8372); transition: width 30ms linear; }
+.power-label {
+ display:flex; align-items:center; gap:4px; white-space:nowrap;
+ font-size:11px; line-height:1; font-weight:800; letter-spacing:.05em; text-transform:uppercase;
+}
+.power-label svg { width:14px; height:18px; fill:#ffda79; stroke:#ffe6a7; stroke-linejoin:round; }
+#powerPercent {
+ min-width:48px; padding:3px 5px; text-align:center; border-radius:7px;
+ background:#421f13; color:#ffdf93; box-shadow:inset 0 1px 2px #260f09,0 1px 0 #f7cb8266;
+ font:800 13px/16px system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+.power-track {
+ --level:0%; position:relative; height:14px; border-radius:20px;
+ border:1px solid #e8b567; background:linear-gradient(#35150c,#582b1b);
+ box-shadow:0 0 0 2px #47220f,0 2px 1px #e4a557, inset 0 2px 3px #240d09;
+}
+/* Reveal a fixed gradient so each notch keeps its color as force changes. */
+.power-fill,.power-track::after {
+ position:absolute; inset:1px; border-radius:inherit; pointer-events:none;
+}
+.power-fill {
+ background:linear-gradient(#ffffff66,transparent 50%,#70260724),
+  linear-gradient(90deg,#3fc194,#95d975 31%,#ffe26c 57%,#ffad43 79%,#ff623e);
+ clip-path:inset(0 calc(100% - var(--level)) 0 0);
+}
+.power-track::after {
+ content:""; background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#33180e8f calc(10% - 1px) 10%);
+}
+.power-pin {
+ position:absolute; z-index:1; top:50%; left:var(--level); transform:translate(-50%,-50%);
+ height:20px; width:8px; border:1px solid #fff3c1; border-radius:5px;
+ background:linear-gradient(90deg,#dda24c,#fff7d3 45%,#f8c769);
+ box-shadow:0 0 0 1px #693612,0 2px 4px #240e09b0;
+}
+.power-area.charging .power-pin { box-shadow:0 0 0 1px #8a4718,0 0 10px 2px #ffcd68; }
+.power-area.charging #powerPercent { background:#ffe39a; color:#4a240f; box-shadow:0 1px 3px #381407; }
 .primary#action { min-height:var(--button-height); padding:11px; touch-action:none; user-select:none; }
-.primary.charging { background: #ffcf68; box-shadow: 0 0 0 4px #f8d17b45; }
+.primary#action.charging {
+ background:linear-gradient(#fff0b0,#ffc24b); border-color:#ffe2a0;
+ box-shadow:inset 0 1px 3px #b67526,0 0 0 3px #f8d17b45;
+}
 #hint { overflow-wrap:anywhere; text-align:center; color:#ffeddc; font-size:13px; line-height:1.4; }
 .turn-controls:has(#action[hidden]) #hint {
  color:#ffdf94; font-size:17px; font-weight:800; text-wrap:balance;

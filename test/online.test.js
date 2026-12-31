@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {OnlineClient} from '../src/online.js';
+import {OnlineClient,roomUpdate} from '../src/online.js';
 import {PACE,revealDelay} from '../src/timing.js';
 function storage(){
  const m=new Map();return {getItem:key=>m.get(key)??null,setItem:(key,value)=>m.set(key,String(value)),removeItem:key=>m.delete(key)};
@@ -51,4 +51,65 @@ test('active observers poll faster than idle tabs and see shorter online pauses'
   assert.ok(revealDelay(result,true)>0&&revealDelay(result,true)<revealDelay(result));
  }
  assert.equal(revealDelay('move',true),0);
+});
+
+const prev={code:'ABCDEF',me:'A',status:'playing',version:5,eventId:3,events:[]};
+const latest={...prev,version:6,eventId:4,serverNow:1200,events:[{id:4,type:'move',at:1000}]};
+test('a stale poll cannot change seats, rewind a room or replay the same move',()=>{
+ for(const changed of [{code:'ABCXYZ'},{me:'B'},{me:null},{version:4}]){
+  assert.equal(roomUpdate(prev,{...latest,...changed},{refresh:true}),null);
+ }
+ assert.equal(roomUpdate(latest,latest),null);
+ assert.equal(roomUpdate(latest,latest,{refresh:true}).snap,true);
+ const live=roomUpdate(prev,latest);
+ assert.equal(live.snap,false);
+ assert.deepEqual(live.events,latest.events);
+});
+test('restore, hidden tab, event gaps and obsolete queues show the current board immediately',()=>{
+ for(const update of [
+  roomUpdate(null,latest),roomUpdate(prev,latest,{refresh:true}),
+  roomUpdate(prev,latest,{hidden:true}),roomUpdate(prev,latest,{backlog:8}),
+  roomUpdate(prev,{...latest,eventId:30}),roomUpdate(prev,{...latest,serverNow:4000})
+ ]){
+  assert.ok(update.snap);
+  assert.deepEqual(update.events,[]);
+ }
+ const replay=roomUpdate(prev,{...latest,eventId:5,events:[{id:4,type:'lobby'},{id:5,type:'start'}]});
+ assert.ok(replay.reset&&replay.snap);
+});
+
+test('a delayed join response from a previous session cannot replace the new room token',async t=>{
+ globalThis.location={origin:'https://example.test'};
+ t.after(()=>delete globalThis.location);
+ let release;
+ t.mock.method(globalThis,'fetch',()=>new Promise(resolve=>{release=resolve;}));
+ const client=new OnlineClient();client.use('ABCDEF');
+ const old=client.request('join',{name:'A'});
+ client.use('ABCXYZ','new-token');
+ release(Response.json({room:prev,token:'old-token'}));
+ await assert.rejects(old,/Mất kết nối/);
+ assert.equal(client.code,'ABCXYZ');assert.equal(client.token,'new-token');
+ assert.equal(client.requests.size,0);
+});
+
+test('stalled reads time out, cancelled requests clear and the next full read succeeds',async t=>{
+ globalThis.location={origin:'https://example.test'};
+ t.after(()=>delete globalThis.location);
+ const client=new OnlineClient();client.use(prev.code,'seat');
+ const times=[];
+ t.mock.method(globalThis,'setTimeout',(callback,ms)=>{times.push({callback,ms});return 1;});
+ t.mock.method(globalThis,'fetch',(url,{signal})=>new Promise((resolve,reject)=>{
+  if(times.length<3)signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+  else{
+   assert.equal(url.searchParams.has('version'),false);
+   resolve(Response.json({room:latest}));
+  }
+ }));
+ const poll=client.request(null,prev);
+ assert.equal(times[0].ms,4000);
+ times[0].callback();await assert.rejects(poll,/Mất kết nối/);
+ const controller=new AbortController(),cancelled=client.request(null,prev,controller.signal);
+ controller.abort();await assert.rejects(cancelled,/Mất kết nối/);
+ assert.deepEqual(await client.request(),latest);
+ assert.equal(client.requests.size,0);
 });

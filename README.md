@@ -8,12 +8,13 @@
 
 - **Chơi trên một máy** — Chọn **Ván mới**, chọn kiểu luật và số người. Chọn **Người** hoặc **Máy** cho từng vị trí. Nếu đấu với máy, bạn có thể chọn độ khó **Dễ**, **Vừa** hoặc **Khó**. Trình duyệt tự lưu ván đang chơi trên thiết bị.
 - **Chơi online** — Chọn **Chơi online**, nhập tên, chọn màu rồi bấm **Tạo phòng online**. Gửi link hoặc mã phòng 6 ký tự cho bạn bè. Khi có ít nhất 2 người, chủ phòng chọn kiểu luật và bấm **Bắt đầu ván**. Mỗi người thấy bãi ngựa của mình ở góc dưới bên phải.
+- **Vào lại ván đang chơi** — Trên cùng tab, chọn **Chơi online** rồi **Vào lại phòng**. Bạn cũng có thể mở lại link phòng trên trình duyệt còn lưu phiên chơi. Khi bạn quay lại tab hoặc có mạng trở lại, game lấy trạng thái mới nhất từ máy chủ và bỏ qua các hiệu ứng đã lỡ.
 - **Thử hiệu ứng** — Mở **Xem luật chơi** rồi chọn **Thử ra quân, đá ngựa và lên chuồng**. Bàn thử chạy riêng, không làm thay đổi ván đang chơi.
 
 ### Khi đến lượt bạn
 
 1. Xem tên và màu người chơi ở phía trên xúc xắc. Nếu tên dài bị rút gọn bằng dấu **…**, rê chuột lên tên để xem đầy đủ.
-2. Nhấn nút **Giữ để tung** để lấy lực rồi thả tay để gieo xúc xắc. Lực tung chỉ thay đổi chuyển động của xúc xắc. Mỗi mặt vẫn có xác suất như nhau.
+2. Nhấn **Giữ để tung**, theo dõi phần trăm trên thanh lực và thả tay để gieo xúc xắc. Lực tung chỉ thay đổi chuyển động của xúc xắc. Mỗi mặt vẫn có xác suất như nhau.
 3. Chọn ngựa có viền sáng. Trên máy tính, rê chuột lên ngựa để thấy mũi tên vàng. Ngựa sẽ nhấp nhô nếu thiết bị không bật chế độ giảm chuyển động. Các dấu chấm cho biết đường đi. Bạn cũng có thể dùng phím **Tab** để xem trước đường đi.
 4. Nếu ngựa có nhiều nước đi, chọn ô đích hoặc nút tương ứng. Dấu chấm than đỏ báo nước đá. Nếu chỉ một ngựa có thể đến ô đó, bạn có thể chọn thẳng ô đích.
 
@@ -129,6 +130,6 @@ Mỗi lần chạy mở bốn phiên trình duyệt với kết quả xúc xắc
 
 Game dùng WebGL để vẽ quân ngựa. Khi WebGL không khả dụng, bộ vẽ bằng CPU sử dụng cùng mô hình 3D. Để chỉnh hình dáng bằng Blender, chạy `npm run model:edit -- classic`, lưu thay đổi rồi chạy `npm run model:export -- classic`. Xem [hướng dẫn chỉnh và xuất mô hình](assets/model/README.md).
 
-Khi chơi online, máy chủ gieo xúc xắc, xác thực nước đi và xử lý bảo hiểm. Khi chờ người khác đi và tab đang hiển thị, trình duyệt kiểm tra lại sau 320 ms kể từ khi nhận phản hồi. Nếu phiên bản phòng vẫn như cũ, máy chủ chỉ trả về tín hiệu xác nhận và thời gian đồng bộ. Với hai viên độc lập, 6 cặp đôi và 2 kết quả 1–6 hoặc 6–1 tạo ra 8 trên 36 khả năng ra quân, tương đương khoảng 22,22%.
+Khi chơi online, máy chủ gieo xúc xắc, xác thực nước đi và xử lý bảo hiểm. Khi chờ người khác đi và tab đang hiển thị, trình duyệt kiểm tra khoảng mỗi 320 ms, tính cả thời gian chờ phản hồi. Nếu phiên bản phòng vẫn như cũ, máy chủ chỉ trả về tín hiệu xác nhận và thời gian đồng bộ. Với hai viên độc lập, 6 cặp đôi và 2 kết quả 1–6 hoặc 6–1 tạo ra 8 trên 36 khả năng ra quân, tương đương khoảng 22,22%.
 
 </details>

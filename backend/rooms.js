@@ -17,14 +17,16 @@ function event(room,type,data={}){room.eventId=(room.eventId||0)+1;const at=Date
 function moveEvent(room,actor,motion,mercy=false){
   event(room,'move',{actor,horse:motion.horse,captures:motion.captures,motion,...(mercy?{mercy:true}:{})});
 }
-export function publicRoom(room,token,summary=false){
+export function publicRoom(room,token,summary=false,after=null){
   const player=playerOf(room,token);
   const base={code:room.code,version:room.version,status:room.status,hostId:room.hostId,players:room.players.map(({id,name,color})=>({id,name,color})),preset:room.preset,serverNow:Date.now()};
   if(summary||!player)return {...base,me:null};
   // Publish choices from the same rules that validate a move on POST.
   // Keep them out of the stored game so they cannot outlive this turn.
   const moves=room.game?.phase==='move'?legalMoves(room.game):[];
-  return {...base,me:player.id,game:room.game,moves,events:room.events,eventId:room.eventId};
+  const events=after!=null&&Number.isInteger(+after)&&+after>=0&&+after<=room.eventId
+    ?room.events.filter(e=>e.id>+after):room.events;
+  return {...base,me:player.id,game:room.game,moves,events,eventId:room.eventId};
 }
 function codeOf(value){const code=String(value||'').trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code))fail(400,'Mã phòng không hợp lệ.');return code;}
 function presetOf(value){if(value!=='vietnam'&&value!=='quick')fail(400,'Chọn kiểu luật hợp lệ.');return value;}
@@ -35,10 +37,7 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
       const room=await load(codeOf(code));
       if(token&&!playerOf(room,token))fail(401,'Phiên phòng không còn hợp lệ.');
       if(token&&Number(version)===room.version)return {unchanged:true,serverNow:Date.now()};
-      const snapshot=publicRoom(room,token);
-      if(snapshot.events&&after!=null&&Number.isInteger(+after)&&+after>=0&&+after<=room.eventId)
-        snapshot.events=snapshot.events.filter(e=>e.id>+after);
-      return {room:snapshot};
+      return {room:publicRoom(room,token,false,after)};
     }
     if(method!=='POST')fail(405,'Phương thức không được hỗ trợ.');
     const action=body.action;
@@ -110,7 +109,7 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
         }else fail(400,'Thao tác không hợp lệ.');
       }
       room.version=expected+1;
-      if(await store.update(room,expected))return {room:publicRoom(room,issuedToken||token),...(issuedToken?{token:issuedToken}:{})};
+      if(await store.update(room,expected))return {room:publicRoom(room,issuedToken||token,false,after),...(issuedToken?{token:issuedToken}:{})};
     }
     fail(409,'Phòng đang thay đổi, vui lòng thử lại.');
   };

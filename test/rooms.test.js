@@ -355,3 +355,23 @@ test('online 3/5 survives a natural launch, a capture and reconnect, then resume
  assert.deepEqual((await c.get(code,b.token)).room.game,room.game);
  assert.deepEqual(faces,[]);
 });
+
+test('move replies omit animations already viewed while a reconnect still reads the full board',async()=>{
+ const c=ctx(),{a,b,code}=await pair(c);
+ const start=(await c.call('start',{},code,a.token)).room;
+ const rolled=(await c.call('roll',{version:start.version},code,a.token)).room;
+ const send=()=>makeHandler(c.store)(new Request('http://local/api/room?code='+code+'&after='+rolled.eventId,{
+  method:'POST',headers:{Authorization:'Bearer '+a.token},
+  body:JSON.stringify({action:'move',version:rolled.version,horse:0})
+ }));
+ const {room}=await (await send()).json();
+ assert.deepEqual(room.events.map(e=>e.type),['move']);
+ assert.equal(room.eventId,rolled.eventId+1);
+ assert.equal((await send()).status,409);
+ for(const token of [a.token,b.token]){
+  const restored=(await c.get(code,token)).room;
+  assert.deepEqual(restored.game,room.game);
+  assert.equal(restored.version,room.version);
+  assert.deepEqual(restored.events.map(e=>e.type),['start','roll','move']);
+ }
+});
