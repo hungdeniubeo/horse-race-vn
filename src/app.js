@@ -7,8 +7,9 @@ import {PACE,revealDelay,captureStartAt} from './timing.js';
 import {isCapture,presentationPlan} from './presentation.js';
 import {OnlineClient} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
-import {describeMove,previewMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
-import {playMotion,turnEffect,winEffect} from './animation.js';
+import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
+import {previewGroups,previewRoute,routeGeometry,arrowPlacement,approachAngle,destinationArt} from './move-preview.js';
+import {playMotion,turnEffect,winEffect,kickCue} from './animation.js';
 import {makeHorseArt,attachHorseBoard,restYaw} from './horse-art.js';
 import {kickExample,milestoneExample} from './kick-demo.js';
 const params=new URL(location.href).searchParams;
@@ -52,7 +53,7 @@ function myTurn(){return room?room.status==='playing'&&state.players[state.turn]
 function canAct(){return !demo&&myTurn()&&!busy&&!pending;}
 // Show every legal destination, and the full path for a focused/hovered
 // horse (or the only possible path). Uses the same validated move as execution.
-let previewHorse=null,selectedHorse=null;
+let selectedHorse=null,previewEvents=null;
 function moveLabel(move){
  const p=state.players[state.turn],distance=move.progress-p.horses[move.horse].progress;
  const label=move.kind==='home'?'Lên bậc '+move.step:move.kind==='release'?'Ra quân':
@@ -63,7 +64,7 @@ function chooseMove(choice){
  if(!canAct())return;
  const move=resolveMove(state,choice);
  if(!move)return;
- selectedHorse=previewHorse=null;
+ selectedHorse=null;
  const {horse,kind,progress,step}=move;
  unlockSound();if(room)send('move',{horse,kind,progress,step});else localMove(move);
 }
@@ -75,7 +76,7 @@ function selectHorse(index){
   options.sort((a,b)=>(a.step??a.progress)-(b.step??b.progress));
   for(const move of options){
    const button=make('button','choice',panel,moveLabel(move));
-   button.type='button';button.onclick=()=>chooseMove(move);
+   button.type='button';button.dataset.landing=move.step??move.progress;button.onclick=()=>chooseMove(move);
   }
   const cancel=make('button','text-button',panel,'Hủy');
   cancel.type='button';cancel.onclick=()=>selectHorse(null);
@@ -83,31 +84,95 @@ function selectHorse(index){
  renderPreviews();
 }
 function renderPreviews(valid){
- const board=$('board');board.querySelectorAll('.move-preview').forEach(el=>el.remove());
+ previewEvents?.abort();
+ const board=$('board');
+ board.querySelectorAll('.move-preview').forEach(el=>el.remove());
  if(!canAct()||state.phase!=='move'){
-  previewHorse=selectedHorse=null;$('moveChoices').hidden=true;return;
+  selectedHorse=null;$('moveChoices').hidden=true;return;
  }
+ previewEvents=new AbortController();
+ const {signal}=previewEvents;
  const moves=(valid??legalMoves(state)).filter(m=>selectedHorse===null||m.horse===selectedHorse);
- const p=state.players[state.turn],groups=new Map(),turns=turnsForView();
- const focused=moves.find(m=>m.horse===(selectedHorse??previewHorse));
- for(const move of moves){
-   const preview=previewMove(state,move),key=preview.to.position.join(',');
-   if(!groups.has(key))groups.set(key,{preview,moves:[]});
-   groups.get(key).moves.push(move);
+ const groups=previewGroups(state,moves),turns=turnsForView(),p=state.players[state.turn];
+ const sources=new Map(),markers=new Map();
+ const targets=new Set(groups.map(({to})=>viewPosition(to.position,turns).join(',')));
+ const targetAbove=(r,c)=>targets.has((r-1)+','+c);
+ function cue(cls,pos){
+  const el=make('span','move-preview '+cls,board);
+  if(pos)placeAtCenter(el,pos,turns);
+  el.setAttribute('aria-hidden','true');return el;
  }
- const trails=focused?[focused]:moves.length===1?moves:[];
- for(const move of trails){
-   const path=previewMove(state,move).path;
-   for(const f of path.slice(1,-1)){const dot=make('span','move-preview path-dot',board);placeAtCenter(dot,f.position,turns);css(dot,COLORS[p.color]);dot.setAttribute('aria-hidden','true');}
+ // Update only the decorative layer on hover. Replacing the buttons here
+ // would lose keyboard focus and cancel clicks on a bobbing destination.
+ let hovered=null,focused=null,trail=null,arrow=null;
+ function update(){
+  const active=hovered??focused,horse=active?.horse??selectedHorse,landing=active?.landing;
+  const route=previewRoute(groups,horse,landing);
+  for(const [i,halo] of sources)halo.classList.toggle('focused',i===horse);
+  for(const [group,marker] of markers){
+   const match=group.options.some(({move})=>move.horse===horse&&(landing==null||(move.step??move.progress)===landing));
+   if(match&&group.options.length>1&&route)marker.style.setProperty('--approach',approachAngle(route,turns)+'deg');
+   marker.classList.toggle('focused',match);
+   marker.classList.toggle('dimmed',horse!=null&&!match);
+  }
+  trail?.remove();arrow?.remove();
+  if(!route)return;
+  const {line,dots}=routeGeometry(route,groups,turns,landing);
+  trail=cue('move-route',[7,7]);
+  trail.innerHTML='<svg viewBox="0 0 1500 1500"><path d="'+line+'"/><path d="'+line+'"/>'+
+   dots.map(({x,y,radius,zone})=>'<circle class="path-dot '+zone+'" cx="'+x+'" cy="'+y+'" r="'+radius+'"/>').join('')+'</svg>';
+  if(horse==null)return;
+  const {row,col,angle}=arrowPlacement(state,route,turns);
+  arrow=cue('horse-arrow');
+  place(arrow,row+.5,col+.5);
+  arrow.style.rotate=angle+'deg';
+  arrow.innerHTML='<svg viewBox="0 0 80 50"><path d="M4 5H26L40 19 54 5H76L40 45Z"/><path d="M14 10H24L40 26 56 10H66"/></svg>';
  }
- for(const {preview,moves:options} of groups.values()){
-   const single=options.length===1,marker=make(single?'button':'span','move-preview move-target'+(focused&&options.some(m=>m.horse===focused.horse)?' focused':''),board);
-   css(marker,COLORS[p.color]);placeAtCenter(marker,preview.to.position,turns);
-   if(options.some(m=>m.capture.length))marker.classList.add('capture-target');
-   const mark=make('span','target-ring',marker);mark.setAttribute('aria-hidden','true');
-   if(single){marker.type='button';marker.setAttribute('aria-label','Ngựa '+(options[0].horse+1)+' · '+moveLabel(options[0]));marker.onclick=()=>chooseMove(options[0]);}
-   else marker.setAttribute('aria-hidden','true');
+ function inspect(el,horse,landing){
+  const choice={horse,landing};
+  el.addEventListener('pointerenter',()=>{hovered=choice;update();},{signal});
+  el.addEventListener('pointerleave',()=>{if(hovered===choice){hovered=null;update();}},{signal});
+  el.addEventListener('focus',()=>{if(el.matches(':focus-visible')){focused=choice;hovered=null;update();}},{signal});
+  el.addEventListener('blur',()=>{if(focused===choice){focused=null;update();}},{signal});
+  if(el.matches(':hover'))hovered=choice;
+  if(el.matches(':focus-visible'))focused=choice;
  }
+ for(const i of new Set(moves.map(m=>m.horse))){
+  const token=board.querySelector('[data-horse="'+pieceKey(p.id,i)+'"]'),h=p.horses[i];
+  const pos=position(p,h,i),[r,c]=viewPosition(pos,turns);
+  token.toggleAttribute('data-target-above',targetAbove(r,c));
+  const halo=cue('horse-halo'+(h.zone==='yard'?' yardpiece':''),pos);
+  sources.set(i,halo);
+  inspect(token,i);
+ }
+ for(const group of groups){
+  const {options,to}=group,single=options.length===1;
+  const marker=make(single?'button':'span','move-preview move-target',board);
+  markers.set(group,marker);placeAtCenter(marker,to.position,turns);
+  if(options.some(({move})=>move.capture.length)){
+   marker.classList.add('capture-target');
+   marker.innerHTML=kickCue;
+  }else{
+   if(to.zone==='home')marker.classList.add('home-target');
+   marker.innerHTML=destinationArt;
+   const [r,c]=viewPosition(to.position,turns);
+   const angle=approachAngle(options[0].preview,turns);
+   marker.style.setProperty('--approach',angle+'deg');
+   if(r===0||angle===90||targetAbove(r,c)){
+    const right=angle===0||(angle!==180&&c>=7&&c<14);
+    marker.style.setProperty('--pointer',right?'90deg':'-90deg');
+   }
+  }
+  if(single){
+   const {move}=options[0];
+   marker.type='button';marker.setAttribute('aria-label','Ngựa '+(move.horse+1)+' · '+moveLabel(move));
+   marker.onclick=()=>chooseMove(move);inspect(marker,move.horse,move.step??move.progress);
+  }else marker.setAttribute('aria-hidden','true');
+ }
+ if(selectedHorse!==null)for(const button of $('moveChoices').querySelectorAll('.choice')){
+  inspect(button,selectedHorse,Number(button.dataset.landing));
+ }
+ update();
 }
 function renderHorses(){
  const board=$('board'),turns=turnsForView();const valid=legalMoves(state),human=canAct();
@@ -130,9 +195,6 @@ function renderHorses(){
     if(options.length===1)chooseMove(move);
     else selectHorse(selectedHorse===i?null:i);
    };
-   const showPath=()=>{if(move&&canAct()&&selectedHorse===null){previewHorse=i;renderPreviews();}};
-   const clearPath=()=>{if(previewHorse===i){previewHorse=null;if(selectedHorse===null)renderPreviews();}};
-   token.onpointerenter=showPath;token.onpointerleave=clearPath;token.onfocus=showPath;token.onblur=clearPath;
  }));
  board.querySelectorAll('[data-horse]').forEach(el=>{if(!activeKeys.has(el.dataset.horse))el.remove();});
  renderPreviews(valid);

@@ -85,12 +85,10 @@ function launch(board,motion,timeline,duration,turns,signal){
  ribbon.style.setProperty('--trail-team',COLORS[motion.color].hex);
  effectAt(board,motion.from.position,'launch-pad','<i></i><i></i><i></i>',signal,turns,570);
 }
+// The same ground marker telegraphs a possible capture and an incoming hit.
+export const kickCue='<i aria-hidden="true"></i><b aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/><path d="M16 8V17 M16 23V23.2"/></svg></b>';
 function incoming(board,piece,turns,signal){
- const [r,c]=viewPosition(piece.from.position,turns);
- const el=effectAt(board,piece.from.position,'kick-warning','<i></i><b>!</b>',signal,turns,5000);
- el.style.setProperty('--warn-x',c>12?'-60%':'65%');
- el.style.setProperty('--warn-y',r<1?'40%':'-74%');
- return el;
+ return effectAt(board,piece.from.position,'kick-warning',kickCue,signal,turns,5000);
 }
 function impact(board,at,signal,turns,color,combo,victim,launchHit){
  const [r,c]=viewPosition(at,turns),[yr,yc]=viewPosition(victim.to.position,turns);

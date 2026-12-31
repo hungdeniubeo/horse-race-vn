@@ -237,9 +237,10 @@ body:not(.kick-demo) .board-head {
 .horse:disabled { opacity: 1; }
 .horse:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .horse.valid { pointer-events: auto; cursor: pointer; }
-.horse.valid.yardpiece::after { top:calc(50% + var(--yard-foot,40%)); bottom:auto; translate:0 -50%; }
-.horse.valid:hover::after { border-color:white; }
-.horse.valid::after, .horse.motion-landing::after {
+/* Extend the hit area over the sculpted head without resizing its mesh. */
+.horse.valid:not([data-target-above])::before { content:""; position:absolute; inset:-60% 18% 85%; }
+.horse.valid.yardpiece:not([data-target-above])::before { top:-40%; }
+.horse.motion-landing::after {
   content: ""; position: absolute; left: -10%; bottom: 1%; width: 120%; height: 31%; z-index: -1;
   border-radius: 50%; border: 2px solid #ffdf74; pointer-events: none;
   box-shadow: 0 0 10px #ffca2f, inset 0 0 5px #f9c44c; animation: glow-piece 1.35s ease-in-out infinite;
@@ -255,22 +256,93 @@ body:not(.kick-demo) .board-head {
 .move-choices .text-button { font-size: 13px; }
 @keyframes glow-piece { 50% { opacity: .6; box-shadow: 0 0 5px #ffca2f, inset 0 0 4px #f9c44c; } }
 
-/* Move preview and animation */
-.move-preview { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
-.path-dot {
-  width: 1.45%; aspect-ratio: 1; z-index: 2; border-radius: 50%; background: #fff9e6;
-  box-shadow: 0 0 0 1.6px color-mix(in srgb, var(--team) 70%, #48301f), 0 1px 3px #42281d35;
+/* All preview art sits on the board, below the shared WebGL piece layer.
+   Only the fixed destination buttons take pointer events. */
+.move-preview { position:absolute; transform:translate(-50%,-50%); pointer-events:none; z-index:2; }
+.horse-halo {
+ width:var(--track-piece-width); aspect-ratio:1; --foot:59%;
 }
+.horse-halo.yardpiece { width:var(--yard-piece-width); --foot:calc(50% + var(--yard-foot)); }
+.horse-halo::before,.horse-halo::after {
+ content:""; position:absolute; top:var(--foot); left:50%; translate:-50% -50%;
+ width:116%; height:39%; border-radius:50%;
+}
+.horse-halo::after {
+ border:2px solid #fff3a3; background:#ffdf5b87;
+ box-shadow:0 0 0 1px #bf7306,0 0 7px #ffc126,inset 0 0 5px #ffad00;
+}
+.horse-halo.focused::after {
+ border-color:white; background:#fff5ac;
+ box-shadow:0 0 0 2px #ffce22,0 0 12px 4px #ffbf16,inset 0 0 5px #ffbc04;
+}
+.horse-halo.focused::before {
+ border:2px solid #ffc21b; animation:source-wave 1.1s ease-out infinite;
+}
+@keyframes source-wave { to { scale:1.37; opacity:0; } }
+.horse-arrow { width:4.6%; aspect-ratio:1.6; transform-origin:0 0; z-index:4; }
+.horse-arrow svg {
+ display:block; width:100%; overflow:visible; fill:#ffcf22; stroke:#482507;
+ stroke-width:6; stroke-linejoin:round; filter:drop-shadow(0 1px 0 white) drop-shadow(0 2px 2px #65320d60);
+ animation:arrow-bob .84s ease-in-out infinite;
+}
+.horse-arrow path+path { fill:none; stroke:#fff6ad; stroke-width:4; }
+@keyframes arrow-bob { 50% { transform:translateY(-24%); } }
+.move-route { width:100%; aspect-ratio:1; z-index:1; }
+.move-route svg { width:100%; display:block; fill:none; stroke:#79410f; stroke-width:10; stroke-linecap:round; }
+.move-route path+path { stroke:#ffda4b; stroke-width:6; stroke-dasharray:12 12; animation:route-flow .7s linear infinite; }
+@keyframes route-flow { to { stroke-dashoffset:-24; } }
+.path-dot { stroke:#502908; stroke-width:6; fill:#fff6cd; }
+.path-dot.home { fill:none; stroke:#fff391; stroke-width:4; }
 .move-target {
-  width: 6%; aspect-ratio: 1; z-index: 4; padding: 0; display: grid; place-items: center;
-  border: 2px solid #e6ad2c; border-radius: 7px; background: #ffe29d39;
-  box-shadow: inset 0 0 0 1px #fffae7, 0 0 0 2px #e9b6384d, 0 0 9px #efb33050;
-  animation: target-pulse 1.2s ease-in-out infinite;
+ width:calc(100% / 15); aspect-ratio:1; padding:0; display:grid; place-items:center;
+ background:none; border:0; border-radius:16%; transition:opacity .14s;
 }
-button.move-target { z-index: 30; pointer-events: auto; cursor: pointer; }
-.move-target.focused, .move-target:hover { background: #ffda726b; border-color: #f2a926; box-shadow: inset 0 0 0 1px white, 0 0 0 2px #e5aa3a95, 0 0 13px #efb33080; }
-.target-ring { width: 35%; aspect-ratio: 1; border: 2px solid #74521d; border-radius: 50%; background: #ffdf7b; box-shadow: 0 0 0 2px #fff3bb95; }
-@keyframes target-pulse { 50% { box-shadow: inset 0 0 0 1px #fffdf0, 0 0 0 3px #e9bc5448, 0 0 12px #efb33070; } }
+button.move-target { pointer-events:auto; cursor:pointer; }
+.move-target.dimmed { opacity:.42; }
+.move-target.dimmed:hover,.move-target.dimmed:focus-visible { opacity:1; }
+/* The sample's motion is expressed in a 200-unit cell. Keep every
+   animated child transparent to input, including art outside the cell. */
+.move-target:not(.capture-target) { container-type:inline-size; overflow:visible; }
+.move-target > * { pointer-events:none; }
+.target-glow {
+ position:absolute; inset:1.5% 1%; border-radius:10%;
+ box-shadow:inset 0 0 0 max(1px,3.5cqi) #f5ac12,inset 0 0 25cqi #ffd23f,0 0 13cqi #ffd23f;
+ animation:target-glow .8s ease-in-out infinite alternate;
+}
+@keyframes target-glow { from { opacity:.45; } to { opacity:1; } }
+.target-art { position:absolute; inset:0; width:100%; height:100%; overflow:visible; fill:none; }
+.target-ripple,.target-ring,.target-pointer,.target-approach { transform-origin:100px 100px; }
+.target-ripple { stroke:#f5ac12; stroke-width:8; animation:target-ripple 1.2s ease-out infinite backwards; }
+.target-ripple+.target-ripple { animation-delay:.6s; }
+@keyframes target-ripple {
+ from { transform:scale(.3); opacity:1; }
+ to { transform:scale(1.7); opacity:0; }
+}
+.target-ring { stroke:#c98200; stroke-width:9; stroke-linecap:round; animation:target-spin 3s linear infinite; }
+@keyframes target-spin { to { transform:rotate(360deg); } }
+.target-center { fill:#ffd23f; stroke:#8a5a00; stroke-width:6; }
+.target-approach { transform:rotate(var(--approach)); }
+.approach-chevron {
+ stroke:#f0a000; stroke-width:12; stroke-linecap:round; stroke-linejoin:round;
+ animation:approach-step .9s ease-in-out infinite backwards;
+}
+.target-approach g:nth-child(2) path { animation-delay:.18s; }
+.target-approach g:nth-child(3) path { animation-delay:.36s; }
+@keyframes approach-step {
+ 0%,100% { opacity:.2; }
+ 40% { opacity:1; transform:translateX(8px); }
+}
+.target-pointer { transform:rotate(var(--pointer,0deg)); }
+.target-pointer path {
+ fill:#ffd23f; stroke:#7a4b00; stroke-width:3; stroke-linejoin:round;
+}
+.target-pointer g { animation:pointer-bob .6s ease-in-out infinite alternate; }
+@keyframes pointer-bob { to { transform:translateY(18px); } }
+.home-target .target-center,.move-target.dimmed :is(.target-pointer,.target-approach) { display:none; }
+.home-target .target-ring { stroke:#ffef9d; r:65px; }
+.home-target .target-ripple { stroke:#ffdd73; }
+.home-target .target-approach { transform:rotate(var(--approach)) translateY(63px) scale(.75); }
+@keyframes target-bob { 0%,100% { translate:0 5%; } 50% { translate:0 -12%; } }
 .horse.motion-ghost { z-index: 50; transition: none; animation: none; will-change: transform; }
 .horse.motion-hidden { visibility: hidden; }
 /* Effects scale with cells, independent of the viewer's board rotation. */
@@ -278,18 +350,28 @@ button.move-target { z-index: 30; pointer-events: auto; cursor: pointer; }
  position: absolute; z-index: 55; width: calc(100% / 15); aspect-ratio: 1;
  transform: translate(-50%, -50%); pointer-events: none; display: grid; place-items: center;
 }
-.kick-warning i {
- position:absolute; inset:54% -12% -8%; border-radius:50%; border:2px dashed #fff8c3;
- box-shadow:0 0 0 2px #ba3c18,0 0 10px #ff7129; animation:warning-pulse .43s ease-in-out infinite alternate;
+/* The ring surrounds the base and the warning sits on its front edge.
+   The preview and the live warning both stay behind parked and moving pieces. */
+.kick-warning,.capture-target { z-index:2; background:radial-gradient(ellipse at 50% 66%,#ff802b91,transparent 73%); }
+:is(.kick-warning,.capture-target) i {
+ position:absolute; width:98%; height:40%; top:39%; border-radius:50%;
+ border:2px solid #fff3b3; background:#ff7134aa;
+ box-shadow:0 0 0 2px #c92f13,0 0 7px 2px #ff682b,inset 0 0 5px 2px #db2c11;
 }
-.kick-warning b {
- position:absolute; display:grid; place-items:center; width:51%; height:58%; color:white; background:#d53424;
- border:1.5px solid #fff3c3; border-radius:60% 60% 55% 16%; box-shadow:0 2px 0 #822517;
- font:1000 clamp(10px,1.4vw,18px)/1 system-ui; transform:translate(var(--warn-x),var(--warn-y)) rotate(13deg);
- animation:warn-bob .32s ease-in-out infinite alternate;
+:is(.kick-warning,.capture-target) i::after {
+ content:""; position:absolute; inset:-12% -5%; border:2px solid #ed421d; border-radius:50%;
+ animation:warning-pulse 1s ease-out infinite;
 }
-@keyframes warning-pulse { to { transform:scale(.78); opacity:.6 } }
-@keyframes warn-bob { to { translate:0 -12%; rotate:-10deg } }
+:is(.kick-warning,.capture-target) b {
+ position:absolute; top:68%; width:36%; aspect-ratio:1; animation:target-bob 1s ease-in-out infinite;
+}
+:is(.kick-warning,.capture-target) svg {
+ display:block; width:100%; overflow:visible; fill:#d83817; stroke:#fff2b5; stroke-width:2.5;
+ filter:drop-shadow(0 1px 1px #742008);
+}
+:is(.kick-warning,.capture-target) path { stroke:white; stroke-width:4.5; stroke-linecap:round; }
+:is(.kick-warning,.capture-target.focused) b, :is(.kick-warning,.capture-target.focused) i::after { animation-duration:.63s; }
+@keyframes warning-pulse { to { scale:1.24 1.5; opacity:0; } }
 .kick-burst, .motion-shock {
  position:absolute; width:100%; height:100%; overflow:visible; animation:kick-burst .31s ease-out forwards;
 }
@@ -439,10 +521,6 @@ button.move-target { z-index: 30; pointer-events: auto; cursor: pointer; }
 .motion-confetti i { position: absolute; top: -5%; width: 8px; height: 12px; border-radius: 2px; animation: confetti-down 1.45s ease-in forwards; }
 @keyframes confetti-down { to { top: 105%; transform: translateX(var(--dx)) rotate(540deg); opacity: .2; } }
 
-/* Capture choices frame the opponent without covering its face. */
-.move-target.capture-target { border-color:#d94828; background:transparent; }
-.capture-target .target-ring { width:100%; height:100%; border:2px dashed #ffec9c; background:none; box-shadow:none; border-radius:6px; }
-.demo-link { color:var(--ink); font-size:14px; font-weight:800; text-underline-offset:3px; }
 .kick-demo .top,.kick-demo main { max-width:min(785px, calc(100svh - 232px)); min-width:min(100%,440px); }
 .kick-demo main { display:block; }
 .kick-demo .side { display:none; }
@@ -646,9 +724,7 @@ input::placeholder { color: #a18a70; }
   .yard-circles span { box-shadow:inset 0 1px 2px #69422761,0 0 0 1px #c6a47487,0 1px 1px 1px #fff; }
   .dice { --die:66px; height:130px; gap:37px; }
   .turn-card, .panel { padding: 16px; }
-  .move-target { border-width: 1px; border-radius: 4px; }
-  .target-ring { border-width: 1.5px; }
-  .path-dot { width: 1.7%; }
+  .horse-halo::after, :is(.kick-warning,.capture-target) i { border-width:1px; }
   dialog { padding: 16px; }
 }
 @media (max-width: 350px) {

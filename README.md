@@ -71,7 +71,7 @@ Nếu cần thử nhiều người trên cùng trình duyệt, mở trang chủ 
 - Từ cửa, chọn bậc theo **một viên**. Ra 6 và 3 được chọn bậc 3 hoặc 6. Những lần sau, chỉ được chọn mặt cao hơn bậc hiện tại. Đang ở bậc 3 thì đôi 2 không lên được bậc 4. Vẫn áp dụng luật chặn quân.
 - Không có nước đi hợp lệ: hệ thống **tự động tung tiếp** nếu đủ điều kiện thêm lượt; nếu không, tự động chuyển sang người kế tiếp.
 - **Bảo hiểm ra quân** được tính riêng cho từng người bị kẹt ngay lần tung đầu. Sau 5 lần đầu không có nước đi, lần bấm tung thứ 6 tự đưa ngựa đầu tiên còn trong chuồng ra và đá đối thủ ở ô xuất phát nếu có. Nếu ngựa cùng màu chắn ô này, quyền bảo hiểm được giữ lại. Sau khi ra quân, game gieo xúc xắc ngẫu nhiên đúng một lần để đi ngựa vừa ra. Một đích hợp lệ thì tự đi, hai đích thì người chơi chọn. Nếu bị chặn, chỉ tung lại khi đủ điều kiện thêm lượt, vẫn dùng ngựa vừa ra. Ra quân thành công bằng bất kỳ cách nào sẽ kết thúc bảo hiểm suốt ván, kể cả khi bị đá về chuồng.
-- Sau khi tung, mọi ô đích hợp lệ phát sáng. Rê chuột hoặc focus vào ngựa để xem đường đi; có thể chọn ngựa hoặc ô đích nếu chỉ có một nước đi tới ô đó.
+- Sau khi tung, ô đích sáng vàng với vòng xoay và mũi tên nhấp nhô. Rê chuột hoặc dùng phím Tab để thấy mũi tên, vòng sáng dưới chân ngựa và đường đi. Nếu có nhiều đích, rê vào từng ô hoặc nút chọn để xem đúng chặng đi. Vòng đỏ có dấu chấm than dưới chân ngựa đối thủ báo nước đá. Có thể bấm thẳng ô đích khi chỉ có một nước đi tới ô đó.
 
 ## 📦 Deploy Vercel
 
