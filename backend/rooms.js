@@ -14,6 +14,9 @@ function ensureLobby(room){if(room.status!=='lobby')fail(409,'Ván đấu đã b
 function checkColor(room,color,except){if(room.players.some(p=>p.color===color&&p.id!==except))fail(409,'Màu này đã có người chọn.');}
 function seat(name,color){return {id:randomBytes(8).toString('hex'),token:randomBytes(24).toString('hex'),name,color};}
 function event(room,type,data={}){room.eventId=(room.eventId||0)+1;const at=Date.now(),capture=type==='move'&&data.motion?.captures?.length;room.events.push({id:room.eventId,type,at,...data,...(capture?{presentationAt:at+CAPTURE_LEAD_MS}:{})});room.events=room.events.slice(-24);}
+function moveEvent(room,actor,motion,mercy=false){
+  event(room,'move',{actor,horse:motion.horse,captures:motion.captures,motion,...(mercy?{mercy:true}:{})});
+}
 export function publicRoom(room,token,summary=false){
   const player=playerOf(room,token);
   const base={code:room.code,version:room.version,status:room.status,hostId:room.hostId,players:room.players.map(({id,name,color})=>({id,name,color})),preset:room.preset,serverNow:Date.now()};
@@ -79,17 +82,18 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
             const force=Math.min(1,Math.max(0,Number(body.force)||.4));
             const result=resolveRolls(game,rng,force);
             room.game=result.state;
-            for(const roll of result.rolls){
-              const {player,...details}=roll;
-              event(room,'roll',{actor:game.players[player].memberId,...details});
+            for(const {type,player,...details} of result.events){
+              const actor=game.players[player].memberId;
+              if(type==='move')moveEvent(room,actor,details.motion,details.mercy);
+              else event(room,'roll',{actor,...details});
             }
-            if(!result.rolls.length)event(room,'pass',{actor:p.id});
+            if(!result.events.length)event(room,'pass',{actor:p.id});
           }else{
             const move=resolveMove(game,body);
             if(!move)fail(409,'Nước đi không hợp lệ.');
             room.game=applyMove(game,move);
             const motion=describeMove(game,move,room.game);
-            event(room,'move',{actor:p.id,horse:move.horse,captures:motion.captures,motion});
+            moveEvent(room,p.id,motion);
             if(room.game.phase==='finished')room.status='finished';
           }
         }else fail(400,'Thao tác không hợp lệ.');

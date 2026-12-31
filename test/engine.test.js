@@ -60,15 +60,60 @@ test('sixth personal roll after five failed release conditions guarantees releas
   s=resolveRolls(s,diceRng(2,4)).state;assert.equal(s.turn,0);
  }
  const result=resolveRolls(s,diceRng(2,5));s=result.state;
- assert.equal(result.rolls[0].mercy,true);assert.deepEqual(s.dice,[2,5]);assert.equal(s.mercyRelease,true);
- assert.ok(legalMoves(s).every(m=>m.kind==='release'));assert.equal(s.players[0].releaseMisses,5);
- s=applyMove(s,legalMoves(s)[1]);assert.equal(s.players[0].horses[1].zone,'track');assert.equal(s.players[0].releaseMisses,0);assert.equal(s.players[0].insuranceState,'done');
- assert.equal(s.turn,0);assert.equal(s.phase,'roll');assert.equal(s.mercyRelease,false);
+ assert.deepEqual(result.events.map(e=>e.motion?.kind||e.type),['release','roll','track']);
+ assert.deepEqual(result.rolls.map(r=>r.dice),[[2,5]]);
+ assert.equal(s.players[0].horses[0].progress,7);
+ assert.equal(s.players[0].releaseMisses,0);assert.equal(s.players[0].insuranceState,'done');
+ assert.equal(s.players[1].releaseMisses,5);
+ assert.equal(s.turn,1);assert.equal(s.phase,'roll');assert.equal(s.forcedHorse,undefined);
 });
-test('mercy prioritizes release even if an already deployed horse could move',()=>{
- const s=newGame(seats);s.players[0].insuranceState='active';s.players[0].releaseMisses=5;s.players[0].horses[0]={zone:'track',progress:10};
- const r=resolveRolls(s,diceRng(4,3));
- assert.ok(r.state.mercyRelease);assert.ok(legalMoves(r.state).every(m=>m.kind==='release'));
+function insuredGame(){
+ const s=newGame(seats);
+ Object.assign(s.players[0],{insuranceState:'active',releaseMisses:5});
+ return s;
+}
+test('insurance moves only the new horse and locks the choice until one double destination is selected',()=>{
+ const s=insuredGame();s.players[0].horses[0]={zone:'track',progress:10};
+ const r=resolveRolls(s,diceRng(2,2));
+ assert.equal(r.state.forcedHorse,1);
+ assert.deepEqual(legalMoves(r.state).map(m=>[m.horse,m.progress]),[[1,4],[1,2]]);
+ assert.equal(applyMove(r.state,{horse:0,kind:'track',progress:12}),r.state);
+ assert.equal(applyMove(r.state,{horse:2,kind:'release',progress:0}),r.state);
+ for(const m of legalMoves(r.state)){
+  const next=applyMove(r.state,m);assert.equal(next.turn,0);assert.equal(next.forcedHorse,undefined);
+  assert.equal(next.players[0].horses[1].progress,m.progress);
+ }
+});
+test('kick on launch survives a blocked move and does not grant an unearned reroll',()=>{
+ const s=insuredGame();
+ s.players[1].horses[0]={zone:'track',progress:28};
+ s.players[1].horses[1]={zone:'track',progress:29};
+ const original=structuredClone(s);
+ const r=resolveRolls(s,diceRng(2,3));
+ assert.deepEqual(s,original);
+ assert.deepEqual(r.events.map(e=>e.type),['move','roll']);
+ assert.equal(r.events[0].motion.captures[0].horse,0);
+ assert.equal(r.state.players[1].horses[0].zone,'yard');
+ assert.equal(r.state.players[0].horses[0].progress,0);
+ assert.equal(r.state.turn,1);assert.equal(r.state.forcedHorse,undefined);
+ assert.equal(r.state.players[0].insuranceState,'done');
+});
+test('a blocked bonus repeats the dice only, even across a bounded batch',()=>{
+ const s=insuredGame();s.players[1].horses[0]={zone:'track',progress:29};
+ const first=resolveRolls(s,diceRng(1,6),.5,1);
+ assert.equal(first.state.phase,'pass');assert.equal(first.state.forcedHorse,0);
+ const r=resolveRolls(first.state,diceRng(2,2,1,1));
+ assert.deepEqual(r.events.map(e=>e.type),['roll','roll','move']);
+ assert.equal(r.state.players[0].horses[0].progress,1);
+ assert.equal(r.state.players[1].horses[0].zone,'yard');
+ assert.equal(r.state.turn,0);assert.equal(r.state.forcedHorse,undefined);
+});
+test('1 and 6 moves the insured horse seven squares then allows a normal new roll',()=>{
+ const r=resolveRolls(insuredGame(),diceRng(1,6));
+ assert.equal(r.state.turn,0);assert.equal(r.state.forcedHorse,undefined);
+ assert.equal(r.state.players[0].horses[0].progress,7);
+ const q=resolveRolls(r.state,diceRng(2,2));
+ assert.ok(legalMoves(q.state).some(m=>m.kind==='release'));
 });
 test('mercy never applies with empty yard, and ends on actual natural release',()=>{
  const s=newGame(seats);s.players[0].insuranceState='active';s.players[0].releaseMisses=5;s.players[0].horses=[1,2,3,4].map(step=>({zone:'home',step}));
@@ -81,13 +126,13 @@ test('mercy entitlement waits if the starting cell is occupied by own horse',()=
  const s=newGame(seats);s.players[0].insuranceState='active';s.players[0].releaseMisses=5;s.players[0].horses[0]={zone:'track',progress:0};
  let r=resolveRolls(s,diceRng(2,3));assert.equal(r.state.mercyRelease,false);assert.equal(r.state.players[0].releaseMisses,5);
  r.state.players[0].horses[0].progress=10;r.state.phase='roll';r.state.dice=[];
- r=resolveRolls(r.state,diceRng(2,3));assert.equal(r.state.mercyRelease,true);
+ r=resolveRolls(r.state,diceRng(2,3));assert.equal(r.rolls[0].mercy,true);assert.equal(r.state.players[0].horses[1].progress,5);
 });
 test('quick mode insurance lets a horse out without changing a three',()=>{
  const s=newGame(seats,'quick');s.players[0].insuranceState='active';s.players[0].releaseMisses=5;
- const r=resolveRolls(s,diceRng(3));assert.deepEqual(r.state.dice,[3]);assert.equal(r.state.mercyRelease,true);
- const moves=legalMoves(r.state);assert.deepEqual(moves.map(m=>m.kind),['release','release']);
- assert.equal(applyMove(r.state,moves[0]).turn,0);
+ const r=resolveRolls(s,diceRng(3));assert.deepEqual(r.state.lastRoll.dice,[3]);
+ assert.equal(r.state.players[0].horses[0].progress,3);
+ assert.equal(r.state.turn,1);
 });
 test('pathological reroll sequence is bounded and resumes automatically',()=>{
  const s=newGame(seats);s.players[0].horses=[1,2,3,4].map(step=>({zone:'home',step}));
@@ -136,7 +181,8 @@ test('insurance starts only on first personal roll with no valid move, independe
  }
  assert.deepEqual(s.players.map(p=>p.releaseMisses),[5,0]);
  const r=resolveRolls(s,diceRng(2,3));assert.equal(r.rolls[0].mercy,true);
- s=applyMove(r.state,legalMoves(r.state)[0]);assert.equal(s.players[0].insuranceState,'done');
+ s=r.state;assert.equal(s.players[0].insuranceState,'done');assert.equal(s.turn,1);
+ s=resolveRolls(s,diceRng(2,3)).state;assert.equal(s.turn,0);
  s.players[0].horses[0]={zone:'yard'};s=resolveRolls(s,diceRng(2,3)).state;
  assert.equal(s.players[0].releaseMisses,0);assert.equal(s.players[0].insuranceState,'done');
 });
@@ -214,10 +260,14 @@ test('all 36 results are preserved regardless of force, bot or insurance',()=>{
    const {state,rolls}=resolveRolls(s,diceRng(a,b),bot?1:0);
    assert.deepEqual(rolls[0].dice,[a,b]);
    assert.deepEqual(state.lastRoll.dice,[a,b]);
-   assert.equal(state.mercyRelease,insured);
+   assert.equal(rolls[0].mercy,insured);
    const natural=a===b||a+b===7&&Math.min(a,b)===1;
-   assert.equal(legalMoves(state).length,insured||natural?4:0);
-   if(rolls[0].outcome==='move')qualifying++;
+   if(insured){
+    if(a===b)assert.deepEqual(legalMoves(state).map(m=>m.progress),[a+b,a]);
+    else assert.equal(state.players[0].horses[0].progress,a+b);
+    assert.equal(state.turn,a===b||natural?0:1);
+   }else assert.equal(legalMoves(state).length,natural?4:0);
+   if(rolls[0].outcome!=='advance')qualifying++;
   }
   assert.equal(qualifying,insured?36:8);
  }
@@ -244,7 +294,7 @@ test('all doubles stop at the first capture unless the next landing is also a ca
 test('offline dice discard excess byte values and distribute accepted bytes evenly',t=>{
  const source=[252,253,254,255,...Array.from({length:252},(_,i)=>i)];
  t.mock.method(globalThis.crypto,'getRandomValues',arr=>{
-  assert.ok(source.length);arr[0]=source.shift();return arr;
+  assert.ok(source.length>=arr.length);arr.set(source.splice(0,arr.length));return arr;
  });
  const counts=[0,0,0,0,0,0],s=newGame(seats);
  for(let i=0;i<126;i++)for(const face of rollDice(s).dice)counts[face-1]++;

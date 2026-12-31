@@ -1,5 +1,6 @@
 import { rulesFor,canRelease,DEFAULT_RULES } from './rules.js';
 import {globalSquare,GATE_PROGRESS} from './board.js';
+import {describeMove} from './motion.js';
 export function newGame(seats, preset='vietnam', overrides={}) {
   const rules=rulesFor(preset,overrides);
   return {rules,players:seats.map((s,i)=>({...s, id:i,insuranceState:'pending',releaseMisses:0,horses:Array.from({length:rules.horses},()=>({zone:'yard'}))})), turn:0,dice:[],phase:'roll',winner:null,round:1,log:['Ván mới bắt đầu.']};
@@ -27,10 +28,13 @@ function trackMove(state,p,h,index,to,release=false){
 export function legalMoves(state) {
   if(state.phase!=='move')return [];
   const p=state.players[state.turn], dice=state.dice, r=state.rules, sum=dice.reduce((a,b)=>a+b,0);
+  // mercyRelease is only for saves awaiting a manual launch in v0.17.1.
+  const releaseAllowed=state.mercyRelease||canRelease(dice,r);
   const moves=[];
   p.horses.forEach((h,i)=>{
+    if(state.forcedHorse!=null&&state.forcedHorse!==i)return;
     if(h.zone==='yard'){
-      if(state.mercyRelease||canRelease(dice,r)){const m=trackMove(state,p,h,i,0,true);if(m)moves.push(m);}
+      if(releaseAllowed){const m=trackMove(state,p,h,i,0,true);if(m)moves.push(m);}
     } else if(h.zone==='track'&&h.progress<r.gateProgress){
       const remaining=r.gateProgress-h.progress,distances=new Set();
       if(sum<=remaining||!r.exactGate)distances.add(Math.min(sum,remaining));
@@ -82,43 +86,58 @@ function addLog(s,message){s.log.unshift(message);s.log=s.log.slice(0,35);}
 export const MERCY_MISSES=5;
 const missesOf=p=>Math.min(MERCY_MISSES,Math.max(0,Number(p.releaseMisses)||0));
 const hasYard=p=>p.horses.some(h=>h.zone==='yard');
-export function releaseAvailable(s,p){
-  return p.horses.some((h,i)=>h.zone==='yard'&&trackMove(s,p,h,i,0,true));
+function firstRelease(s,p){
+  const i=p.horses.findIndex(h=>h.zone==='yard');
+  return i<0?null:trackMove(s,p,p.horses[i],i,0,true);
 }
-function rollFace(rng){
-  // Online rooms supply a uniform draw from Node's randomInt. Offline, discard
-  // the last four byte values so each face has exactly 42 possible inputs.
-  if(rng)return Math.min(6,Math.max(1,Math.floor(rng()*6)+1));
-  const byte=new Uint8Array(1);
-  do{globalThis.crypto.getRandomValues(byte);}while(byte[0]>=252);
-  return 1+byte[0]%6;
+export function releaseAvailable(s,p){return !!firstRelease(s,p);}
+function drawDice(count,rng){
+  // The room supplies independent randomInt(6)/6 draws. Neither force nor
+  // seat, difficulty, previous results or insurance enters the sampler.
+  if(rng)return Array.from({length:count},()=>1+Math.floor(rng()*6));
+  const bytes=new Uint8Array(count);
+  globalThis.crypto.getRandomValues(bytes);
+  for(let i=0;i<count;i++){
+    // Reject only excess bytes, never a valid face. 252 = 42 * 6.
+    while(bytes[i]>=252)globalThis.crypto.getRandomValues(bytes.subarray(i,i+1));
+    bytes[i]=1+bytes[i]%6;
+  }
+  return Array.from(bytes);
+}
+function placeHorse(s,move){
+  const p=s.players[s.turn];
+  p.horses[move.horse]=move.kind==='home'?{zone:'home',step:move.step}:{zone:'track',progress:move.progress};
+  if(move.kind==='release'||!hasYard(p)){p.releaseMisses=0;p.insuranceState='done';}
+  for(const c of move.capture)s.players[c.player].horses[c.horse]={zone:'yard'};
+}
+function rollStep(state,rng){
+  const s=structuredClone(state),p=s.players[s.turn];
+  s.mercyRelease=false;
+  // Resolve the launch and any kick BEFORE drawing either die. The same
+  // horse stays locked through bonus rerolls until it moves or the turn ends.
+  const release=p.insuranceState==='active'&&missesOf(p)>=MERCY_MISSES?firstRelease(s,p):null;
+  if(release){
+    placeHorse(s,release);
+    s.forcedHorse=release.horse;
+    addLog(s,p.name+' tự động ra quân'+(release.capture.length?' và đá ngựa đối thủ':'')+'.');
+  }
+  s.dice=drawDice(s.rules.dice,rng);
+  s.phase='move';
+  const moves=legalMoves(s);
+  if(!hasYard(p))p.insuranceState='done';
+  if(p.insuranceState==='pending')p.insuranceState=moves.length?'done':'active';
+  if(p.insuranceState!=='active')p.releaseMisses=0;
+  else if(!moves.length)p.releaseMisses=Math.min(MERCY_MISSES,missesOf(p)+1);
+  s.lastRoll={player:s.turn,dice:[...s.dice],mercy:!!release};
+  addLog(s,p.name+' tung '+s.dice.join(' + ')+'.');
+  if(!moves.length){s.phase='pass';addLog(s,'Không có nước đi hợp lệ.');}
+  return {state:s,release,moves};
 }
 export function rollDice(state,rng){
-  if(state.phase!=='roll')return state;
-  const s=structuredClone(state),p=s.players[s.turn],yard=hasYard(p);
-  s.mercyRelease=false;
-  s.dice=Array.from({length:s.rules.dice},()=>rollFace(rng));
-  s.phase='move';
-  // Eligibility is decided exactly once, on this player's first roll.
-  if(p.insuranceState==='pending'){
-    p.insuranceState=yard&&!legalMoves(s).length?'active':'done';
-    p.releaseMisses=0;
-  }
-  if(!yard){p.insuranceState='done';p.releaseMisses=0;}
-  else if(p.insuranceState==='active'){
-    if(missesOf(p)>=MERCY_MISSES&&releaseAvailable(s,p)){
-      s.mercyRelease=true;
-      p.releaseMisses=MERCY_MISSES;
-    }else if(!legalMoves(s).length){
-      p.releaseMisses=Math.min(MERCY_MISSES,missesOf(p)+1);
-    }
-  }else p.releaseMisses=0;
-  s.lastRoll={player:s.turn,dice:[...s.dice],mercy:s.mercyRelease};
-  addLog(s,p.name+' tung '+s.dice.join(' + ')+(s.mercyRelease?' · Bảo hiểm ra quân!':'.'));
-  if(!legalMoves(s).length){s.phase='pass';addLog(s,'Không có nước đi hợp lệ.');}
-  return s;
+  return state.phase==='roll'?rollStep(state,rng).state:state;
 }
 function nextTurn(s,bonus){
+  if(!bonus||s.phase!=='pass')delete s.forcedHorse;
   if(!bonus){s.turn=(s.turn+1)%s.players.length;if(s.turn===0)s.round++;}
   s.phase='roll';s.dice=[];s.mercyRelease=false;
   return s;
@@ -133,24 +152,35 @@ export function passTurn(state){
 // requests from pathological RNG/blocked boards. If the entire batch qualifies
 // without a move, leave a resumable pass; clients automatically continue it.
 export function resolveRolls(state,rng,force=.4,maxRolls=6){
-  let s=state,rolls=[];
+  let s=state;
+  const rolls=[],events=[];
+  const result=()=>({state:s,rolls,events});
   if(s.phase==='pass'){
-    const bonus=s.rules.bonusOnRelease&&canRelease(s.dice,s.rules);
+    const actor=s.turn;
     s=passTurn(s);
-    if(!bonus)return {state:s,rolls};
+    if(s.turn!==actor)return result();
   }
   for(let i=0;i<maxRolls&&s.phase==='roll';i++){
-    const actor=s.turn;
-    s=rollDice(s,rng);
+    const before=s,player=s.turn;
+    const {state:rolled,release,moves}=rollStep(s,rng);
+    s=rolled;
+    if(release)events.push({type:'move',player,mercy:true,motion:describeMove(before,release,s)});
     const bonus=s.phase==='pass'&&s.rules.bonusOnRelease&&canRelease(s.dice,s.rules);
-    rolls.push({player:actor,dice:[...s.dice],force:i? .36:force,mercy:!!s.mercyRelease,
-      outcome:s.phase==='pass'?(bonus?'reroll':'advance'):'move'});
-    if(s.phase!=='pass')break;
-    if(bonus&&i===maxRolls-1)break;
+    const auto=s.forcedHorse!=null&&moves.length===1;
+    const roll={player,dice:[...s.dice],force:i ? .36 : force,mercy:!!release,
+      outcome:s.phase==='pass'?(bonus?'reroll':'advance'):auto?'auto':'move'};
+    rolls.push(roll);
+    events.push({type:'roll',...roll});
+    if(auto){
+      s=commitMove(rolled,moves[0]);
+      events.push({type:'move',player,motion:describeMove(rolled,moves[0],s)});
+      break;
+    }
+    if(s.phase!=='pass'||(bonus&&i===maxRolls-1))break;
     s=passTurn(s);
     if(!bonus)break;
   }
-  return {state:s,rolls};
+  return result();
 }
 // Older clients sent only the horse. Accept that only for a unique destination.
 export function resolveMove(state,choice){
@@ -161,11 +191,11 @@ export function resolveMove(state,choice){
 }
 export function applyMove(state,choice){
   const move=resolveMove(state,choice);
-  if(!move)return state;
+  return move?commitMove(state,move):state;
+}
+function commitMove(state,move){
   const s=structuredClone(state),p=s.players[s.turn];
-  p.horses[move.horse]=move.kind==='home'?{zone:'home',step:move.step}:{zone:'track',progress:move.progress};
-  if(move.kind==='release'||!hasYard(p)){p.releaseMisses=0;p.insuranceState='done';}
-  for(const c of move.capture){s.players[c.player].horses[c.horse]={zone:'yard'};}
+  placeHorse(s,move);
   addLog(s,p.name+' · Ngựa'+(move.kind==='release'?' xuất chuồng':move.kind==='home'?' lên bậc '+move.step:' tiến '+(move.progress-state.players[state.turn].horses[move.horse].progress)+' ô')+(move.capture.length?' và đá '+move.capture.length+' ngựa đối thủ':'')+'.');
   const home=p.horses.filter(h=>h.zone==='home').map(h=>h.step).sort((a,b)=>a-b);
   if(home.length===s.rules.targetSteps.length&&home.every((step,i)=>step===s.rules.targetSteps[i])){

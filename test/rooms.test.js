@@ -43,18 +43,47 @@ test('online server automatically rerolls qualifying no-move dice and advances, 
  assert.deepEqual((await c.get(code,b.token)).room.game,rolled.game);
  await assert.rejects(c.call('roll',{version:rolled.version},code,a.token),{status:403});
 });
-test('online mercy uses authoritative counter, release-only moves, and extra roll',async()=>{
- const faces=[2,3],c=ctx(()=>((faces.shift()||2)-1)/6+.01),{a,b,code}=await pair(c);
- await c.call('start',{},code,a.token);const raw=await c.store.get(code),old=raw.version;raw.version++;
- raw.game.players[0].insuranceState='active';raw.game.players[0].releaseMisses=5;raw.game.players[0].horses[0]={zone:'track',progress:10};await c.store.update(raw,old);
- const ready=(await c.call('roll',{version:raw.version,dice:[6,6],mercyRelease:false},code,a.token)).room;
- assert.equal(ready.game.mercyRelease,true);assert.deepEqual(ready.game.dice,[2,3]);assert.equal(ready.events.at(-1).mercy,true);
- assert.deepEqual(ready.events.at(-1).dice,[2,3]);
- assert.deepEqual((await c.get(code,b.token)).room.game.lastRoll.dice,[2,3]);
- await assert.rejects(c.call('move',{version:ready.version,horse:0},code,a.token),{status:409});
- const moved=(await c.call('move',{version:ready.version,horse:1},code,a.token)).room;
- assert.equal(moved.game.turn,0);assert.equal(moved.game.phase,'roll');assert.equal(moved.game.players[0].releaseMisses,0);
- assert.equal((await c.get(code,b.token)).room.game.players[0].horses[1].zone,'track');
+test('one online roll commits launch, kick, fair dice and same-horse movement for all four seats',async()=>{
+ const faces=[2,3],c=ctx(()=>{assert.ok(faces.length);return (faces.shift()-.5)/6;});
+ const a=await c.call('create',{name:'A'}),code=a.room.code,clients=[a];
+ for(const color of [1,2,3])clients.push(await c.call('join',{name:'P'+color,color},code));
+ await c.call('start',{},code,a.token);
+ const raw=await c.store.get(code),old=raw.version++;
+ Object.assign(raw.game.players[0],{insuranceState:'active',releaseMisses:5});
+ raw.game.players[1].horses[0]={zone:'track',progress:42};
+ raw.game.players[2].horses[1]={zone:'track',progress:33};
+ assert.ok(await c.store.update(raw,old));
+ const send=()=>c.call('roll',{version:raw.version,dice:[6,6],mercyRelease:false,horse:3},code,a.token);
+ const {room}=await send();
+ const [launch,roll,move]=room.events.slice(-3);
+ assert.equal(launch.motion.kind,'release');assert.equal(launch.captures[0].player,1);
+ assert.equal(roll.type,'roll');assert.deepEqual(roll.dice,[2,3]);assert.equal(roll.mercy,true);
+ assert.equal(move.motion.kind,'track');assert.equal(move.captures[0].player,2);
+ assert.equal(launch.horse,0);assert.equal(move.horse,launch.horse);
+ assert.deepEqual(launch.motion.to,move.motion.from);
+ assert.equal(room.game.players[0].horses[0].progress,5);assert.equal(room.game.turn,1);
+ assert.deepEqual(faces,[]);
+ await assert.rejects(send(),{status:403});
+ for(const {token} of clients){
+  const r=(await c.get(code,token)).room;
+  assert.deepEqual(r.game,room.game);assert.deepEqual(r.events,room.events);
+ }
+});
+test('online insurance double rejects attempts to switch horses, including after reconnect',async()=>{
+ const c=ctx(()=>.2),{a,b,code}=await pair(c);
+ await c.call('start',{},code,a.token);const raw=await c.store.get(code),v=raw.version++;
+ Object.assign(raw.game.players[0],{insuranceState:'active',releaseMisses:5});
+ raw.game.players[0].horses[0]={zone:'track',progress:10};
+ assert.ok(await c.store.update(raw,v));
+ const ready=(await c.call('roll',{version:raw.version},code,a.token)).room;
+ assert.equal((await c.get(code,a.token)).room.game.forcedHorse,1);
+ const play=(horse,progress)=>c.call('move',{version:ready.version,horse,kind:'track',progress},code,a.token);
+ await assert.rejects(play(0,12),{status:409});
+ await assert.rejects(c.call('roll',{version:ready.version},code,a.token),{status:409});
+ const {room}=await play(1,4);
+ assert.equal(room.game.phase,'roll');assert.equal(room.game.turn,0);
+ assert.equal(room.game.players[0].horses[1].progress,4);
+ assert.deepEqual((await c.get(code,b.token)).room.game,room.game);
 });
 test('player can rename during play but color stays locked',async()=>{
  const c=ctx(),{a,b,code}=await pair(c);await c.call('start',{},code,a.token);

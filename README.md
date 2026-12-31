@@ -1,7 +1,7 @@
 # 🐎 Cờ Cá Ngựa VN
 
 > Cờ cá ngựa chơi ngay trên trình duyệt: đấu với máy hoặc rủ bạn bè chơi online.<br>
-> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.17.1**.
+> Viết bằng HTML/CSS/JavaScript thuần, không cần cài thư viện. Phiên bản **v0.18.0**.
 
 [Chạy thử](#-chạy-thử) · [Chơi online](#-chơi-online) · [Luật chơi](#-luật-chơi) · [Deploy](#-deploy-vercel) · [Cấu trúc](#-cấu-trúc)
 
@@ -40,9 +40,10 @@ Chạy từ thư mục gốc nếu máy đã có Playwright và Chromium. Đặt
 ```sh
 node scripts/room-motion.cjs
 GL=1 node scripts/room-motion.cjs
+INSURANCE=1 node scripts/room-motion.cjs
 ```
 
-Hai lệnh kiểm tra lần lượt chế độ dựng hình bằng CPU và WebGL mô phỏng. Mỗi lần chạy mở bốn phiên trình duyệt riêng, dùng phòng thử trên máy với xúc xắc cố định. Bài thử đối chiếu quỹ đạo, vị trí khi đáp, thao tác đổi kích thước lúc qua góc và ngựa bị đá về chuồng. Cột `px` đo sai số lúc dừng theo pixel CSS, `maxPathError` đo sai số quỹ đạo theo ô và `p95` là phân vị 95 của thời gian giữa các khung hình lấy mẫu, tính bằng mili giây.
+Hai lệnh đầu kiểm tra lần lượt chế độ dựng hình bằng CPU và WebGL mô phỏng. Lệnh thứ ba kiểm tra bảo hiểm lượt 6, gồm ra quân đá đối thủ, tung 2 và 3 rồi đi 5 ô đá tiếp. Mỗi lần chạy mở bốn phiên trình duyệt riêng, dùng phòng thử trên máy với xúc xắc cố định. Bài thử đối chiếu quỹ đạo, vị trí khi đáp, thao tác đổi kích thước lúc qua góc và ngựa bị đá về chuồng. Cột `px` đo sai số lúc dừng theo pixel CSS, `maxPathError` đo sai số quỹ đạo theo ô và `p95` là phân vị 95 của thời gian giữa các khung hình lấy mẫu, tính bằng mili giây.
 
 ## 🎮 Chơi online
 
@@ -69,7 +70,7 @@ Nếu cần thử nhiều người trên cùng trình duyệt, mở trang chủ 
 - Đến **đúng cửa chuồng** bằng một viên hoặc tổng hai viên. Còn 4 ô thì 4 và 3 dùng viên 4, đôi 2 dùng tổng 4. Dừng tại cửa, chưa leo trong cùng nước.
 - Từ cửa, chọn bậc theo **một viên**. Ra 6 và 3 được chọn bậc 3 hoặc 6. Những lần sau, chỉ được chọn mặt cao hơn bậc hiện tại. Đang ở bậc 3 thì đôi 2 không lên được bậc 4. Vẫn áp dụng luật chặn quân.
 - Không có nước đi hợp lệ: hệ thống **tự động tung tiếp** nếu đủ điều kiện thêm lượt; nếu không, tự động chuyển sang người kế tiếp.
-- **Bảo hiểm ra quân:** chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi trong ván không có nước đi hợp lệ và còn ngựa trong chuồng. Mỗi người đếm riêng; sau 5 lần không có nước đi, lần 6 được quyền ra quân nếu ô xuất phát hợp lệ, bất kể số vừa tung. Bảo hiểm không thay đổi mặt xúc xắc. Chọn ngựa ra quân rồi nhận thêm lượt tung. Ngay khi ra quân thành công (tự nhiên hoặc bảo hiểm), quyền bảo hiểm hết hiệu lực suốt ván, kể cả khi bị đá về chuồng. Nếu ô xuất phát bị chặn, quyền bảo hiểm được giữ đến khi có thể ra quân. Ván lưu từ bản cũ giữ vị trí quân; tạo ván mới để dùng đầy đủ quy tắc bảo hiểm mới.
+- **Bảo hiểm ra quân** được tính riêng cho từng người bị kẹt ngay lần tung đầu. Sau 5 lần đầu không có nước đi, lần bấm tung thứ 6 tự đưa ngựa đầu tiên còn trong chuồng ra và đá đối thủ ở ô xuất phát nếu có. Nếu ngựa cùng màu chắn ô này, quyền bảo hiểm được giữ lại. Sau khi ra quân, game gieo xúc xắc ngẫu nhiên đúng một lần để đi ngựa vừa ra. Một đích hợp lệ thì tự đi, hai đích thì người chơi chọn. Nếu bị chặn, chỉ tung lại khi đủ điều kiện thêm lượt, vẫn dùng ngựa vừa ra. Ra quân thành công bằng bất kỳ cách nào sẽ kết thúc bảo hiểm suốt ván, kể cả khi bị đá về chuồng.
 - Sau khi tung, mọi ô đích hợp lệ phát sáng. Rê chuột hoặc focus vào ngựa để xem đường đi; có thể chọn ngựa hoặc ô đích nếu chỉ có một nước đi tới ô đó.
 
 ## 📦 Deploy Vercel

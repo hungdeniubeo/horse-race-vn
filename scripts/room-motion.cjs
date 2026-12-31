@@ -9,9 +9,11 @@ async function run(){
  const {hopTimeline,hopPose}=await import('../src/hop-motion.js');
  const {flightPlan,flightPose}=await import('../src/kick-motion.js');
  const {position}=await import('../src/board.js'),{perspectiveTurns,viewPosition}=await import('../src/view.js');
- const dice=[1,1,5,5,1,3,2,2];
+ const insurance=!!process.env.INSURANCE;
+ const dice=insurance?[2,3]:[1,1,5,5,1,3,2,2];
  const rng=()=>{assert.ok(dice.length);return (dice.shift()-.5)/6;};
- const room=makeRoomService(new MemoryStore(),{rng});
+ const store=new MemoryStore();
+ const room=makeRoomService(store,{rng});
  const errors=[];
  let game,latest;
  const server=createServer(async(req,res)=>{
@@ -20,6 +22,14 @@ async function run(){
    if(url.pathname==='/api/room'){
     let raw='';for await(const chunk of req)raw+=chunk;
     const result=await room({method:req.method,body:raw?JSON.parse(raw):{},code:url.searchParams.get('code'),token:req.headers.authorization?.slice(7)});
+    if(insurance&&result.room.events?.at(-1)?.type==='start'&&req.method==='POST'){
+     const raw=await store.get(result.room.code);
+     Object.assign(raw.game.players[0],{insuranceState:'active',releaseMisses:5});
+     raw.game.players[1].horses[0]={zone:'track',progress:42}; // Red start.
+     raw.game.players[2].horses[0]={zone:'track',progress:33}; // Red +5.
+     assert.ok(await store.update(raw,raw.version));
+     result.room.game=raw.game;
+    }
     if(req.method==='POST'){game=result.room.game;latest=result.room.events?.at(-1);}
     res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result));return;
    }
@@ -113,6 +123,36 @@ async function run(){
    console.table(reports);console.log(label);
    if(reports.some(r=>r.maxPathError>.04))errors.push('trajectory mismatch '+label);
   };
+  if(insurance){
+   await all(p=>p.evaluate(()=>{
+    const board=document.querySelector('#board');
+    const sequence=window.sequence=[];
+    const watch=new MutationObserver(()=>{
+     const phase=board.querySelector('.motion-ghost.capture-spin')?'kick':
+      board.querySelector('.motion-ghost')?(sequence.includes('roll')?'move':'release'):
+      document.querySelector('#dice [aria-label="Đang tung"]')?'roll':null;
+     if(phase&&!sequence.includes(phase))sequence.push(phase);
+    });
+    watch.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-label','class']});
+   }));
+   await host.click('#action:enabled');
+   await all(async(p,i)=>{
+    await p.waitForFunction(()=>window.sequence.includes('move')&&!document.querySelector('.motion-ghost'));
+    const view=await p.evaluate(()=>({
+     sequence:window.sequence,
+     yards:['0-0','1-0','2-0'].map(key=>document.querySelector('[data-horse="'+key+'"]').classList.contains('yardpiece')),
+     dice:[...document.querySelectorAll('#dice [role="img"]')].map(el=>el.getAttribute('aria-label'))
+    }));
+    console.log(i,view);
+    assert.deepEqual(view.sequence,['release','kick','roll','move']);
+    assert.deepEqual(view.yards,[false,true,true]);
+    assert.match(view.dice[0],/Mặt 2/);assert.match(view.dice[1],/Mặt 3/);
+   });
+   assert.equal(game.turn,1);
+   assert.equal(game.players[0].horses[0].progress,5);
+   assert.equal(dice.length,0);assert.deepEqual(errors,[]);
+   return;
+  }
   for(const [player,label] of [[0,'release'],[0,'10 steps + resize'],[0,'4 steps'],[1,'capture']]){
    const p=pages[player];await p.click('#action:enabled');await p.click('[data-horse="'+player+'-0"].valid');
    if(label.startsWith('10')){
