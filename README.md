@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/readme/cover.svg" alt="Cờ Cá Ngựa VN – minh họa" width="960">
+  <img src="assets/readme/cover.webp" alt="Giao diện game Cờ Cá Ngựa VN" width="960">
 </p>
 
 # Cờ Cá Ngựa VN
