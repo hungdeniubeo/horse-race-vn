@@ -28,11 +28,16 @@ export class OnlineClient{
  }
  async request(action,body={}){
   const url=new URL('/api/room',location.origin);if(this.code)url.searchParams.set('code',this.code);
+  if(!action&&body.version!=null){
+   url.searchParams.set('version',body.version);
+   url.searchParams.set('after',body.eventId);
+  }
   const headers={'Content-Type':'application/json'};if(this.token)headers.Authorization='Bearer '+this.token;
   const sent=Date.now();const result=await fetch(url,{method:action?'POST':'GET',headers,...(action?{body:JSON.stringify({action,...body})}:{}),cache:'no-store'});
   let data;try{data=await result.json();}catch{throw new Error('Máy chủ phòng không phản hồi.');}
   if(!result.ok){const e=new Error(data.error||'Không kết nối được phòng.');e.status=result.status;throw e;}
-  this.syncClock(data.room?.serverNow,sent,Date.now());
+  this.syncClock(data.room?.serverNow??data.serverNow,sent,Date.now());
+  if(data.unchanged)return null;
   if(data.token){this.code=data.room.code;this.remember(data.token);}
   else if(this.token&&data.room?.me)this.remember(this.token);
   return data.room;

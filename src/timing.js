@@ -1,11 +1,20 @@
 // Keep the resolved face on screen long enough to understand why a turn
 // changed. This is presentation-only; online dice/moves remain server-owned.
-export const PACE=Object.freeze({reroll:1000,advance:1250,auto:460,botThink:650,resumePass:520,step:195,release:525,home:250});
-export const revealDelay=outcome=>outcome==='reroll'?PACE.reroll:outcome==='advance'?PACE.advance:outcome==='auto'?PACE.auto:0;
+export const PACE=Object.freeze({reroll:1000,advance:1250,auto:460,botThink:650,resumePass:520,step:155,release:420,home:195});
+const ONLINE_REVEAL={reroll:480,advance:560,auto:280};
+export function revealDelay(outcome,online=false){
+ const pace=online?ONLINE_REVEAL:PACE;
+ return outcome==='reroll'||outcome==='advance'||outcome==='auto'?pace[outcome]:0;
+}
 
-// The server gives all four clients a short shared presentation lead. This
-// accommodates the existing 1.1s polling cadence without changing game rules.
-export const CAPTURE_LEAD_MS=1650;
+// Give observers one poll plus network time to synchronize a kick.
+export const WATCH_POLL_MS=320;
+export const CAPTURE_LEAD_MS=WATCH_POLL_MS+230;
+export function pollDelay(status,myTurn,hidden){
+ if(hidden)return 4000;
+ if(status==='lobby')return 900;
+ return status==='playing'&&!myTurn?WATCH_POLL_MS:1500;
+}
 export const CAPTURE_RETREAT_MS=790;
 export const CAPTURE_IMPACT_MS=850;
 export const captureStartAt=event=>event.presentationAt??(Number.isFinite(event.at)?event.at+CAPTURE_LEAD_MS:0);

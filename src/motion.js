@@ -7,6 +7,9 @@ export function previewMove(before,choice){
  const path=[from];
  if(choice.kind==='track')for(let n=h.progress+1;n<=next.progress;n++)path.push(frame(p,{zone:'track',progress:n},i));
  else if(choice.kind==='home'){
+  if(h.zone==='track'){
+   for(let n=h.progress+1;n<=before.rules.gateProgress;n++)path.push(frame(p,{zone:'track',progress:n},i));
+  }
   for(let n=(h.zone==='home'?h.step:0)+1;n<=next.step;n++)path.push(frame(p,{zone:'home',step:n},i));
  }else path.push(to);
  return {kind:choice.kind,player:p.id,horse:i,color:p.color,from,to,path};

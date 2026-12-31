@@ -27,8 +27,16 @@ function codeOf(value){const code=String(value||'').trim().toUpperCase();if(!/^[
 function presetOf(value){if(value!=='vietnam'&&value!=='quick')fail(400,'Chọn kiểu luật hợp lệ.');return value;}
 export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
   async function load(code){const room=await store.get(code);if(!room)fail(404,'Không tìm thấy phòng hoặc phòng đã hết hạn.');const upgraded=upgradeBoardState(room.game);if(upgraded!==room.game){room.game=upgraded;room.events=[];}return room;}
-  return async function service({method='GET',code,token,body={}}){
-    if(method==='GET'){const room=await load(codeOf(code));if(token&&!playerOf(room,token))fail(401,'Phiên phòng không còn hợp lệ.');return {room:publicRoom(room,token)};}
+  return async function service({method='GET',code,token,body={},version,after}){
+    if(method==='GET'){
+      const room=await load(codeOf(code));
+      if(token&&!playerOf(room,token))fail(401,'Phiên phòng không còn hợp lệ.');
+      if(token&&Number(version)===room.version)return {unchanged:true,serverNow:Date.now()};
+      const snapshot=publicRoom(room,token);
+      if(snapshot.events&&after!=null&&Number.isInteger(+after)&&+after>=0&&+after<=room.eventId)
+        snapshot.events=snapshot.events.filter(e=>e.id>+after);
+      return {room:snapshot};
+    }
     if(method!=='POST')fail(405,'Phương thức không được hỗ trợ.');
     const action=body.action;
     if(action==='create'){

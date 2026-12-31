@@ -18,7 +18,7 @@ export function kickExample(double){
 export function milestoneExample(home,kick=false){
  const before=newGame(localSeats());before.phase='move';before.dice=[6,6];
  if(kick&&!home)before.players[1].horses[0]={zone:'track',progress:TRACK.length-SEGMENT_LENGTH};
- if(home)before.players[0].horses[0]={zone:'track',progress:before.rules.gateProgress};
+ if(home)before.players[0].horses[0]={zone:'home',step:5};
  const move=legalMoves(before).find(m=>m.horse===0&&m.kind===(home?'home':'release'));
  const after=applyMove(before,move);
  return {before,after,motion:describeMove(before,move,after)};

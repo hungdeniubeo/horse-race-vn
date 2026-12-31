@@ -20,7 +20,7 @@ const frame=(p)=>({zone:'track',position:p});
 test('animation presents one distinct hop per square and removes the moving ghost',async()=>{
  const {board,calls}=mockBoard(),path=[[8,1],[8,2],[8,3],[8,4],[8,5]].map(frame);
  await playMotion(board,{kind:'track',player:0,horse:0,color:0,from:path[0],to:path.at(-1),path,captures:[]},new AbortController().signal);
- assert.equal(calls.length,1);assert.equal(calls[0].duration,780);
+ assert.equal(calls.length,1);assert.equal(calls[0].duration,4*PACE.step);
  for(let i=0;i<path.length;i++){const land=calls[0].frames.find(f=>f.offset===i/4);assert.equal(land.left,((path[i].position[1]+.5)/15*100)+'%');assert.equal(land.top,((path[i].position[0]+.5)/15*100)+'%');assert.match(land.transform,/translateY\(0px\)/);}assert.equal(board.children.length,0);
 });
 test('capture animation performs all hops before impact and returns victim afterward',async()=>{
@@ -92,7 +92,7 @@ test('double capture contacts, audio and returns follow each landing in every pe
     assert.deepEqual([retreat.top,retreat.left],[pct(yr),pct(yc)]);
    }
    // One hit and one return per leg, in order, with no duplicate playback.
-   assert.deepEqual(tones.filter(f=>f===260||f===180),[260,180,260,180]);
+   assert.deepEqual(tones.filter(f=>f===260||f===460),[260,460,260,460]);
    controller.abort();assert.equal(board.children.length,0);
   }
  }finally{delete globalThis.window;}

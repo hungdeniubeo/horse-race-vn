@@ -3,7 +3,7 @@ import {turnTitle,DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYa
 import {newGame,legalMoves,resolveMove,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
-import {PACE,revealDelay,captureStartAt} from './timing.js';
+import {PACE,revealDelay,captureStartAt,pollDelay} from './timing.js';
 import {isCapture,presentationPlan} from './presentation.js';
 import {OnlineClient} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
@@ -332,7 +332,7 @@ async function runAnimation(){
    if(job.type==='roll'){
      diceSound();const playback=diceDisplay.roll(job.dice,job.force);render();await playback;
      if(generation!==animationId)return;
-     if(job.outcome&&job.outcome!=='move'){job.revealed=true;render();await new Promise(resolve=>setTimeout(resolve,revealDelay(job.outcome)));}
+     if(job.outcome&&job.outcome!=='move'){job.revealed=true;render();await new Promise(resolve=>setTimeout(resolve,revealDelay(job.outcome,!!room)));}
    }else{render();await playMotion($('board'),job.motion,animationAbort.signal,turnsForView(),{id:job.id,startAt:job.startAt,now:()=>client.serverNow()});}
  }catch(e){console.warn('Không thể hiển thị hiệu ứng:',e);}
  finally{
@@ -383,8 +383,13 @@ $('setup').addEventListener('close',render);
 $('setupForm').onsubmit=e=>{e.preventDefault();clearTimeout(timer);stopAnimations();preset=$('preset').value;const config=[...$('seatSettings').children].map(row=>({color:Number(row.dataset.color),name:row.querySelector('input').value.trim()||COLORS[Number(row.dataset.color)].name,bot:row.querySelector('select').value==='bot',level:$('difficulty').value}));state=newGame(config,preset);buildBoard();$('setup').close();render();};
 $('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Hai viên được gieo độc lập, mỗi mặt có cơ hội như nhau. Ra đôi hoặc cặp 1 và 6 được ra quân (8/36, khoảng 22,22%). Lực tung chỉ thay đổi hiệu ứng.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt.':'Không có lượt thêm.','Bảo hiểm ra quân chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi không có nước đi hợp lệ. Sau 5 lần đầu bị kẹt, lần bấm tung thứ 6 tự đưa một ngựa ra, đá đối thủ ở ô xuất phát nếu có, rồi mới gieo. Chỉ ngựa vừa ra được đi. Có một đích thì ngựa tự đi, có hai đích thì bạn chọn. Nếu bị chặn, áp dụng luật thêm lượt như thường. Bảo hiểm chỉ dùng một lần mỗi người.','Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',
  ...(r.dice===2?['Đi theo tổng hai viên. Khi ra đôi, chọn một ngựa đi một hoặc hai chặng bằng số trên mỗi viên. Đá ở chặng đầu thì dừng, trừ khi chặng hai cũng đá được. Ví dụ đôi 2, nếu ô +2 có đối thủ và ô +4 trống thì dừng ở +2. Nếu cả hai ô có đối thủ thì được chọn đá một hoặc cả hai.']:[]),
- r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.',r.dice===2?'Đến cửa chuồng bằng một viên hoặc tổng hai viên vừa đủ số ô còn lại.':'Phải dừng đúng cửa chuồng.',
- 'Từ cửa chuồng, chọn bậc theo mặt một viên. Khi đã ở trong chuồng, chỉ chọn mặt cao hơn bậc đang đứng. Không cộng hai viên để leo chuồng.','Thắng khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};
+ r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.',
+ ...(r.dice===2?[
+  'Có thể dừng ở cửa nếu một viên hoặc tổng hai viên vừa đủ. Nếu đi tiếp vào chuồng, lấy tổng hai viên trừ số ô tới cửa. Còn 3 ô, tung được 5 thì vào bậc 2.',
+  'Nếu đã đứng ở cửa, dùng tổng hai viên để vào chuồng. Quá bậc 6 thì không vào được.',
+  'Từ bậc 1 đến bậc 5, ra đôi bất kỳ mới được lên đúng một bậc. Bậc kế tiếp phải trống. Bậc 6 là cao nhất.'
+ ]:['Phải dừng đúng cửa chuồng. Từ cửa, lên bậc theo mặt xúc xắc. Trong chuồng, phải tung được số cao hơn bậc đang đứng.']),
+ 'Thắng khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};
 $('closeRules').onclick=()=>$('rulesDialog').close();$('rulesDialog').addEventListener('close',render);
 
 // Online rooms
@@ -450,7 +455,9 @@ function accept(next){
  if(!next?.me)return;
  if(room?.code===next.code&&next.version<=room.version)return;
  playError='';const old=room,initial=!old||old.code!==next.code,oldEvent=initial?next.eventId:old.eventId;
- room=next;setURL(room.code);drawLobby();
+ room=next;
+ if(initial)setURL(room.code);
+ if(initial||room.status==='lobby'||$('onlineDialog').open)drawLobby();
  if(room.status==='lobby'){
    if(initial||old.status!=='lobby'){stopAnimations();showDialog();}
    render();return;
@@ -475,17 +482,37 @@ function accept(next){
  }
  enqueue(jobs);
 }
-async function poll(){
- const current=epoch;clearTimeout(pollTimer);if(!room)return;
- try{if(!pending){const next=await client.request();if(current===epoch)accept(next);}}catch(e){if(current===epoch){notice(e.message);if(e.status===401||e.status===404){resetOnline(false);showFront();error(e.message);return;}}}
- if(current===epoch&&room)pollTimer=setTimeout(poll,document.hidden?4000:room.status==='lobby'?1800:1100);
+let pollingEpoch=null;
+function schedulePoll(delay){
+ clearTimeout(pollTimer);
+ if(room&&pollingEpoch!==epoch)pollTimer=setTimeout(poll,delay??pollDelay(room.status,myTurn(),document.hidden));
 }
+async function poll(){
+ clearTimeout(pollTimer);
+ if(!room||pollingEpoch===epoch)return;
+ if(pending){schedulePoll();return;}
+ const current=pollingEpoch=epoch;
+ let retry;
+ try{
+  const next=await client.request(null,{version:room.version,eventId:room.eventId});
+  if(current===epoch)accept(next);
+ }catch(e){
+  if(current!==epoch)return;
+  notice(e.message);
+  if(e.status===401||e.status===404){resetOnline(false);showFront();error(e.message);return;}
+  retry=1800;
+ }finally{
+  if(pollingEpoch===current)pollingEpoch=null;
+  if(current===epoch)schedulePoll(retry);
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
 async function send(action,body={}){
  if(!room||pending)return;
  const current=epoch;pending=true;playError='';error();render();drawLobby();
  try{const next=await client.request(action,{...body,version:room.version});if(current!==epoch)return;if(action==='leave'){resetOnline(true);return;}accept(next);}
  catch(e){if(current===epoch){notice(e.message);if(e.status===409){try{accept(await client.request());}catch{}}}}
- finally{if(current===epoch){pending=false;render();drawLobby();}}
+ finally{if(current===epoch){pending=false;render();drawLobby();schedulePoll();}}
 }
 function resetOnline(forget){
  epoch++;clearTimeout(pollTimer);stopAnimations();pending=false;finishCharge(false);
@@ -556,7 +583,7 @@ function setupKickDemo(){
   const {before,after,motion}=kind==='kick'?kickExample(both):milestoneExample(kind==='home',kind==='strike');
   const controller=new AbortController();
   state=before;currentJob={type:'move',motion};renderHorses();
-  caption.textContent=kind==='strike'?'Đỏ ra quân, đá vàng về chuồng!':kind==='release'?'Đỏ ra quân!':kind==='home'?'Đỏ từ cửa chuồng lên bậc 6!':both?'Đỏ đi 4 ô, đá xanh dương rồi đá vàng!':'Đỏ đi 2 ô, đá xanh dương!';
+  caption.textContent=kind==='strike'?'Đỏ ra quân, đá vàng về chuồng!':kind==='release'?'Đỏ ra quân!':kind==='home'?'Đỏ tung đôi, từ bậc 5 lên bậc 6!':both?'Đỏ đi 4 ô, đá xanh dương rồi đá vàng!':'Đỏ đi 2 ô, đá xanh dương!';
   try{
    await playMotion($('board'),motion,controller.signal,turnsForView(),{startAt:Date.now()+420});
   }finally{

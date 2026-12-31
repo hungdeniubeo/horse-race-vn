@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MemoryStore,RedisStore} from '../backend/store.js';
 import {makeRoomService} from '../backend/rooms.js';
+import {CAPTURE_LEAD_MS} from '../src/timing.js';
 import {makeHandler} from '../backend/http.js';
 const ctx=(rng=()=>0)=>{const store=new MemoryStore();const service=makeRoomService(store,{rng});return {store,service,call:(action,body={},code,token)=>service({method:'POST',code,token,body:{action,...body}}),get:(code,token)=>service({method:'GET',code,token})};};
 async function pair(c){const a=await c.call('create',{name:'An',color:0});const b=await c.call('join',{name:'Bình',color:2},a.room.code);return {a,b,code:a.room.code};}
@@ -35,7 +36,10 @@ test('server-owned dice, turn authorization, version CAS, legal movement',async(
 test('online server automatically rerolls qualifying no-move dice and advances, in one atomic request',async()=>{
  const faces=[1,1,1,6,2,3],c=ctx(()=>((faces.shift()||2)-1)/6+.01),{a,b,code}=await pair(c);
  await c.call('start',{},code,a.token);let raw=await c.store.get(code);
- raw.game.players[0].horses=[1,2,3,6].map(step=>({zone:'home',step}));const old=raw.version;raw.version++;assert.ok(await c.store.update(raw,old));
+ raw.game.forcedHorse=0;
+ raw.game.players[0].horses[0]={zone:'track',progress:0};
+ raw.game.players[0].horses[1]={zone:'track',progress:1};
+ const old=raw.version;raw.version++;assert.ok(await c.store.update(raw,old));
  const rolled=(await c.call('roll',{version:raw.version},code,a.token)).room;
  assert.equal(rolled.game.turn,1);assert.equal(rolled.game.phase,'roll');
  const events=rolled.events.filter(e=>e.type==='roll');
@@ -146,7 +150,7 @@ test('four online members keep independent views and receive exactly the same re
  await c.store.update(raw,version);
  r=(await c.call('roll',{version:raw.version},code,red.token)).room;
  r=(await c.call('move',{version:r.version,horse:0},code,red.token)).room;
- const captureEvent=r.events.at(-1);assert.equal(captureEvent.presentationAt-captureEvent.at,1650);
+ const captureEvent=r.events.at(-1);assert.equal(captureEvent.presentationAt-captureEvent.at,CAPTURE_LEAD_MS);
  const motions=r.events.filter(e=>e.type==='move').map(e=>e.motion);
  assert.equal(motions.length,2);assert.equal(motions[0].kind,'release');assert.equal(motions[1].captures.length,1);
  for(const client of clients){
@@ -191,13 +195,13 @@ test('four seats see the same double-one chain, with a red default host and expl
   assert.equal(room.game.players[1].horses[0].progress,32);
  }
 });
-test('the room honors short doubles and either home destination and rejects forged choices',async()=>{
+test('the room honors exact stops, remainder entry and single-rank doubles, rejecting forged jumps',async()=>{
  for(const [position,dice,choice] of [
   [{zone:'track',progress:8},[3,3],{kind:'track',progress:11}],
   [{zone:'track',progress:51},[4,3],{kind:'track',progress:55}],
-  [{zone:'track',progress:55},[6,3],{kind:'home',step:3}],
-  [{zone:'track',progress:55},[6,3],{kind:'home',step:6}],
-  [{zone:'home',step:3},[5,6],{kind:'home',step:6}]
+  [{zone:'track',progress:52},[2,3],{kind:'home',step:2}],
+  [{zone:'track',progress:55},[1,5],{kind:'home',step:6}],
+  [{zone:'home',step:3},[6,6],{kind:'home',step:4}]
  ]){
   const c=ctx(),{a,b,code}=await pair(c);
   await c.call('start',{},code,a.token);
@@ -205,7 +209,7 @@ test('the room honors short doubles and either home destination and rejects forg
   raw.game.players[0].horses[0]=position;raw.game.phase='move';raw.game.dice=dice;
   assert.ok(await c.store.update(raw,v));
   const play=details=>c.call('move',{version:raw.version,horse:0,...details},code,a.token);
-  await assert.rejects(play({kind:'home',step:4}),{status:409});
+  await assert.rejects(play({kind:'home',step:choice.step===4?6:4}),{status:409});
   const {room}=await play(choice);
   const target=choice.step?{zone:'home',step:choice.step}:{zone:'track',progress:choice.progress};
   assert.deepEqual(room.game.players[0].horses[0],target);
@@ -230,4 +234,22 @@ test('online double two cannot coast past a single kick, even with a forged capt
  assert.equal(room.events.at(-1).motion.path.length,3);
  assert.equal(room.game.turn,0);assert.equal(room.game.phase,'roll');
  assert.deepEqual((await c.get(code,b.token)).room.game,room.game);
+});
+
+test('authenticated polls omit unchanged games and deliver only unseen events',async()=>{
+ const c=ctx(),{a,b,code}=await pair(c);
+ const start=(await c.call('start',{},code,a.token)).room;
+ const handle=makeHandler(c.store);
+ const poll=token=>handle(new Request('http://local/api/room?code='+code+'&version='+start.version+'&after='+start.eventId,{headers:{Authorization:'Bearer '+token}}));
+ assert.equal((await poll('invalid')).status,401);
+ const idle=await (await poll(b.token)).json();
+ assert.ok(idle.unchanged&&idle.serverNow&&!idle.room);
+ const rolled=(await c.call('roll',{version:start.version},code,a.token)).room;
+ const moved=(await c.call('move',{version:rolled.version,horse:0},code,a.token)).room;
+ const {room}=await (await poll(b.token)).json();
+ assert.equal(room.me,b.room.me);
+ assert.deepEqual(room.game,moved.game);
+ assert.deepEqual(room.events.map(e=>e.type),['roll','move']);
+ assert.equal(room.eventId,moved.eventId);
+ assert.equal((await c.get(code,b.token)).room.events.length,3);
 });

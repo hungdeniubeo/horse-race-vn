@@ -19,18 +19,17 @@ test('hovering a double shows both stops, inspecting the short kick ends at the 
  }
 });
 
-test('the longer lane route is shown even if the shorter die came first',()=>{
+test('the longer entry preview includes the approach and shares its gate with the short stop',()=>{
  const {before}=milestoneExample(true);
- before.dice=[2,5];
+ before.players[0].horses[0]={zone:'track',progress:before.rules.gateProgress-3};
+ before.dice=[2,3];
  const groups=previewGroups(before,legalMoves(before));
  const full=previewRoute(groups,0);
  assert.equal(full.path.length,6);
- assert.equal(previewRoute(groups,0,2).path.length,3);
- const dots=routeDots(full,groups,1);
- assert.equal(dots.length,3);
- assert.ok(dots.every(d=>d.zone==='home'));
+ assert.deepEqual(previewRoute(groups,0,2),full);
+ assert.deepEqual(previewRoute(groups,0,before.rules.gateProgress).path,full.path.slice(0,4));
+ assert.deepEqual(routeDots(full,groups,1).map(d=>d.zone),['track','track','home']);
 });
-
 test('one shared launch marker retains all four possible origins without guessing',()=>{
  const {before}=milestoneExample(false,true),groups=previewGroups(before,legalMoves(before));
  assert.equal(groups.length,1);
@@ -57,20 +56,20 @@ test('single legal path is automatic and chevrons stay on the board in every vie
   for(let turns=0;turns<4;turns++){
    const {row,col}=arrowPlacement(state,route,turns);
    assert.ok(row>=-.1&&row<=14&&col>=0&&col<=14);
-   assert.deepEqual(routeDots(route,groups,turns),[]);
+   const [r,c]=viewPosition(route.path[1].position,turns);
+   assert.deepEqual(routeDots(route,groups,turns),[{x:(c+.5)*100,y:(r+.5)*100,radius:13,zone:'track'}]);
   }
  }
 });
 
-test('the three chevrons follow the last hop past a corner in every perspective',()=>{
+test('the target follows the last hop and both intermediate squares have dots',()=>{
  const state=newGame(localSeats());
  state.phase='move';state.dice=[1,2];state.players[0].horses[0]={zone:'track',progress:5};
  const groups=previewGroups(state,legalMoves(state)),route=previewRoute(groups,0);
  assert.deepEqual([0,1,2,3].map(turns=>approachAngle(route,turns)),[90,0,-90,180]);
  for(let turns=0;turns<4;turns++){
   const dots=routeDots(route,groups,turns);
-  assert.equal(dots.length,1);
-  assert.deepEqual([dots[0].y/100-.5,dots[0].x/100-.5],viewPosition(route.path[1].position,turns));
+  assert.deepEqual(dots.map(d=>[d.y/100-.5,d.x/100-.5]),route.path.slice(1,-1).map(f=>viewPosition(f.position,turns)));
  }
 });
 
@@ -79,6 +78,6 @@ test('a focused long roll keeps the trail intact when the short target is dimmed
  state.phase='move';state.dice=[3,3];state.players[0].horses[0]={zone:'track',progress:1};
  const groups=previewGroups(state,legalMoves(state)),route=previewRoute(groups,0,7);
  const both=routeDots(route,groups,1),long=routeDots(route,groups,1,7);
- assert.equal(long.length,both.length+1);
- assert.deepEqual(long.map(d=>d.zone),['track','track','track']);
+ assert.deepEqual(long,both);
+ assert.deepEqual(long.map(d=>[d.y/100-.5,d.x/100-.5]),[1,2,4,5].map(i=>viewPosition(route.path[i].position,1)));
 });

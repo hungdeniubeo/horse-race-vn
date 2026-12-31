@@ -8,8 +8,7 @@ export const DEFAULT_RULES = {
   blockPassing: true,
   capture: true,
   exactGate: true,
-  // At the gate or in the lane, choose a higher face, never a sum.
-  homeMode: 'higher-face',
+  homeMode: 'remainder-then-doubles',
   bonusOnCapture: false,
   gateProgress: GATE_PROGRESS
 };

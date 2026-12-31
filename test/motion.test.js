@@ -17,10 +17,15 @@ test('release is one launch directly from actual yard slot to its start square',
  assert.equal(m.kind,'release');assert.equal(m.path.length,2);assert.equal(m.from.zone,'yard');assert.equal(m.to.zone,'track');
  assert.deepEqual(m.from.position,position(s.players[0],s.players[0].horses[2],2));assert.deepEqual(m.to.position,TRACK[globalSquare(3,0)]);
 });
-test('gate to home animates a hop to the correct first step',()=>{
- const s=moving();s.dice=[1,3];s.players[0].horses[0]={zone:'track',progress:s.rules.gateProgress};
- const move=legalMoves(s).find(m=>m.horse===0),after=applyMove(s,move),m=describeMove(s,move,after);
- assert.equal(m.kind,'home');assert.equal(m.path.length,2);assert.equal(m.to.zone,'home');assert.deepEqual(m.to.position,position(after.players[0],after.players[0].horses[0],0));
+test('entry crosses every remaining square, the gate and both ranks in order',()=>{
+ const s=moving();s.dice=[2,3];const gate=s.rules.gateProgress;
+ s.players[0].horses[0]={zone:'track',progress:gate-3};
+ const move=legalMoves(s).find(m=>m.kind==='home'),after=applyMove(s,move),m=describeMove(s,move,after);
+ assert.deepEqual(m.path.map(f=>f.zone),['track','track','track','track','home','home']);
+ assert.deepEqual(m.path.slice(0,4).map(f=>f.position),[3,2,1,0].map(n=>TRACK[globalSquare(3,gate-n)]));
+ assert.deepEqual(m.path[4].position,position(s.players[0],{zone:'home',step:1},0));
+ assert.deepEqual(m.to.position,position(after.players[0],after.players[0].horses[0],0));
+ assert.deepEqual(previewMove(s,move).path,m.path);
 });
 test('capture returns victim to their own correct yard slot; queue preserves first origin',()=>{
  const s=moving();s.turn=1;s.dice=[2,3];s.players[1].horses[0]={zone:'track',progress:37};s.players[0].horses[2]={zone:'track',progress:0};

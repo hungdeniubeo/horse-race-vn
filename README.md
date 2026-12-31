@@ -36,8 +36,9 @@ Khi không có nước đi, game tự tung tiếp nếu bạn được thêm lư
 - **Đường chạy** có 56 ô. Mỗi nước chỉ đi một ngựa. Không được vượt qua ngựa khác, kể cả ngựa cùng màu. Dừng đúng ô đối thủ sẽ đá ngựa đó về bãi xuất phát. Bản thân nước đá không cho thêm lượt.
 - **Khi dùng hai xúc xắc**, ngựa thường đi theo tổng số chấm của hai viên. Khi ra đôi, có thể đi một hoặc hai chặng bằng nhau với cùng một ngựa.
 - **Khi tung đôi 2**, nếu chỉ có đối thủ ở ô thứ 2, bạn đá quân đó rồi dừng. Nếu có đối thủ ở cả ô thứ 2 và thứ 4, bạn có thể đá một hoặc cả hai. Nếu ô thứ 2 trống và đường thông, bạn có thể đi đủ 4 ô.
-- Để đến **cửa chuồng**, bạn cần đi vừa đủ số ô còn lại. Nếu còn 4 ô, khi ra 4 và 3 bạn có thể dùng riêng viên 4, còn đôi 2 có thể dùng tổng 4. Ngựa dừng ở cửa và chờ nước tiếp theo để lên bậc.
-- **Trong chuồng**, chọn bậc theo mặt của một viên xúc xắc. Từ cửa, nếu ra 6 và 3 thì có thể chọn bậc 3 hoặc 6 khi đường thông. Từ lần sau, bạn phải chọn mặt cao hơn bậc hiện tại. Chẳng hạn, đôi 2 không đưa ngựa từ bậc 3 lên bậc 4. Luật chặn quân vẫn áp dụng.
+- **Vào chuồng với hai xúc xắc** bằng tổng hai viên trừ số ô còn lại tới cửa. Cách cửa 3 ô, tung 2 và 3 thì có thể đi qua cửa vào bậc 2 hoặc dùng riêng viên 3 để dừng ở cửa. Nếu tổng vừa đủ thì dừng ở cửa. Nếu đã ở cửa, dùng tổng hai viên để vào chuồng. Không được đi quá bậc 6 hoặc vượt quân khác.
+- **Khi đã ở trong chuồng**, mỗi lần ra đôi bất kỳ chỉ được lên một bậc nếu bậc đó trống. Chẳng hạn, ngựa ở bậc 3 tung đôi 6 chỉ lên bậc 4. Cặp 1 và 6 vẫn cho thêm lượt nhưng không được leo bậc.
+- **Ván nhanh một xúc xắc** vẫn phải dừng đúng cửa, sau đó vào theo mặt xúc xắc và chỉ được lên bậc cao hơn theo số tung được.
 
 </details>
 
@@ -124,6 +125,6 @@ Mỗi lần chạy mở bốn phiên trình duyệt với kết quả xúc xắc
 
 Game dùng WebGL để vẽ quân ngựa. Khi WebGL không khả dụng, bộ vẽ bằng CPU sử dụng cùng mô hình 3D. Để chỉnh hình dáng bằng Blender, chạy `npm run model:edit -- classic`, lưu thay đổi rồi chạy `npm run model:export -- classic`. Xem [hướng dẫn chỉnh và xuất mô hình](assets/model/README.md).
 
-Khi chơi online, máy chủ gieo xúc xắc, xác thực nước đi và xử lý bảo hiểm. Trình duyệt lấy trạng thái phòng qua HTTP khoảng 1,1 giây một lần khi đang chơi và tab đang hiển thị. Với hai viên độc lập, 6 cặp đôi và 2 kết quả 1–6 hoặc 6–1 tạo ra 8 trên 36 khả năng ra quân, tương đương khoảng 22,22%.
+Khi chơi online, máy chủ gieo xúc xắc, xác thực nước đi và xử lý bảo hiểm. Khi chờ người khác đi và tab đang hiển thị, trình duyệt kiểm tra lại sau 320 ms kể từ khi nhận phản hồi. Nếu phiên bản phòng vẫn như cũ, máy chủ chỉ trả về tín hiệu xác nhận và thời gian đồng bộ. Với hai viên độc lập, 6 cặp đôi và 2 kết quả 1–6 hoặc 6–1 tạo ra 8 trên 36 khả năng ra quân, tương đương khoảng 22,22%.
 
 </details>

@@ -13,7 +13,8 @@ export function makeHandler(store){
      try{body=JSON.parse(raw);}catch{return response({error:'Dữ liệu không hợp lệ.'},400);}
      if(!body||typeof body!=='object'||Array.isArray(body))return response({error:'Dữ liệu không hợp lệ.'},400);
    }
-   return response(await service({method:request.method,code:url.searchParams.get('code'),token,body}));
+   return response(await service({method:request.method,code:url.searchParams.get('code'),token,body,
+     version:url.searchParams.get('version'),after:url.searchParams.get('after')}));
   }catch(e){if(!(e instanceof RoomError))console.error(e);return response({error:e instanceof RoomError?e.message:'Không kết nối được máy chủ phòng. Thử lại sau.'},e instanceof RoomError?e.status:503);}
  };
 }

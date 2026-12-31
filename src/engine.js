@@ -31,6 +31,12 @@ export function legalMoves(state) {
   // mercyRelease is only for saves awaiting a manual launch in v0.17.1.
   const releaseAllowed=state.mercyRelease||canRelease(dice,r);
   const moves=[];
+  const pair=dice.length===2&&dice[0]===dice[1];
+  function homeMove(index,current,step){
+    if(step<=current||step>6)return;
+    if(p.horses.some(h=>h.zone==='home'&&h.step>current&&h.step<=step))return;
+    moves.push({horse:index,kind:'home',step,capture:[]});
+  }
   p.horses.forEach((h,i)=>{
     if(state.forcedHorse!=null&&state.forcedHorse!==i)return;
     if(h.zone==='yard'){
@@ -38,18 +44,24 @@ export function legalMoves(state) {
     } else if(h.zone==='track'&&h.progress<r.gateProgress){
       const remaining=r.gateProgress-h.progress,distances=new Set();
       if(sum<=remaining||!r.exactGate)distances.add(Math.min(sum,remaining));
-      if(dice.length===2&&dice[0]===dice[1]&&dice[0]<=remaining)distances.add(dice[0]);
+      if(pair&&dice[0]<=remaining)distances.add(dice[0]);
       if(dice.includes(remaining))distances.add(remaining);
       for(const distance of distances){
         const m=trackMove(state,p,h,i,h.progress+distance);if(m)moves.push(m);
       }
-    } else {
-      const current=h.zone==='home'?h.step:0;
-      for(const step of new Set(dice)){
-        if(step<=current||step>6)continue;
-        if(p.horses.some((other,j)=>j!==i&&other.zone==='home'&&other.step>=current+1&&other.step<=step))continue;
-        moves.push({horse:i,kind:'home',step,capture:[]});
+      // Crossing the gate is one continuous move. A kick on the track
+      // must end there, so even the gate itself has to be clear.
+      const entry=sum-remaining;
+      if(r.dice===2&&entry>0&&entry<=6){
+        const approach=trackMove(state,p,h,i,r.gateProgress);
+        if(approach&&!approach.capture.length)homeMove(i,0,entry);
       }
+    } else if(r.dice===1){
+      homeMove(i,h.zone==='home'?h.step:0,dice[0]);
+    } else if(h.zone==='track'){
+      homeMove(i,0,sum);
+    } else if(pair){
+      homeMove(i,h.step,h.step+1);
     }
   });
   return state.mercyRelease?moves.filter(m=>m.kind==='release'):moves;

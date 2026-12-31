@@ -44,14 +44,14 @@ async function moveAlongPath(board,el,motion,signal,turns,late=0,strike=false){
  // Late observers still visit every square, but shorten the approach so
  // contact and sound converge on the same shared presentation time.
  const duration=Math.max(timeline.duration*.88,timeline.duration-Math.max(0,late));
- const release=motion.kind==='release',home=motion.kind==='home';
+ const release=motion.kind==='release';
  el.hopTimeline=timeline;
  if(release){
   releaseSound(duration);
   if(!reduced())launch(board,motion,timeline,duration,turns,signal);
  }
  const timers=[],played=new Set();
- const land=i=>{if(signal.aborted||played.has(i)||release||(strike&&i===timeline.segments))return;played.add(i);if(home){
+ const land=i=>{if(signal.aborted||played.has(i)||release||(strike&&i===timeline.segments))return;played.add(i);if(motion.path[i].zone==='home'){
    const [r,c]=motion.path[i].position;
    const lane=board.querySelector?.('[data-lane="'+r+'-'+c+'"]');
    if(lane){lane.classList.add('arrived');lane.onanimationend=e=>{if(e.animationName==='lane-glow')lane.classList.remove('arrived');};}

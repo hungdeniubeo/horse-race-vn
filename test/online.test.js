@@ -40,3 +40,15 @@ test('capture clock estimates server time from a low-latency request, shared tim
  const controller=new AbortController();
  const pending=waitUntil(Date.now()+500,Date.now,controller.signal);controller.abort();await pending;
 });
+
+test('active observers poll faster than idle tabs and see shorter online pauses',async()=>{
+ const {pollDelay,CAPTURE_LEAD_MS}=await import('../src/timing.js');
+ const watching=pollDelay('playing',false,false);
+ assert.ok(watching<=350&&watching<CAPTURE_LEAD_MS&&CAPTURE_LEAD_MS<=600);
+ assert.ok(pollDelay('playing',true,false)>watching);
+ assert.ok(pollDelay('playing',false,true)>watching);
+ for(const result of ['reroll','advance','auto']){
+  assert.ok(revealDelay(result,true)>0&&revealDelay(result,true)<revealDelay(result));
+ }
+ assert.equal(revealDelay('move',true),0);
+});
