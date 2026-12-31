@@ -143,7 +143,7 @@ function localMove(move){
  const motion=describeMove(before,move,after);state=after;enqueue([{type:'move',motion}]);
 }
 function moveMessage(motion){
- if(!motion.captures.length)return motion.kind==='release'?'Ngựa xuất phát!':motion.kind==='home'?'Ngựa đang lên chuồng…':'Ngựa đang di chuyển…';
+ if(!motion.captures.length)return motion.kind==='release'?'Ngựa xuất phát!':motion.kind==='home'?'Ngựa đang lên chuồng…':`Đang đi ${motion.path.length-1} ô…`;
  const player=id=>state.players[id];
  const isMe=id=>room?player(id).memberId===room.me:!player(id).bot&&player(id).name==='Bạn';
  const actor=isMe(motion.player)?'Bạn':player(motion.player).name;
@@ -165,10 +165,13 @@ function render(){
   yard.classList.toggle('winner',over&&Number(yard.dataset.color)===state.players[state.winner].color);
  }
  $('modeLabel').textContent=(room?'Online · ':'')+state.rules.dice+' xúc xắc · '+state.rules.horses+' ngựa';
+ const moving=busy&&currentJob?.type==='move';
  const resolving=currentJob?.type==='roll'&&currentJob.revealed;
  const rollMessage=resolving?(currentJob.outcome==='reroll'?'Không có nước đi · tự động tung tiếp…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.outcome==='auto'?'Ngựa vừa ra sẽ tự đi theo kết quả.':''):'';
- $('hint').textContent=playError||(over?'Ván đấu đã kết thúc.':busy?(currentJob?.type==='move'?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
- const action=$('action');action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(currentJob?.type==='move'?'Đang di chuyển…':resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
+ $('hint').textContent=playError||(over?'Ván đấu đã kết thúc.':busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
+ const action=$('action');
+ action.hidden=moving;
+ action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
  action.disabled=busy||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
  $('powerArea').hidden=!(state.phase==='roll'&&mine&&!busy);
  const mercy=$('mercyStatus');
