@@ -1,6 +1,6 @@
 // Keep the resolved face on screen long enough to understand why a turn
 // changed. This is presentation-only; online dice/moves remain server-owned.
-export const PACE=Object.freeze({reroll:1000,advance:1250,auto:460,botThink:650,resumePass:520,step:205,release:525,home:250});
+export const PACE=Object.freeze({reroll:1000,advance:1250,auto:460,botThink:650,resumePass:520,step:195,release:525,home:250});
 export const revealDelay=outcome=>outcome==='reroll'?PACE.reroll:outcome==='advance'?PACE.advance:outcome==='auto'?PACE.auto:0;
 
 // The server gives all four clients a short shared presentation lead. This

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {PACE} from '../src/timing.js';
 import {hopTimeline,hopPose,angleDelta} from '../src/hop-motion.js';
 import {playMotion} from '../src/animation.js';
 import {describeMove} from '../src/motion.js';
@@ -19,14 +20,14 @@ const frame=(p)=>({zone:'track',position:p});
 test('animation presents one distinct hop per square and removes the moving ghost',async()=>{
  const {board,calls}=mockBoard(),path=[[8,1],[8,2],[8,3],[8,4],[8,5]].map(frame);
  await playMotion(board,{kind:'track',player:0,horse:0,color:0,from:path[0],to:path.at(-1),path,captures:[]},new AbortController().signal);
- assert.equal(calls.length,1);assert.equal(calls[0].duration,4*205);
+ assert.equal(calls.length,1);assert.equal(calls[0].duration,780);
  for(let i=0;i<path.length;i++){const land=calls[0].frames.find(f=>f.offset===i/4);assert.equal(land.left,((path[i].position[1]+.5)/15*100)+'%');assert.equal(land.top,((path[i].position[0]+.5)/15*100)+'%');assert.match(land.transform,/translateY\(0px\)/);}assert.equal(board.children.length,0);
 });
 test('capture animation performs all hops before impact and returns victim afterward',async()=>{
  const {board,calls}=mockBoard(),s=newGame([{name:'A',color:0},{name:'B',color:2}]);s.phase='move';s.dice=[2,3];s.players[0].horses[0]={zone:'track',progress:26};s.players[1].horses[0]={zone:'track',progress:3};
  const move=legalMoves(s)[0],motion=describeMove(s,move,applyMove(s,move)),controller=new AbortController();
  await playMotion(board,motion,controller.signal);
- assert.deepEqual(calls.map(c=>c.duration),[5*205,185,310,790,195]);assert.equal(calls[1].element,board);
+ assert.deepEqual(calls.map(c=>c.duration),[5*PACE.step,185,310,790,195]);assert.equal(calls[1].element,board);
  assert.equal(calls[3].frames.at(-1).left,((motion.captures[0].to.position[1]+.5)/15*100)+'%');
  assert.equal(board.dataset.lastCaptureId,'local');assert.equal(board.dataset.lastCaptureLanded,'local');assert.equal(board.dataset.lastCaptureSound,'locked');assert.ok(board.children.some(e=>e.className==='capture-home'));
  controller.abort();assert.equal(board.children.length,0);
@@ -34,7 +35,7 @@ test('capture animation performs all hops before impact and returns victim after
 
 test('continuous hop timeline lands at each real square and arcs up between them',()=>{
  const path=[[8,4],[8,5],[8,6],[9,6],[10,6]].map(frame),timeline=hopTimeline({kind:'track',color:0,path},42);
- assert.equal(timeline.duration,820);assert.equal(timeline.frames.length,65);
+ assert.equal(timeline.duration,4*PACE.step);assert.equal(timeline.frames.length,65);
  for(let i=0;i<=4;i++){const pose=hopPose(timeline,i/4);assert.ok(Math.abs(pose.lift)<1e-8);assert.ok(Math.abs(pose.tilt)<1e-8);}
  for(let i=0;i<4;i++)assert.ok(hopPose(timeline,(i+.5)/4).lift>12);
 });
@@ -80,7 +81,7 @@ test('double capture contacts, audio and returns follow each landing in every pe
    const turns=perspectiveTurns(color),{board,calls}=mockBoard(),controller=new AbortController();
    tones.length=0;
    await playMotion(board,motion,controller.signal,turns,{id:42});
-   assert.deepEqual(calls.map(c=>c.duration),[205,185,310,790,195,205,185,310,790,195]);
+   assert.deepEqual(calls.map(c=>c.duration),[PACE.step,185,310,790,195,PACE.step,185,310,790,195]);
    const impacts=board.children.filter(e=>e.className==='motion-impact');
    assert.equal(impacts.length,2);
    for(const [i,victim] of motion.captures.entries()){
