@@ -20,47 +20,38 @@ function arrowSvg(id){
  </svg>`;
 }
 
-export function showMarker(horse){
+export function showMarker(horse,angle=0){
  if(active.has(horse))return active.get(horse);
-
- const arrow=document.createElement('div');
- arrow.style.cssText='position:absolute;pointer-events:none;z-index:50;transform:translate(-50%,-100%)';
+ const yard=horse.classList.contains('yardpiece');
+ const layer=document.createElement('span');
+ layer.className='horse-marker';
+ layer.setAttribute('aria-hidden','true');
+ layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:visible';
+ const frame=document.createElement('canvas');
+ frame.className='piece-frame marker-frame';
+ const arrow=document.createElement('span');
+ arrow.className='marker-arrow';
  arrow.innerHTML=arrowSvg('marker-gold-'+(++uid));
- horse.parentElement.appendChild(arrow);
-
- // Đặt mũi tên ngay trên đầu ngựa (không đổi layout của bàn cờ).
- const box=horse.getBoundingClientRect(),base=arrow.offsetParent;
- let x=box.left+box.width/2,y=box.top,w=box.width,h=box.height;
- if(base&&!(base===document.body&&getComputedStyle(base).position==='static')){
-  const b=base.getBoundingClientRect(),k=b.width/base.offsetWidth||1;
-  x=(x-b.left)/k-base.clientLeft+base.scrollLeft;
-  y=(y-b.top)/k-base.clientTop+base.scrollTop;
-  w/=k;h/=k;
- }else{x+=window.scrollX;y+=window.scrollY;}
- Object.assign(arrow.style,{left:x+'px',top:(y-h*.07)+'px',width:(w*.68)+'px'});
-
- const oldOrigin=horse.style.transformOrigin;
- horse.style.transformOrigin='50% 100%';
- const pose=(offset,up,sx,sy,easing='ease-in-out')=>({offset,easing,transform:`translateY(${-up*h}px) scale(${sx},${sy})`});
- // composite:'add' giữ nguyên transform sẵn có của quân cờ.
- const hop=horse.animate([
-  pose(0,0,1,1),
-  pose(.14,0,1.07,.92,'ease-out'),   // nhún lấy đà
-  pose(.46,.14,.97,1.04,'ease-in'),  // bật lên
-  pose(.72,0,.98,1.03,'ease-out'),   // đáp xuống
-  pose(.82,0,1.08,.91),              // lún nhẹ
-  pose(1,0,1,1)
- ],{duration:PERIOD,iterations:Infinity,composite:'add'});
-
- const move=(offset,up,easing='ease-in-out')=>({offset,easing,transform:`translateY(${-up*h}px)`});
- const float=arrow.firstElementChild.animate([
-  move(0,0),move(.14,-.03,'ease-out'),move(.48,.19,'ease-in'),move(.8,-.03),move(1,0)
+ // Track models extend above the hit box. Use a side cue near the top edge.
+ Object.assign(arrow.style,{
+  position:'absolute',width:yard?'44%':'62%',
+  left:angle?(angle>0?'145%':'-45%'):'50%',
+  top:angle?(Math.abs(angle)>60?'15%':'-33%'):(yard?'-9%':'-80%'),
+  transform:angle?'translate(-50%,-50%) rotate('+angle+'deg)':'translate(-50%,-100%)'
+ });
+ layer.append(frame,arrow);
+ horse.append(layer);
+ const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+ const hop=reduced?null:layer.animate?.([
+  {transform:'translateY(0)',offset:0,easing:'ease-out'},
+  {transform:yard?'translateY(-16%)':'translateY(-22%)',offset:.41,easing:'ease-in'},
+  {transform:'translateY(0)',offset:.82},
+  {transform:'translateY(0)',offset:1}
  ],{duration:PERIOD,iterations:Infinity});
-
  const hide=()=>{
   if(!active.delete(horse))return;
-  hop.cancel();float.cancel();arrow.remove();
-  horse.style.transformOrigin=oldOrigin;
+  hop?.cancel();
+  layer.remove();
  };
  active.set(horse,hide);
  return hide;

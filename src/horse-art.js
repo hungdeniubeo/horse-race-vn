@@ -157,7 +157,15 @@ export function attachHorseBoard(board){
   ctx.clearRect(0,0,r.width,r.height);
   for(const m of models){
    const image=restCache.get(m.key),side=3*m.size;
-   if(image)ctx.drawImage(image,m.footX-side/2,m.footY-m.base*m.size-side/2,side,side);
+   if(!image)continue;
+   // While a move is available the marker owns the cached pose. Never
+   // paint the same horse twice or animate the button used for hit testing.
+   const surface=m.token.querySelector('canvas.marker-frame');
+   if(surface){
+    surface.width=image.width;
+    surface.height=image.height;
+    surface.getContext('2d').drawImage(image,0,0);
+   }else ctx.drawImage(image,m.footX-side/2,m.footY-m.base*m.size-side/2,side,side);
   }
  }
  function paint(){
@@ -182,7 +190,7 @@ export function attachHorseBoard(board){
   for(const change of changes){
    if(change.type==='childList'){
     for(const node of [...change.addedNodes,...change.removedNodes]){
-     if(node.matches?.('button.horse')){refresh();return;}
+     if(node.matches?.('button.horse, .horse-marker')){refresh();return;}
      if(node.matches?.('.motion-ghost'))schedule();
     }
    }else if(change.target.matches('button.horse')){refresh();return;}

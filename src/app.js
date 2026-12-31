@@ -12,6 +12,7 @@ import {previewGroups,previewRoute,routeDots,arrowPlacement,approachAngle,destin
 import {playMotion,turnEffect,winEffect,kickCue} from './animation.js';
 import {makeHorseArt,attachHorseBoard,restYaw} from './horse-art.js';
 import {kickExample,milestoneExample} from './kick-demo.js';
+import {showMarker} from './marker.js';
 const params=new URL(location.href).searchParams;
 const demo=params.get('demo')==='kick'&&!params.has('room');
 const $=id=>document.getElementById(id);
@@ -64,6 +65,7 @@ function chooseMove(choice){
  if(!canAct())return;
  const move=resolveMove(state,choice);
  if(!move)return;
+ previewEvents?.abort();
  selectedHorse=null;
  const {horse,kind,progress,step}=move;
  unlockSound();if(room)send('move',{horse,kind,progress,step});else localMove(move);
@@ -104,7 +106,7 @@ function renderPreviews(valid){
  }
  // Update only the decorative layer on hover. Replacing the buttons here
  // would lose keyboard focus and cancel clicks on a bobbing destination.
- let hovered=null,focused=null,trail=null,arrow=null;
+ let hovered=null,focused=null,trail=null;
  function update(){
   const active=hovered??focused,horse=active?.horse??selectedHorse,landing=active?.landing;
   const route=previewRoute(groups,horse,landing);
@@ -115,7 +117,7 @@ function renderPreviews(valid){
    marker.classList.toggle('focused',match);
    marker.classList.toggle('dimmed',horse!=null&&!match);
   }
-  trail?.remove();arrow?.remove();
+  trail?.remove();
   if(!route)return;
   const dots=routeDots(route,groups,turns,landing);
   if(dots.length){
@@ -123,12 +125,6 @@ function renderPreviews(valid){
    trail.innerHTML='<svg viewBox="0 0 1500 1500">'+
     dots.map(({x,y,radius,zone})=>'<circle class="path-dot '+zone+'" cx="'+x+'" cy="'+y+'" r="'+radius+'"/>').join('')+'</svg>';
   }
-  if(horse==null)return;
-  const {row,col,angle}=arrowPlacement(state,route,turns);
-  arrow=cue('horse-arrow');
-  place(arrow,row+.5,col+.5);
-  arrow.style.rotate=angle+'deg';
-  arrow.innerHTML='<svg viewBox="0 0 80 50"><path d="M4 5H26L40 19 54 5H76L40 45Z"/><path d="M14 10H24L40 26 56 10H66"/></svg>';
  }
  function inspect(el,horse,landing){
   const choice={horse,landing};
@@ -146,6 +142,9 @@ function renderPreviews(valid){
   const halo=cue('horse-halo'+(h.zone==='yard'?' yardpiece':''),pos);
   sources.set(i,halo);
   inspect(token,i);
+  // One marker per legal horse. Keep the click target and shadow stationary.
+  const angle=h.zone==='yard'?0:arrowPlacement(state,previewRoute(groups,i),turns).angle;
+  signal.addEventListener('abort',showMarker(token,angle),{once:true});
  }
  for(const group of groups){
   const {options,to}=group,single=options.length===1;
