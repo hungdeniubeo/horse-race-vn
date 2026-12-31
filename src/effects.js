@@ -1,68 +1,161 @@
 // Procedural original sound effects; no downloaded music or samples.
 let context,enabled=true;
 const voices=new Set();
-function connectVoice(source,gain,start,duration,signal){
- const stop=()=>{try{source.stop();}catch{}};
- voices.add(stop);signal?.addEventListener('abort',stop,{once:true});
- source.connect(gain);gain.connect(context.destination);
- source.onended=()=>{voices.delete(stop);signal?.removeEventListener('abort',stop);source.disconnect();gain.disconnect();};
- source.start(start);source.stop(start+duration);
-}
 try{enabled=localStorage.getItem('horse-sound')!=='off';}catch{}
 export const soundEnabled=()=>enabled;
 export const soundStatus=()=>!enabled?'muted':context?.state==='running'?'ready':'locked';
 export function toggleSound(){enabled=!enabled;try{localStorage.setItem('horse-sound',enabled?'on':'off');}catch{};if(enabled)unlockSound();else for(const stop of voices)stop();return enabled;}
 export function unlockSound(){if(!enabled)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;context||=new Audio();if(context.state!=='running'&&context.state!=='closed')context.resume().catch(()=>{});}catch{}}
-function tone(f0,f1,start,duration,volume,type='sine',signal,peak){
- if(soundStatus()!=='ready'||signal?.aborted)return false;
- const osc=context.createOscillator(),gain=context.createGain();
- osc.type=type;osc.frequency.setValueAtTime(f0,start);
- if(peak)osc.frequency.exponentialRampToValueAtTime(peak,start+duration*.28);
- osc.frequency.exponentialRampToValueAtTime(f1,start+duration);
- gain.gain.setValueAtTime(.001,start);
- gain.gain.linearRampToValueAtTime(volume,start+(peak ? .035 : .005));
- gain.gain.exponentialRampToValueAtTime(.001,start+duration);
- connectVoice(osc,gain,start,duration,signal);return true;
+
+// ---- Building blocks ----
+function play(source,chain,start,duration,signal){
+ const stop=()=>{try{source.stop();}catch{}};
+ voices.add(stop);signal?.addEventListener('abort',stop,{once:true});
+ let end=source;
+ for(const node of chain){end.connect(node);end=node;}
+ end.connect(context.destination);
+ source.onended=()=>{voices.delete(stop);signal?.removeEventListener('abort',stop);source.disconnect();for(const node of chain)node.disconnect();};
+ source.start(start);source.stop(start+duration);
 }
-// Short, damped broadband attack gives a plastic clack even on phone speakers.
-let clack;
-function plasticAttack(t,combo,signal){
- if(!context.createBufferSource||!context.createBuffer)return;
- if(!clack){
-  clack=context.createBuffer(1,Math.ceil(context.sampleRate*.05),context.sampleRate);
-  const data=clack.getChannelData(0);
-  let seed=137,low=0;
+function envelope(start,duration,volume,attack=.004){
+ const gain=context.createGain();
+ gain.gain.setValueAtTime(.001,start);
+ gain.gain.linearRampToValueAtTime(volume,start+attack);
+ gain.gain.exponentialRampToValueAtTime(.001,start+duration);
+ return gain;
+}
+function tone(f0,f1,start,duration,volume,type='sine',signal,attack){
+ if(soundStatus()!=='ready'||signal?.aborted)return;
+ const osc=context.createOscillator();
+ osc.type=type;osc.frequency.setValueAtTime(f0,start);
+ if(f1!==f0)osc.frequency.exponentialRampToValueAtTime(f1,start+duration);
+ play(osc,[envelope(start,duration,volume,attack)],start,duration,signal);
+}
+// Filtered noise: clicks, hoof grit, dust and whooshes.
+let hiss,hissOwner;
+function noise(start,duration,volume,f0,f1=f0,q=1,signal,attack){
+ if(soundStatus()!=='ready'||signal?.aborted)return;
+ if(!context.createBuffer||!context.createBufferSource||!context.createBiquadFilter)return;
+ if(hissOwner!==context){
+  hissOwner=context;
+  hiss=context.createBuffer(1,Math.ceil(context.sampleRate*2),context.sampleRate);
+  const data=hiss.getChannelData(0);
+  let seed=137;
   for(let i=0;i<data.length;i++){
    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
-   const noise=seed/2147483648-1;low+=.38*(noise-low);
-   data[i]=(noise-low)*Math.exp(-i*125/context.sampleRate);
+   data[i]=seed/2147483648-1;
   }
  }
- const source=context.createBufferSource(),gain=context.createGain();
- source.buffer=clack;gain.gain.setValueAtTime(combo ? .22 : .155,t);
- connectVoice(source,gain,t,.05,signal);
+ const source=context.createBufferSource(),filter=context.createBiquadFilter();
+ source.buffer=hiss;filter.type='bandpass';filter.Q.value=q;
+ filter.frequency.setValueAtTime(f0,start);
+ if(f1!==f0)filter.frequency.exponentialRampToValueAtTime(f1,start+duration);
+ play(source,[filter,envelope(start,duration,volume,attack)],start,duration,signal);
 }
-export function diceSound(){if(soundStatus()!=='ready')return;const t=context.currentTime;[0,.09,.19].forEach((d,i)=>tone(155+i*45,70,t+d,.07,.09,'triangle'));}
-// Two synchronized physical events: a knock with an elastic pitch sweep,
-// then a smaller hollow pop at the first contact with the yard.
+// Hollow wooden knock: the "clack" of a game piece on the board.
+function knock(t,pitch,volume,signal){
+ tone(pitch,pitch*.82,t,.07,volume,'sine',signal,.002);
+ tone(pitch*2.76,pitch*2.5,t,.028,volume*.35,'sine',signal,.001);
+ noise(t,.016,volume*1.1,pitch*4.5,pitch*3,1.4,signal,.001);
+}
+// Marimba / glockenspiel note: warm fundamental with fast-fading overtones.
+function bell(t,freq,length,volume,signal){
+ tone(freq,freq,t,length,volume,'sine',signal,.006);
+ tone(freq*2,freq*2,t,length*.55,volume*.28,'sine',signal,.004);
+ tone(freq*3.01,freq*3.01,t,length*.28,volume*.12,'sine',signal,.002);
+}
+
+// ---- Game sounds ----
+// Dice tumbling: irregular knocks, then one solid landing.
+export function diceSound(){
+ if(soundStatus()!=='ready')return;
+ const t=context.currentTime+.004;
+ [[0,720,.13],[.052,930,.10],[.098,640,.12],[.17,820,.10],[.25,470,.22]]
+  .forEach(([delay,pitch,volume])=>knock(t+delay,pitch,volume));
+}
+
 export function captureSound(combo=false,signal){
  if(soundStatus()!=='ready'||signal?.aborted)return false;
  const t=context.currentTime+.004;
- plasticAttack(t,combo,signal);
- tone(260,combo?57:82,t,.155,combo ? .26 : .22,'triangle',signal);
- tone(combo?790:610,175,t+.006,.086,.115,'sine',signal);
- tone(combo?490:380,combo?200:152,t+.045,.47,.095,'sine',signal,combo?1280:925);
- tone(combo?980:760,295,t+.048,.32,.026,'triangle',signal,combo?2560:1850);
- if(combo)tone(175,64,t+.058,.125,.115,'triangle',signal);
+
+ // Punch, crack, then a springy "boing" as the piece is knocked away.
+ tone(190,48,t,.17,.34,'sine',signal,.003);
+ noise(t,.06,.44,2600,700,.8,signal,.001);
+ knock(t,390,.20,signal);
+ tone(260,940,t+.035,.14,.13,'triangle',signal,.012);
+
+ if(combo){
+  knock(t+.075,520,.22,signal);
+  tone(150,55,t+.075,.12,.24,'sine',signal);
+  bell(t+.12,1567.98,.20,.09,signal);
+ }
  return true;
 }
+
 export function captureLandingSound(combo=false,signal){
  if(soundStatus()!=='ready'||signal?.aborted)return false;
  const t=context.currentTime+.004;
- tone(180,88,t,.095,.105,'triangle',signal);
- tone(combo?415:330,250,t+.006,.132,.079,'sine',signal,combo?860:645);
+
+ // Soft hollow "pop" plus a little puff of dust.
+ tone(460,170,t,.085,.20,'sine',signal,.002);
+ tone(130,62,t,.11,.20,'sine',signal);
+ noise(t+.006,.12,.16,1100,320,.7,signal,.008);
+ knock(t,300,.11,signal);
+
+ if(combo)knock(t+.085,410,.10,signal);
  return true;
 }
-export function stepSound(step=1){if(soundStatus()!=='ready')return;const t=context.currentTime;tone(210+(step%3)*28,95,t,.055,.07,'triangle');tone(510,220,t+.012,.045,.025,'sine');}
-export function releaseSound(duration=525){if(soundStatus()!=='ready')return;const t=context.currentTime;tone(200,490,t,.14,.09,'triangle');tone(130,70,t+Math.max(0,duration/1000-.018),.12,.11,'triangle');}
-export function homeSound(six=false){if(soundStatus()!=='ready')return;const t=context.currentTime;tone(390,580,t,.10,.065,'sine');tone(580,780,t+.095,.09,.048,'sine');if(six)tone(720,1460,t+.13,.25,.057,'sine');}
+
+// Hoof "clop" that climbs a pentatonic scale, so counting steps sounds musical.
+export function stepSound(step=1){
+ if(soundStatus()!=='ready')return;
+ const t=context.currentTime+.002;
+ const scale=[523.25,587.33,659.25,783.99,880,1046.5];
+ const note=scale[(((Math.trunc(step)||1)-1)%6+6)%6];
+ knock(t,note*.75,.14);
+ tone(note,note,t+.004,.085,.07,'sine');
+ tone(150,80,t,.05,.10,'sine');
+}
+
+// Horse leaving the stable: gate latch, rising whoosh, fanfare, hoof landing.
+// The timing follows the animation length (milliseconds).
+export function releaseSound(duration=525){
+ if(soundStatus()!=='ready')return;
+ const t=context.currentTime+.004;
+ const d=Math.min(1.5,Math.max(.35,(Number(duration)||525)/1000));
+
+ knock(t,330,.18);
+ noise(t+.02,d*.78,.20,350,3800,1.3,undefined,d*.5);
+ tone(196,392,t,d*.7,.07,'triangle',undefined,d*.3);
+
+ // C - E - G, then a ringing C major chord.
+ bell(t+.03,523.25,.22,.15);
+ bell(t+d*.20,659.25,.22,.15);
+ bell(t+d*.39,783.99,.24,.16);
+ bell(t+d*.60,1046.5,.55,.19);
+ bell(t+d*.60,1318.51,.45,.08);
+ bell(t+d*.60,783.99,.45,.07);
+
+ // Hooves touch down as the animation ends.
+ knock(t+d*.92,500,.12);
+ knock(t+d,390,.17);
+ tone(150,70,t+d,.09,.15,'sine');
+}
+
+export function homeSound(six=false){
+ if(soundStatus()!=='ready')return;
+ const t=context.currentTime+.004;
+
+ knock(t,440,.16);
+ bell(t+.03,659.25,.20,.13);
+ bell(t+.11,783.99,.22,.13);
+ bell(t+.19,1046.5,.42,.16);
+
+ // Special reward for reaching step 6
+ if(six){
+  bell(t+.29,1318.51,.40,.13);
+  bell(t+.39,1567.98,.60,.14);
+  bell(t+.39,1046.5,.60,.08);
+  noise(t+.39,.45,.07,6500,9000,2,undefined,.08);
+ }
+}
