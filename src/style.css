@@ -62,7 +62,7 @@ h1 { font-size: 25px; margin: 4px 0 16px; letter-spacing: -.035em; line-height: 
   box-shadow: 0 2px 0 #44271b, 0 5px 9px #4e361f25;
 }
 .brand strong { display: block; font-size: 19px; letter-spacing: -.04em; }
-.brand small { display: block; font-size: 9px; letter-spacing: .18em; color: var(--muted); font-weight: 800; }
+.brand small { display: block; margin-top: 3px; font-size: 9px; letter-spacing: .18em; color: var(--muted); font-weight: 800; }
 .head-actions { display: flex; gap: 7px; align-items: center; flex-shrink: 0; }
 main {
   display: grid; grid-template-columns: minmax(0, 1.78fr) minmax(302px, 1fr);
