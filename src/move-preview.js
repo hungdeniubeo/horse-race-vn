@@ -3,6 +3,17 @@ import {PIECE_LAYOUT} from './model-config.js';
 import {previewMove} from './motion.js';
 import {viewPosition} from './view.js';
 
+// A single legal home move can also be played from the turn panel.
+export function homeShortcut(state,moves){
+ if(state.phase!=='move'||state.rules.dice!==2||moves.length!==1||moves[0].kind!=='home')return null;
+ const move=moves[0],horse=state.players[state.turn].horses[move.horse];
+ const [a,b]=state.dice;
+ if(horse.zone==='home')return {move,label:'Lên bậc '+move.step,hint:'Đôi '+a+' · Từ bậc '+horse.step+' lên bậc '+move.step+'.'};
+ const distance=state.rules.gateProgress-horse.progress;
+ const hint=distance?'Đi '+distance+' ô tới cửa, còn '+move.step+' điểm vào chuồng.':'Tổng hai viên là '+(a+b)+' điểm.';
+ return {move,label:'Vào chuồng · Bậc '+move.step,hint};
+}
+
 // A launch square can belong to several horses. Keep it a shared indicator
 // until the player chooses a horse, never silently pick a yard slot.
 export function previewGroups(state,moves){

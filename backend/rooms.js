@@ -1,5 +1,5 @@
 import {randomBytes,randomInt} from 'node:crypto';
-import {newGame,resolveRolls,applyMove,resolveMove,upgradeBoardState} from '../src/engine.js';
+import {newGame,legalMoves,resolveRolls,applyMove,resolveMove,upgradeBoardState} from '../src/engine.js';
 import {DEFAULT_COLOR} from '../src/view.js';
 import {describeMove} from '../src/motion.js';
 import {CAPTURE_LEAD_MS} from '../src/timing.js';
@@ -21,7 +21,10 @@ export function publicRoom(room,token,summary=false){
   const player=playerOf(room,token);
   const base={code:room.code,version:room.version,status:room.status,hostId:room.hostId,players:room.players.map(({id,name,color})=>({id,name,color})),preset:room.preset,serverNow:Date.now()};
   if(summary||!player)return {...base,me:null};
-  return {...base,me:player.id,game:room.game,events:room.events,eventId:room.eventId};
+  // Publish choices from the same rules that validate a move on POST.
+  // Keep them out of the stored game so they cannot outlive this turn.
+  const moves=room.game?.phase==='move'?legalMoves(room.game):[];
+  return {...base,me:player.id,game:room.game,moves,events:room.events,eventId:room.eventId};
 }
 function codeOf(value){const code=String(value||'').trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code))fail(400,'Mã phòng không hợp lệ.');return code;}
 function presetOf(value){if(value!=='vietnam'&&value!=='quick')fail(400,'Chọn kiểu luật hợp lệ.');return value;}

@@ -74,7 +74,11 @@ export function upgradeBoardState(state){
  const oldBoard=oldGate===50||oldGate===51;
  const oldInsurance=state.players.some(p=>!p.insuranceState);
  const oldHome=state.rules.homeMode!==DEFAULT_RULES.homeMode;
- if(!oldBoard&&!oldInsurance&&!oldHome)return state;
+ if(!oldBoard&&!oldInsurance&&!oldHome){
+  // Recover a saved turn stuck on "choose a horse" with no legal target.
+  if(state.phase==='move'&&!legalMoves(state).length)return {...state,phase:'pass'};
+  return state;
+ }
  const s=structuredClone(state);
  s.rules.homeMode=DEFAULT_RULES.homeMode;
  if(oldBoard){
@@ -196,7 +200,10 @@ export function resolveRolls(state,rng,force=.4,maxRolls=6){
 }
 // Older clients sent only the horse. Accept that only for a unique destination.
 export function resolveMove(state,choice){
-  const moves=legalMoves(state).filter(m=>m.horse===choice.horse);
+  return matchMove(legalMoves(state),choice);
+}
+export function matchMove(available,choice){
+  const moves=available.filter(m=>m.horse===choice.horse);
   if(choice.kind===undefined&&choice.progress===undefined&&choice.step===undefined)
     return moves.length===1?moves[0]:null;
   return moves.find(m=>m.kind===choice.kind&&m.progress===choice.progress&&m.step===choice.step)??null;

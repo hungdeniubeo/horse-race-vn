@@ -1,6 +1,6 @@
 import {COLORS,TRACK,LANE,position,SEGMENT_LENGTH} from './board.js';
 import {turnTitle,DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,localSeats,availableColor,upgradeLocalDefault} from './view.js';
-import {newGame,legalMoves,resolveMove,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
+import {newGame,legalMoves,matchMove,resolveMove,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
 import {PACE,revealDelay,captureStartAt,pollDelay} from './timing.js';
@@ -8,7 +8,7 @@ import {isCapture,presentationPlan} from './presentation.js';
 import {OnlineClient} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
 import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
-import {previewGroups,previewRoute,routeDots,arrowPlacement,approachAngle,destinationArt} from './move-preview.js';
+import {homeShortcut,previewGroups,previewRoute,routeDots,arrowPlacement,approachAngle,destinationArt} from './move-preview.js';
 import {playMotion,turnEffect,winEffect,kickCue} from './animation.js';
 import {makeHorseArt,attachHorseBoard,restYaw} from './horse-art.js';
 import {kickExample,milestoneExample} from './kick-demo.js';
@@ -55,6 +55,9 @@ function canAct(){return !demo&&myTurn()&&!busy&&!pending;}
 // Show every legal destination, and the full path for a focused/hovered
 // horse (or the only possible path). Uses the same validated move as execution.
 let selectedHorse=null,previewEvents=null;
+// Use one snapshot for highlights, destination buttons and clicks. Older
+// servers and local games do not supply a list of legal moves.
+const movesForTurn=()=>room?.moves??legalMoves(state);
 function moveLabel(move){
  const p=state.players[state.turn],distance=move.progress-p.horses[move.horse].progress;
  const label=move.kind==='home'?'Lên bậc '+move.step:move.kind==='release'?'Ra quân':
@@ -63,7 +66,7 @@ function moveLabel(move){
 }
 function chooseMove(choice){
  if(!canAct())return;
- const move=resolveMove(state,choice);
+ const move=matchMove(movesForTurn(),choice);
  if(!move)return;
  previewEvents?.abort();
  selectedHorse=null;
@@ -74,7 +77,7 @@ function selectHorse(index){
  selectedHorse=index;
  const panel=$('moveChoices');panel.replaceChildren();panel.hidden=index===null;
  if(index!==null){
-  const options=legalMoves(state).filter(m=>m.horse===index);
+  const options=movesForTurn().filter(m=>m.horse===index);
   options.sort((a,b)=>(a.step??a.progress)-(b.step??b.progress));
   for(const move of options){
    const button=make('button','choice',panel,moveLabel(move));
@@ -94,7 +97,7 @@ function renderPreviews(valid){
  }
  previewEvents=new AbortController();
  const {signal}=previewEvents;
- const moves=(valid??legalMoves(state)).filter(m=>selectedHorse===null||m.horse===selectedHorse);
+ const moves=(valid??movesForTurn()).filter(m=>selectedHorse===null||m.horse===selectedHorse);
  const groups=previewGroups(state,moves),turns=turnsForView(),p=state.players[state.turn];
  const sources=new Map(),markers=new Map();
  const targets=new Set(groups.map(({to})=>viewPosition(to.position,turns).join(',')));
@@ -191,7 +194,7 @@ function renderPreviews(valid){
  update();
 }
 function renderHorses(){
- const board=$('board'),turns=turnsForView();const valid=legalMoves(state),human=canAct();
+ const board=$('board'),turns=turnsForView();const valid=movesForTurn(),human=canAct();
  const activeKeys=new Set(),overrides=motionOverrides(currentJob?[currentJob,...animationQueue]:animationQueue);
  const hidden=new Set(currentJob?.type==='move'?motionPieces(currentJob.motion).map(p=>pieceKey(p.player,p.horse)):[]);
  state.players.forEach(p=>p.horses.forEach((h,i)=>{
@@ -214,6 +217,7 @@ function renderHorses(){
  }));
  board.querySelectorAll('[data-horse]').forEach(el=>{if(!activeKeys.has(el.dataset.horse))el.remove();});
  renderPreviews(valid);
+ return valid;
 }
 function localMove(move){
  const before=state,after=applyMove(before,move);
@@ -231,7 +235,8 @@ function moveMessage(motion){
 function render(){
  clearTimeout(timer);save();
  if(boardSignature!==signature())buildBoard();
- renderHorses();if(!busy)diceDisplay.show(state.dice.length?state.dice:state.lastRoll?.dice||[],state.rules.dice,!state.dice.length&&!!state.lastRoll);
+ const valid=renderHorses();
+ if(!busy)diceDisplay.show(state.dice.length?state.dice:state.lastRoll?.dice||[],state.rules.dice,!state.dice.length&&!!state.lastRoll);
  const visualPlayer=currentJob?.type==='move'?currentJob.motion.player:currentJob?.player;
  const p=state.players[visualPlayer??state.turn]||state.players[state.turn],over=state.phase==='finished'&&!busy,mine=busy?(room?p.memberId===room.me:!p.bot):myTurn(),bonus=state.phase==='pass'&&state.rules.bonusOnRelease&&canRelease(state.dice,state.rules);
  $('round').textContent='Vòng '+state.round;
@@ -257,6 +262,12 @@ function render(){
  action.hidden=moving;
  action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
  action.disabled=busy||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
+ const shortcut=canAct()&&homeShortcut(state,valid);
+ if(shortcut){
+  if(!playError)$('hint').textContent=shortcut.hint;
+  action.textContent=shortcut.label;
+  action.disabled=false;
+ }
  $('powerArea').hidden=!(state.phase==='roll'&&mine&&!busy);
  const mercy=$('mercyStatus');
  const insured=p.insuranceState==='active'&&p.horses.some(h=>h.zone==='yard');
@@ -361,7 +372,15 @@ function finishCharge(launch){
 $('action').addEventListener('pointerdown',e=>{if(e.button!==0||!canAct()||state.phase!=='roll')return;e.preventDefault();unlockSound();charging=true;chargePointer=e.pointerId;chargeStart=performance.now();paintPower(.1);$('action').classList.add('charging');try{$('action').setPointerCapture(e.pointerId);}catch{}chargeFrame=requestAnimationFrame(tick);});
 $('action').addEventListener('pointerup',e=>{if(charging&&e.pointerId===chargePointer){e.preventDefault();finishCharge(true);}});
 $('action').addEventListener('pointercancel',()=>finishCharge(false));
-$('action').onclick=()=>{if(skipClick)return;unlockSound();if(state.phase==='finished'){if(room)send('rematch');else openSetup();}else if(state.phase==='roll'&&canAct())startRoll(.35);};
+$('action').onclick=()=>{
+ if(skipClick)return;
+ unlockSound();
+ if(state.phase==='finished'){if(room)send('rematch');else openSetup();return;}
+ if(!canAct())return;
+ if(state.phase==='roll'){startRoll(.35);return;}
+ const shortcut=homeShortcut(state,movesForTurn());
+ if(shortcut)chooseMove(shortcut.move);
+};
 // Each gesture is an opportunity to unlock/resume audio (including keyboard joins
 // and mobile browsers returning from the background).
 document.addEventListener('pointerdown',unlockSound,{capture:true});
@@ -386,7 +405,7 @@ $('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rule
  r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.',
  ...(r.dice===2?[
   'Có thể dừng ở cửa nếu một viên hoặc tổng hai viên vừa đủ. Nếu đi tiếp vào chuồng, lấy tổng hai viên trừ số ô tới cửa. Còn 3 ô, tung được 5 thì vào bậc 2.',
-  'Nếu đã đứng ở cửa, dùng tổng hai viên để vào chuồng. Quá bậc 6 thì không vào được.',
+  'Đứng ngay cửa thì tính tổng hai viên. Đôi 1 vào bậc 2. Tổng trên 6 (ví dụ 3 + 4) thì ngựa này đứng yên.',
   'Từ bậc 1 đến bậc 5, ra đôi bất kỳ mới được lên đúng một bậc. Bậc kế tiếp phải trống. Bậc 6 là cao nhất.'
  ]:['Phải dừng đúng cửa chuồng. Từ cửa, lên bậc theo mặt xúc xắc. Trong chuồng, phải tung được số cao hơn bậc đang đứng.']),
  'Thắng khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};

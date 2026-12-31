@@ -253,3 +253,68 @@ test('authenticated polls omit unchanged games and deliver only unseen events',a
  assert.equal(room.eventId,moved.eventId);
  assert.equal((await c.get(code,b.token)).room.events.length,3);
 });
+
+test('round 19 red 4 + 5 has one visible, clickable entry after eight track hops',async()=>{
+ const {homeShortcut,previewGroups,previewRoute,routeDots}=await import('../src/move-preview.js');
+ const {matchMove}=await import('../src/engine.js');
+ const {viewPosition,perspectiveTurns}=await import('../src/view.js');
+ const faces=[4,5],c=ctx(()=>(faces.shift()-.5)/6);
+ const red=await c.call('create',{name:'Red',color:0}),code=red.room.code,clients=[red];
+ for(const color of [1,2,3])clients.push(await c.call('join',{name:'P'+color,color},code));
+ await c.call('start',{},code,red.token);
+ const raw=await c.store.get(code),v=raw.version++;
+ raw.game.round=19;
+ for(const [color,positions] of [[47],[13,0],[0,12,36],[37]].entries()){
+  const player=raw.game.players[color];
+  player.insuranceState='done';
+  positions.forEach((progress,i)=>player.horses[i]={zone:'track',progress});
+ }
+ raw.game.players[1].horses[2]={zone:'home',step:6};
+ assert.ok(await c.store.update(raw,v));
+ const {room}=await c.call('roll',{version:raw.version},code,red.token);
+ assert.equal(room.game.phase,'move');
+ assert.deepEqual(room.moves,[{horse:0,kind:'home',step:1,capture:[]}]);
+ const groups=previewGroups(room.game,room.moves),route=previewRoute(groups,null);
+ const turns=perspectiveTurns(0);
+ assert.deepEqual(route.path.map(f=>viewPosition(f.position,turns)),[
+  [8,5],[8,6],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7],[13,7]
+ ]);
+ assert.equal(routeDots(route,groups,turns).length,8);
+ const shortcut=homeShortcut(room.game,room.moves);
+ assert.match(shortcut.hint,/8 ô.*1 điểm/);
+ assert.equal(shortcut.label,'Vào chuồng · Bậc 1');
+ assert.equal(matchMove(room.moves,shortcut.move),groups[0].options[0].move);
+ assert.equal((await c.get(code)).room.moves,undefined);
+ for(const {token} of clients)assert.deepEqual((await c.get(code,token)).room.moves,room.moves);
+ const moved=await c.call('move',{version:room.version,...shortcut.move},code,red.token);
+ assert.equal(moved.room.game.turn,1);
+ assert.deepEqual(moved.room.moves,[]);
+ assert.deepEqual(moved.room.events.at(-1).motion.path,route.path);
+ for(const {token} of clients)assert.deepEqual((await c.get(code,token)).room.game.players[0].horses[0],{zone:'home',step:1});
+});
+
+test('at the gate only the sum enters, and a stranded move phase can resume without rerolling',async()=>{
+ for(const [dice,step] of [[[1,1],2],[[2,4],6],[[3,4],null],[[4,5],null]]){
+  const faces=[...dice],c=ctx(()=>(faces.shift()-.5)/6),{a,code}=await pair(c);
+  await c.call('start',{},code,a.token);
+  const raw=await c.store.get(code),v=raw.version++;
+  raw.game.players[0].horses[0]={zone:'track',progress:55};
+  assert.ok(await c.store.update(raw,v));
+  const {room}=await c.call('roll',{version:raw.version},code,a.token);
+  if(step){
+   assert.deepEqual(room.moves.filter(m=>m.horse===0).map(m=>m.step),[step]);
+   continue;
+  }
+  assert.equal(room.game.turn,1);assert.equal(room.game.phase,'roll');
+  assert.deepEqual(room.moves,[]);
+  // Recreate a stale server snapshot that still asks the player to choose.
+  raw.game.phase='move';raw.game.dice=dice;raw.version=room.version+1;
+  assert.ok(await c.store.update(raw,room.version));
+  const restored=(await c.get(code,a.token)).room;
+  assert.equal(restored.game.phase,'pass');
+  assert.deepEqual(restored.moves,[]);
+  const resumed=(await c.call('pass',{version:restored.version},code,a.token)).room;
+  assert.equal(resumed.game.turn,1);assert.equal(resumed.game.phase,'roll');
+  assert.equal(resumed.game.players[0].horses[0].progress,55);
+ }
+});

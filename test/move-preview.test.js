@@ -81,3 +81,14 @@ test('a focused long roll keeps the trail intact when the short target is dimmed
  assert.deepEqual(long,both);
  assert.deepEqual(long.map(d=>[d.y/100-.5,d.x/100-.5]),[1,2,4,5].map(i=>viewPosition(route.path[i].position,1)));
 });
+
+test('turn panel never picks between multiple moves or allows a non-double climb',async()=>{
+ const {homeShortcut}=await import('../src/move-preview.js');
+ const s=newGame(localSeats());s.phase='move';
+ s.players[0].horses=[2,4,5,6].map(step=>({zone:'home',step}));
+ s.dice=[1,6];assert.equal(homeShortcut(s,legalMoves(s)),null);
+ s.dice=[6,6];assert.equal(homeShortcut(s,legalMoves(s)).label,'Lên bậc 3');
+ s.players[0].horses[1]={zone:'yard'};
+ assert.ok(legalMoves(s).length>1);
+ assert.equal(homeShortcut(s,legalMoves(s)),null);
+});
