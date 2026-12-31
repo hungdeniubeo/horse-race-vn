@@ -32,7 +32,21 @@ export function groundedOrigin(footX,footY,scale,rotation,foot){
  const [x,y]=transformVec(rotation,foot);
  return {x:footX-x*scale,y:footY+y*scale};
 }
+// Narrow the footprint of the horse in every orientation. Keep its height
+// and the center of its base fixed. This mesh is decoded once per module.
+const HORSE_WIDTH=0.87;
 const mesh=decodeHorse(CLASSIC_MESH),foot=meshFoot(mesh);
+const vertices=mesh.vertices;
+for(let i=0;i<vertices.length;i+=7){
+ vertices[i]=foot[0]+(vertices[i]-foot[0])*HORSE_WIDTH;
+ vertices[i+2]=foot[2]+(vertices[i+2]-foot[2])*HORSE_WIDTH;
+ // Transform normals by the inverse transpose for correct lighting.
+ const nx=vertices[i+3]/HORSE_WIDTH,ny=vertices[i+4],nz=vertices[i+5]/HORSE_WIDTH;
+ const len=Math.hypot(nx,ny,nz)||1;
+ vertices[i+3]=nx/len;
+ vertices[i+4]=ny/len;
+ vertices[i+5]=nz/len;
+}
 const camera=rx(radians(PIECE_LAYOUT.cameraPitch));
 function canvas(cls){
  const el=document.createElement('canvas');el.className=cls;el.setAttribute('aria-hidden','true');return el;
@@ -43,7 +57,7 @@ function drawShadows(layer,r,models,settings){
  if(layer.width!==w)layer.width=w;if(layer.height!==h)layer.height=h;
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);
  for(const m of models){
-  const flight=Math.min(1,m.lift/(m.scale*.95)),rx=m.scale*settings.shadowWidth*(1-.20*flight),ry=rx*.27;
+  const flight=Math.min(1,m.lift/(m.scale*.95)),rx=m.scale*settings.shadowWidth*HORSE_WIDTH*(1-.20*flight),ry=rx*.27;
   const x=m.footX+1,y=m.footY+m.lift+2;
   ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
   const g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(20,34,25,'+(.27-.13*flight)+')');g.addColorStop(.58,'rgba(20,34,25,.12)');g.addColorStop(1,'rgba(20,34,25,0)');

@@ -142,9 +142,24 @@ function renderPreviews(valid){
   const halo=cue('horse-halo'+(h.zone==='yard'?' yardpiece':''),pos);
   sources.set(i,halo);
   inspect(token,i);
-  // One marker per legal horse. Keep the click target and shadow stationary.
-  const angle=h.zone==='yard'?0:arrowPlacement(state,previewRoute(groups,i),turns).angle;
-  signal.addEventListener('abort',showMarker(token,angle),{once:true});
+  // Only a mouse over this horse can start the cue. Keep the hit box still.
+  let hideHover=null;
+  function startHover(event){
+   if(event.pointerType!=='mouse'||event.buttons||hideHover||token.disabled||!canAct())return;
+   const angle=h.zone==='yard'?0:arrowPlacement(state,previewRoute(groups,i),turns).angle;
+   hideHover=showMarker(token,angle);
+  }
+  function stopHover(){
+   hideHover?.();
+   hideHover=null;
+  }
+  token.addEventListener('pointerenter',startHover,{signal});
+  token.addEventListener('pointermove',startHover,{signal});
+  for(const type of ['pointerleave','pointerdown','pointercancel']){
+   token.addEventListener(type,stopHover,{signal});
+  }
+  window.addEventListener('blur',stopHover,{signal});
+  signal.addEventListener('abort',stopHover,{once:true});
  }
  for(const group of groups){
   const {options,to}=group,single=options.length===1;
