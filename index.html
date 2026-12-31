@@ -15,7 +15,12 @@
 <div class="board-foot"><span id="round" class="pill">Vòng 1</span><span class="legend"><i class="dot"></i> Ngựa có viền sáng là nước đi hợp lệ</span><button id="rulesButton" class="text-button">Xem luật chơi</button></div>
 </section>
 <aside class="side">
-<div class="turn-card" id="turnCard"><div class="turn-title" role="status"><span id="turnName">Tới lượt bạn</span></div><div id="dice" class="dice" aria-label="Xúc xắc"></div>
+<div class="turn-card" id="turnCard">
+  <div class="turn-title" role="status" aria-atomic="true">
+    <span id="turnLabel">Đến lượt</span>
+    <span id="turnName" dir="auto">Bạn</span>
+  </div>
+  <div id="dice" class="dice" aria-label="Xúc xắc"></div>
 <div class="turn-controls">
   <div id="powerArea" class="power-area" hidden>
     <span>LỰC TUNG</span><div class="power-track"><div id="powerBar"></div></div><span id="powerPercent">0%</span>

@@ -235,8 +235,14 @@ function render(){
  const visualPlayer=currentJob?.type==='move'?currentJob.motion.player:currentJob?.player;
  const p=state.players[visualPlayer??state.turn]||state.players[state.turn],over=state.phase==='finished'&&!busy,mine=busy?(room?p.memberId===room.me:!p.bot):myTurn(),bonus=state.phase==='pass'&&state.rules.bonusOnRelease&&canRelease(state.dice,state.rules);
  $('round').textContent='Vòng '+state.round;
- const heading=turnTitle(over?state.players[state.winner].name:p.name,over);
- $('turnName').textContent=heading.title;$('turnName').dataset.size=heading.size;
+ const leader=over?state.players[state.winner]:p;
+ const label=$('turnLabel'),name=$('turnName');
+ const caption=over?'Chiến thắng':'Đến lượt';
+ if(label.textContent!==caption)label.textContent=caption;
+ if(name.textContent!==leader.name)name.textContent=leader.name;
+ name.title=leader.name;
+ name.dataset.color=String(leader.color);
+ name.dataset.size=turnTitle(leader.name,over).size;
  $('turnCard').classList.toggle('is-winner',over);
  for(const yard of $('board').querySelectorAll('.yard')){
   yard.classList.toggle('on-turn',!over&&Number(yard.dataset.color)===p.color);
