@@ -10,10 +10,10 @@ export const PIECE_LAYOUT = {
 
 // Set the four colors (red, yellow, blue, green) independently of the board.
 export const HORSE_COLORS = [
-  [.86, .095, .16],
-  [.98, .66, .12],
-  [.16, .42, .86],
-  [.09, .62, .34],
+  [.91, .13, .18],
+  [1, .70, .15],
+  [.17, .47, .91],
+  [.10, .67, .38],
 ];
 
 // Single classic sculpture. The camera bias keeps the muzzle visible on vertical moves.

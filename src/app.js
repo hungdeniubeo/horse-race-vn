@@ -45,7 +45,7 @@ function buildBoard(){
    if(gate)cell.title='Cửa chuồng '+COLORS[(team+1)%COLORS.length].name;
  });
  const center=make('div','center',board);center.setAttribute('aria-hidden','true');place(center,7,7);
- LANE.forEach((lane,i)=>lane.forEach((pos,j)=>{const cell=make('div','tile lane'+(j===5?' six':''),board,String(j+1));cell.dataset.lane=pos.join('-');place(cell,...viewPosition(pos,turns));css(cell,COLORS[i]);}));
+ LANE.forEach((lane,i)=>lane.forEach((pos,j)=>{const cell=make('div','tile lane'+(j===5?' six':''),board,String(j+1));cell.dataset.color=String(i);cell.dataset.lane=pos.join('-');place(cell,...viewPosition(pos,turns));css(cell,COLORS[i]);}));
  attachHorseBoard(board);
 }
 function myTurn(){return room?room.status==='playing'&&state.players[state.turn].memberId===room.me:!state.players[state.turn].bot;}
