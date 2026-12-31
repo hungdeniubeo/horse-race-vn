@@ -77,7 +77,7 @@ test('online insurance double rejects attempts to switch horses, including after
  const c=ctx(()=>.2),{a,b,code}=await pair(c);
  await c.call('start',{},code,a.token);const raw=await c.store.get(code),v=raw.version++;
  Object.assign(raw.game.players[0],{insuranceState:'active',releaseMisses:5});
- raw.game.players[0].horses[0]={zone:'track',progress:10};
+ raw.game.players[0].horses[0]={zone:'home',step:2};
  assert.ok(await c.store.update(raw,v));
  const ready=(await c.call('roll',{version:raw.version},code,a.token)).room;
  assert.equal((await c.get(code,a.token)).room.game.forcedHorse,1);
@@ -115,18 +115,18 @@ test('HTTP handler supports invite, auth, and invalid JSON',async()=>{const hand
  const authed=await handler(new Request(url+'?code='+a.room.code,{headers:{Authorization:'Bearer '+a.token}}));assert.equal((await authed.json()).room.me,a.room.me);
  const bad=await handler(new Request(url,{method:'POST',body:'broken'}));assert.equal(bad.status,400);});
 
-test('online first-roll insurance remains independent, server-owned, and never reactivates after release',async()=>{
+test('online insurance is server-owned and natural release does not consume it',async()=>{
  const faces=[2,3,1,6,2,4,2,3],c=ctx(()=>((faces.shift()||2)-1)/6+.01),{a,b,code}=await pair(c);
  let r=(await c.call('start',{},code,a.token)).room;
  r=(await c.call('roll',{version:r.version},code,a.token)).room;
  assert.deepEqual(r.game.players.map(p=>[p.insuranceState,p.releaseMisses]),[['active',1],['pending',0]]);
  r=(await c.call('roll',{version:r.version,insuranceState:'active',releaseMisses:5},code,b.token)).room;
- assert.equal(r.game.players[1].insuranceState,'done');assert.equal(r.game.mercyRelease,false);
+ assert.equal(r.game.players[1].insuranceState,'pending');assert.equal(r.game.lastRoll.mercy,false);
  r=(await c.call('move',{version:r.version,horse:0},code,b.token)).room;
  r=(await c.call('roll',{version:r.version},code,b.token)).room;
  r=(await c.call('move',{version:r.version,horse:0},code,b.token)).room;
  r=(await c.call('roll',{version:r.version},code,a.token)).room;
- assert.deepEqual(r.game.players.map(p=>[p.insuranceState,p.releaseMisses]),[['active',2],['done',0]]);
+ assert.deepEqual(r.game.players.map(p=>[p.insuranceState,p.releaseMisses]),[['active',2],['pending',0]]);
  assert.deepEqual((await c.get(code,b.token)).room.game,r.game);
 });
 
@@ -317,4 +317,41 @@ test('at the gate only the sum enters, and a stranded move phase can resume with
   assert.equal(resumed.game.turn,1);assert.equal(resumed.game.phase,'roll');
   assert.equal(resumed.game.players[0].horses[0].progress,55);
  }
+});
+
+test('online 3/5 survives a natural launch, a capture and reconnect, then resumes on the next miss',async()=>{
+ const faces=[1,6, 2,3, 3,4, 2,3, 2,3, 2,4, 2,3, 2,3];
+ const c=ctx(()=>{assert.ok(faces.length);return (faces.shift()-.5)/6;}),{a,b,code}=await pair(c);
+ await c.call('start',{},code,a.token);
+ const raw=await c.store.get(code),v=raw.version++;
+ Object.assign(raw.game.players[0],{insuranceState:'active',releaseMisses:3});
+ raw.game.players[1].horses[0]={zone:'track',progress:26};
+ assert.ok(await c.store.update(raw,v));
+ let room=(await c.get(code,a.token)).room;
+ const play=async(player,action='roll')=>{
+  room=(await c.call(action,{version:room.version,horse:0},code,player.token)).room;
+  return room.game.players[0].releaseMisses;
+ };
+ assert.equal(await play(a),3);
+ assert.equal(await play(a,'move'),3);
+ assert.equal(await play(a),3);
+ assert.equal(await play(a,'move'),3);
+ await play(b);
+ assert.equal(await play(b,'move'),3);
+ assert.equal(room.game.players[0].horses[0].zone,'yard');
+ for(const client of [a,b])assert.equal((await c.get(code,client.token)).room.game.players[0].releaseMisses,3);
+ const beforeMiss=room.version;
+ assert.equal(await play(a),4);
+ await assert.rejects(c.call('roll',{version:beforeMiss},code,a.token),{status:403});
+ assert.equal((await c.get(code,b.token)).room.game.players[0].releaseMisses,4);
+ await play(b);await play(b,'move');
+ assert.equal(await play(a),5);
+ assert.equal(room.game.lastRoll.mercy,false);
+ await play(b);await play(b,'move');
+ assert.equal(await play(a),0);
+ assert.equal(room.game.lastRoll.mercy,true);
+ assert.equal(room.game.players[0].insuranceState,'done');
+ assert.equal(room.game.players[0].horses[0].progress,5);
+ assert.deepEqual((await c.get(code,b.token)).room.game,room.game);
+ assert.deepEqual(faces,[]);
 });

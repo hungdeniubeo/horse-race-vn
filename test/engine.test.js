@@ -97,11 +97,11 @@ function insuredGame(){
  return s;
 }
 test('insurance moves only the new horse and locks the choice until one double destination is selected',()=>{
- const s=insuredGame();s.players[0].horses[0]={zone:'track',progress:10};
+ const s=insuredGame();s.players[0].horses[0]={zone:'home',step:2};
  const r=resolveRolls(s,diceRng(2,2));
  assert.equal(r.state.forcedHorse,1);
  assert.deepEqual(legalMoves(r.state).map(m=>[m.horse,m.progress]),[[1,4],[1,2]]);
- assert.equal(applyMove(r.state,{horse:0,kind:'track',progress:12}),r.state);
+ assert.equal(applyMove(r.state,{horse:0,kind:'home',step:3}),r.state);
  assert.equal(applyMove(r.state,{horse:2,kind:'release',progress:0}),r.state);
  for(const m of legalMoves(r.state)){
   const next=applyMove(r.state,m);assert.equal(next.turn,0);assert.equal(next.forcedHorse,undefined);
@@ -139,18 +139,63 @@ test('1 and 6 moves the insured horse seven squares then allows a normal new rol
  const q=resolveRolls(r.state,diceRng(2,2));
  assert.ok(legalMoves(q.state).some(m=>m.kind==='release'));
 });
-test('mercy never applies with empty yard, and ends on actual natural release',()=>{
- const s=newGame(seats);s.players[0].insuranceState='active';s.players[0].releaseMisses=5;s.players[0].horses=[1,2,3,4].map(step=>({zone:'home',step}));
- const r=resolveRolls(s,diceRng(2,3));assert.equal(r.rolls[0].mercy,false);assert.equal(r.state.players[0].releaseMisses,0);
- const t=newGame(seats);t.players[0].insuranceState='active';t.players[0].releaseMisses=3;
- const q=resolveRolls(t,diceRng(1,6));assert.equal(q.state.players[0].releaseMisses,3);assert.equal(q.state.mercyRelease,false);
- const moved=applyMove(q.state,legalMoves(q.state)[0]);assert.equal(moved.players[0].releaseMisses,0);assert.equal(moved.players[0].insuranceState,'done');
+test('natural launches preserve saved progress even when the yard becomes empty',()=>{
+ let s=newGame(seats);
+ Object.assign(s.players[0],{insuranceState:'active',releaseMisses:3});
+ s.players[0].horses=[{zone:'yard'},...[4,5,6].map(step=>({zone:'home',step}))];
+ s=resolveRolls(s,diceRng(1,6)).state;
+ s=applyMove(s,{horse:0});
+ assert.equal(s.players[0].releaseMisses,3);
+ assert.equal(s.players[0].insuranceState,'active');
+ s=resolveRolls(s,diceRng(2,3)).state;
+ assert.equal(s.players[0].releaseMisses,3);
+ assert.equal(s.lastRoll.mercy,false);
 });
-test('mercy entitlement waits if the starting cell is occupied by own horse',()=>{
- const s=newGame(seats);s.players[0].insuranceState='active';s.players[0].releaseMisses=5;s.players[0].horses[0]={zone:'track',progress:0};
- let r=resolveRolls(s,diceRng(2,3));assert.equal(r.state.mercyRelease,false);assert.equal(r.state.players[0].releaseMisses,5);
- r.state.players[0].horses[0].progress=10;r.state.phase='roll';r.state.dice=[];
- r=resolveRolls(r.state,diceRng(2,3));assert.equal(r.rolls[0].mercy,true);assert.equal(r.state.players[0].horses[1].progress,5);
+test('insurance waits for both an empty track and a horse in the yard',()=>{
+ const s=insuredGame(),p=s.players[0];
+ for(const progress of [0,10,GATE_PROGRESS]){
+  p.horses[0]={zone:'track',progress};
+  const r=resolveRolls(s,diceRng(2,3));
+  assert.equal(r.rolls[0].mercy,false);assert.equal(r.state.players[0].releaseMisses,5);
+ }
+ p.horses=[1,2,3,4].map(step=>({zone:'home',step}));
+ const allHome=resolveRolls(s,diceRng(2,3));
+ assert.equal(allHome.rolls[0].mercy,false);
+ assert.equal(allHome.state.players[0].releaseMisses,5);
+ p.horses[0]={zone:'yard'};
+ const ready=resolveRolls(s,diceRng(2,3));
+ assert.equal(ready.rolls[0].mercy,true);
+ assert.equal(ready.state.players[0].horses[0].progress,5);
+});
+test('blocked horses freeze insurance, and moving the last horse home does not add a miss',()=>{
+ let s=newGame(seats);
+ Object.assign(s.players[0],{insuranceState:'active',releaseMisses:3});
+ s.players[0].horses[0]={zone:'track',progress:10};
+ s.players[1].horses[0]={zone:'track',progress:39};
+ const stuck=resolveRolls(s,diceRng(2,3));
+ assert.equal(stuck.state.turn,1);
+ assert.equal(stuck.state.players[0].releaseMisses,3);
+ s.players[0].horses[0].progress=GATE_PROGRESS;
+ s=applyMove(resolveRolls(s,diceRng(2,3)).state,{horse:0});
+ assert.equal(s.players[0].horses[0].step,5);
+ assert.equal(s.players[0].releaseMisses,3);
+ s=resolveRolls(s,diceRng(2,3)).state;
+ s=applyMove(s,{horse:0});
+ s=resolveRolls(s,diceRng(2,3)).state;
+ assert.equal(s.players[0].releaseMisses,4);
+});
+test('a blocked launch keeps 5/5 until the automatic launch succeeds',()=>{
+ const s=newGame(seats,'vietnam',{capture:false});
+ Object.assign(s.players[0],{insuranceState:'active',releaseMisses:5});
+ s.players[1].horses[0]={zone:'track',progress:28};
+ const blocked=resolveRolls(s,diceRng(2,3)).state;
+ assert.equal(blocked.lastRoll.mercy,false);
+ assert.equal(blocked.players[0].releaseMisses,5);
+ assert.equal(blocked.players[0].insuranceState,'active');
+ const clear=applyMove(resolveRolls(blocked,diceRng(3,4)).state,{horse:0});
+ const released=resolveRolls(clear,diceRng(2,3)).state;
+ assert.equal(released.lastRoll.mercy,true);
+ assert.equal(released.players[0].insuranceState,'done');
 });
 test('quick mode insurance lets a horse out without changing a three',()=>{
  const s=newGame(seats,'quick');s.players[0].insuranceState='active';s.players[0].releaseMisses=5;
@@ -191,24 +236,34 @@ test('all v0.8 positions migrate to the identical physical square',()=>{
   assert.deepEqual(TRACK[globalSquare(color,h.progress)],oldTrack[(color*13+n)%52]);
  }
 });
-test('insurance starts only on first personal roll with no valid move, independently for each player',()=>{
- let s=newGame(seats);assert.deepEqual(s.players.map(p=>p.insuranceState),['pending','pending']);
- s=resolveRolls(s,diceRng(2,3)).state;assert.deepEqual(s.players.map(p=>p.insuranceState),['active','pending']);
+test('a successful opening roll preserves insurance for later misses, independently for each seat',()=>{
+ let s=newGame(seats);
+ s=resolveRolls(s,diceRng(2,3)).state;
+ s=applyMove(resolveRolls(s,diceRng(1,6)).state,{horse:0});
+ assert.deepEqual(s.players.map(p=>[p.insuranceState,p.releaseMisses]),[['active',1],['pending',0]]);
+ s=applyMove(resolveRolls(s,diceRng(2,3)).state,{horse:0});
+ s.players[0].horses[0]={zone:'track',progress:26};
+ s=applyMove(resolveRolls(s,diceRng(3,4)).state,{horse:0});
+ assert.equal(s.players[1].horses[0].zone,'yard');
  assert.deepEqual(s.players.map(p=>p.releaseMisses),[1,0]);
- s=resolveRolls(s,diceRng(1,6)).state;assert.deepEqual(s.players.map(p=>p.insuranceState),['active','done']);
- s=applyMove(s,legalMoves(s)[0]);s.players[1].horses[0]={zone:'yard'}; // simulate a later capture
- s=resolveRolls(s,diceRng(2,3)).state;assert.equal(s.players[1].releaseMisses,0);
- assert.equal(s.players[1].insuranceState,'done');assert.equal(s.turn,0);
- for(let i=0;i<4;i++){
+ s=resolveRolls(s,diceRng(2,4)).state;
+ assert.deepEqual(s.players.map(p=>p.releaseMisses),[1,1]);
+});
+test('insurance is spent once, even if the automatically launched horse is kicked back',()=>{
+ let s=insuredGame();
+ s.players[1].horses[0]={zone:'track',progress:26};
+ s=resolveRolls(s,diceRng(2,3)).state;
+ assert.equal(s.lastRoll.mercy,true);
+ s=applyMove(resolveRolls(s,diceRng(3,4)).state,{horse:0});
+ assert.equal(s.players[0].horses[0].zone,'yard');
+ for(let i=0;i<7;i++){
   s=resolveRolls(s,diceRng(2,3)).state;
-  s=resolveRolls(s,diceRng(2,4)).state;
+  assert.equal(s.lastRoll.mercy,false);
+  assert.equal(s.players[0].releaseMisses,0);
+  assert.equal(s.players[0].insuranceState,'done');
+  s=applyMove(resolveRolls(s,diceRng(1,2)).state,{horse:0});
  }
- assert.deepEqual(s.players.map(p=>p.releaseMisses),[5,0]);
- const r=resolveRolls(s,diceRng(2,3));assert.equal(r.rolls[0].mercy,true);
- s=r.state;assert.equal(s.players[0].insuranceState,'done');assert.equal(s.turn,1);
- s=resolveRolls(s,diceRng(2,3)).state;assert.equal(s.turn,0);
- s.players[0].horses[0]={zone:'yard'};s=resolveRolls(s,diceRng(2,3)).state;
- assert.equal(s.players[0].releaseMisses,0);assert.equal(s.players[0].insuranceState,'done');
+ assert.equal(newGame(seats).players[0].insuranceState,'pending');
 });
 test('old saves never fabricate first-roll entitlement for people who have already played',()=>{
  const s=newGame(seats);s.rules.gateProgress=51;delete s.players[0].insuranceState;delete s.players[1].insuranceState;

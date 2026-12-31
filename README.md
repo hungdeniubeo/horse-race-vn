@@ -43,15 +43,17 @@ Khi không có nước đi, game tự tung tiếp nếu bạn được thêm lư
 </details>
 
 <details>
-<summary>Bảo hiểm ra quân sau 5 lần tung đầu không có nước đi</summary>
+<summary>Bảo hiểm ra quân cộng dồn</summary>
 
-Mỗi người có bộ đếm riêng. Nếu ngay lần tung đầu tiên bạn đã có nước đi hợp lệ, bảo hiểm sẽ không kích hoạt trong ván đó.
+Mỗi người có một suất bảo hiểm mỗi ván. Bộ đếm bắt đầu ở **0/5**. Khi còn ngựa ở bãi và không có ngựa trên đường chạy, mỗi lần tung không có nước đi hợp lệ sẽ cộng 1 điểm. Ngựa đã vào chuồng không tính là ngựa trên đường chạy.
 
-1. Sau 5 lần tung đầu tiên đều không có nước đi, ở lần bấm tung thứ 6, game đưa một ngựa ra trước khi gieo xúc xắc. Ngựa đối thủ ở ô xuất phát sẽ bị đá về bãi. Nếu ngựa cùng màu đang chặn ô này, bạn vẫn giữ quyền bảo hiểm.
+Ví dụ, bạn đang có **3/5** và tự tung được đôi để ra quân. Bộ đếm tạm dừng ở 3/5. Nếu ngựa cuối cùng bị đá về bãi, bạn vẫn giữ 3/5. Lần tung tiếp theo không có nước đi mới nâng bộ đếm lên **4/5**.
+
+1. Khi đủ **5/5**, game tự đưa một ngựa ra trước lần tung tiếp theo. Ngựa đối thủ ở ô xuất phát sẽ bị đá về bãi. Nếu ô xuất phát bị chặn, bạn giữ nguyên 5/5 cho tới khi có thể ra quân.
 2. Bạn chỉ được đi ngựa vừa ra. Game tự đi nếu có một đích hợp lệ và để bạn chọn nếu có hai đích.
 3. Nếu đường bị chặn, bạn chỉ được tung lại khi kết quả đủ điều kiện thêm lượt. Khi đó bạn vẫn đi ngựa vừa ra.
 
-Bảo hiểm kết thúc khi bạn ra quân thành công và không kích hoạt lại nếu ngựa bị đá về bãi.
+Chỉ lần tự động ra quân mới dùng hết bảo hiểm. Sau đó, dù bị đá hết ngựa, bạn cũng không tích lại cho tới ván mới.
 
 </details>
 

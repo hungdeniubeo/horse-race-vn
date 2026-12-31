@@ -88,8 +88,8 @@ export function upgradeBoardState(state){
    h.progress=n+Math.floor(n/13)+(n%13>=6?1:0);
   }
  }
- // Old saves never tracked first-roll eligibility. Only grant pending status
- // to seats that demonstrably haven't rolled; don't re-enable used insurance.
+ // Saves predating insurance cannot distinguish a past use from a natural
+ // launch. Only grant a fresh use to seats that have not played yet.
  for(const p of s.players)if(!p.insuranceState){
   const unplayed=s.round===1&&(p.id>s.turn||(p.id===s.turn&&s.phase==='roll'&&!s.lastRoll&&s.log.length===1));
   p.insuranceState=unplayed?'pending':'done';p.releaseMisses=0;
@@ -101,7 +101,11 @@ export function upgradeBoardState(state){
 function addLog(s,message){s.log.unshift(message);s.log=s.log.slice(0,35);}
 export const MERCY_MISSES=5;
 const missesOf=p=>Math.min(MERCY_MISSES,Math.max(0,Number(p.releaseMisses)||0));
-const hasYard=p=>p.horses.some(h=>h.zone==='yard');
+// Pending = unused at zero, active = saved progress, done = spent this game.
+// A horse in the home lane is off the track. Captures never change the count.
+export function insuranceEligible(p){
+  return p.insuranceState!=='done'&&p.horses.some(h=>h.zone==='yard')&&!p.horses.some(h=>h.zone==='track');
+}
 function firstRelease(s,p){
   const i=p.horses.findIndex(h=>h.zone==='yard');
   return i<0?null:trackMove(s,p,p.horses[i],i,0,true);
@@ -120,10 +124,13 @@ function drawDice(count,rng){
   }
   return Array.from(bytes);
 }
-function placeHorse(s,move){
+function placeHorse(s,move,insured=false){
   const p=s.players[s.turn];
   p.horses[move.horse]=move.kind==='home'?{zone:'home',step:move.step}:{zone:'track',progress:move.progress};
-  if(move.kind==='release'||!hasYard(p)){p.releaseMisses=0;p.insuranceState='done';}
+  if(move.kind==='release'&&(insured||s.mercyRelease)){
+    p.releaseMisses=0;
+    p.insuranceState='done';
+  }
   for(const c of move.capture)s.players[c.player].horses[c.horse]={zone:'yard'};
 }
 function rollStep(state,rng){
@@ -131,19 +138,20 @@ function rollStep(state,rng){
   s.mercyRelease=false;
   // Resolve the launch and any kick BEFORE drawing either die. The same
   // horse stays locked through bonus rerolls until it moves or the turn ends.
-  const release=p.insuranceState==='active'&&missesOf(p)>=MERCY_MISSES?firstRelease(s,p):null;
+  const eligible=insuranceEligible(p);
+  const release=eligible&&missesOf(p)>=MERCY_MISSES?firstRelease(s,p):null;
   if(release){
-    placeHorse(s,release);
+    placeHorse(s,release,true);
     s.forcedHorse=release.horse;
     addLog(s,p.name+' tự động ra quân'+(release.capture.length?' và đá ngựa đối thủ':'')+'.');
   }
   s.dice=drawDice(s.rules.dice,rng);
   s.phase='move';
   const moves=legalMoves(s);
-  if(!hasYard(p))p.insuranceState='done';
-  if(p.insuranceState==='pending')p.insuranceState=moves.length?'done':'active';
-  if(p.insuranceState!=='active')p.releaseMisses=0;
-  else if(!moves.length)p.releaseMisses=Math.min(MERCY_MISSES,missesOf(p)+1);
+  if(eligible&&!release&&!moves.length){
+    p.insuranceState='active';
+    p.releaseMisses=Math.min(MERCY_MISSES,missesOf(p)+1);
+  }
   s.lastRoll={player:s.turn,dice:[...s.dice],mercy:!!release};
   addLog(s,p.name+' tung '+s.dice.join(' + ')+'.');
   if(!moves.length){s.phase='pass';addLog(s,'Không có nước đi hợp lệ.');}

@@ -1,6 +1,6 @@
 import {COLORS,TRACK,LANE,position,SEGMENT_LENGTH} from './board.js';
 import {turnTitle,DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosition,viewYard,localSeats,availableColor,upgradeLocalDefault} from './view.js';
-import {newGame,legalMoves,matchMove,resolveMove,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,releaseAvailable} from './engine.js';
+import {newGame,legalMoves,matchMove,resolveMove,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,insuranceEligible,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
 import {PACE,revealDelay,captureStartAt,pollDelay} from './timing.js';
@@ -270,13 +270,13 @@ function render(){
  }
  $('powerArea').hidden=!(state.phase==='roll'&&mine&&!busy);
  const mercy=$('mercyStatus');
- const insured=p.insuranceState==='active'&&p.horses.some(h=>h.zone==='yard');
+ const insured=p.insuranceState==='active'&&insuranceEligible(p);
  let message='';
  if(currentJob?.mercy&&currentJob.type==='move')message='Bảo hiểm · Tự động ra quân trước khi tung';
  else if(currentJob?.mercy||state.forcedHorse!=null)message='Bảo hiểm · Chỉ đi ngựa vừa ra quân';
  else if(!over&&insured){
    if(state.mercyRelease)message='Bảo hiểm ra quân';
-   else if(p.releaseMisses>=MERCY_MISSES)message=releaseAvailable(state,p)?'Lần tung tới sẽ tự ra quân trước khi gieo.':'Ô xuất phát đang bị chặn · giữ bảo hiểm';
+   else if(p.releaseMisses>=MERCY_MISSES)message=releaseAvailable(state,p)?'Bảo hiểm '+MERCY_MISSES+'/'+MERCY_MISSES+' · Tự ra quân trước lần tung tới.':'Ô xuất phát đang bị chặn · giữ bảo hiểm';
    else message='Bảo hiểm ra quân '+(p.releaseMisses||0)+'/'+MERCY_MISSES;
  }
  mercy.hidden=!message;
@@ -296,7 +296,10 @@ function render(){
    if(current)make('span','turn-tag',name,over?'Thắng':'Đến lượt');
    const steps=pl.horses.filter(h=>h.zone==='home').map(h=>h.step).sort((a,b)=>a-b);
    make('small','home-count',info,steps.length+'/'+state.rules.horses+' trong chuồng');
-   if(pl.insuranceState==='active')make('small','player-insurance',info,'Bảo hiểm '+pl.releaseMisses+'/'+MERCY_MISSES);
+   if(pl.insuranceState!=='done'){
+    const paused=!insuranceEligible(pl);
+    make('small','player-insurance',info,'Bảo hiểm '+pl.releaseMisses+'/'+MERCY_MISSES+(paused?' · Tạm dừng':''));
+   }
    const lane=make('div','player-lane',row);
    lane.setAttribute('role','img');
    lane.title=steps.length?'Ngựa ở bậc '+steps.join(', '):'Chưa có ngựa trong chuồng';
@@ -400,7 +403,7 @@ function openSetup(){clearTimeout(timer);$('setup').showModal();$('preset').valu
 $('count').onchange=seats;$('new').onclick=()=>{if(room){if(confirm('Rời chế độ online và trở về chơi trên máy?'))leave();}else openSetup();};$('closeSetup').onclick=()=>$('setup').close();
 $('setup').addEventListener('close',render);
 $('setupForm').onsubmit=e=>{e.preventDefault();clearTimeout(timer);stopAnimations();preset=$('preset').value;const config=[...$('seatSettings').children].map(row=>({color:Number(row.dataset.color),name:row.querySelector('input').value.trim()||COLORS[Number(row.dataset.color)].name,bot:row.querySelector('select').value==='bot',level:$('difficulty').value}));state=newGame(config,preset);buildBoard();$('setup').close();render();};
-$('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Hai viên được gieo độc lập, mỗi mặt có cơ hội như nhau. Ra đôi hoặc cặp 1 và 6 được ra quân (8/36, khoảng 22,22%). Lực tung chỉ thay đổi hiệu ứng.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt.':'Không có lượt thêm.','Bảo hiểm ra quân chỉ kích hoạt nếu lần tung đầu tiên của chính người chơi không có nước đi hợp lệ. Sau 5 lần đầu bị kẹt, lần bấm tung thứ 6 tự đưa một ngựa ra, đá đối thủ ở ô xuất phát nếu có, rồi mới gieo. Chỉ ngựa vừa ra được đi. Có một đích thì ngựa tự đi, có hai đích thì bạn chọn. Nếu bị chặn, áp dụng luật thêm lượt như thường. Bảo hiểm chỉ dùng một lần mỗi người.','Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',
+$('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Hai viên được gieo độc lập, mỗi mặt có cơ hội như nhau. Ra đôi hoặc cặp 1 và 6 được ra quân (8/36, khoảng 22,22%). Lực tung chỉ thay đổi hiệu ứng.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt.':'Không có lượt thêm.','Mỗi người có một lần bảo hiểm ra quân mỗi ván. Khi còn ngựa ở bãi và không có ngựa trên đường chạy, mỗi lần tung không có nước đi được cộng 1 điểm. Tự ra quân hoặc bị đá về bãi vẫn giữ nguyên số điểm.','Đủ 5/5, game tự đưa một ngựa ra trước lần tung tiếp theo và dùng hết bảo hiểm. Nếu có đối thủ ở ô xuất phát, ngựa đó bị đá về bãi. Chỉ ngựa vừa ra được đi. Nếu bị chặn, áp dụng luật thêm lượt như thường.','Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',
  ...(r.dice===2?['Đi theo tổng hai viên. Khi ra đôi, chọn một ngựa đi một hoặc hai chặng bằng số trên mỗi viên. Đá ở chặng đầu thì dừng, trừ khi chặng hai cũng đá được. Ví dụ đôi 2, nếu ô +2 có đối thủ và ô +4 trống thì dừng ở +2. Nếu cả hai ô có đối thủ thì được chọn đá một hoặc cả hai.']:[]),
  r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.',
  ...(r.dice===2?[
