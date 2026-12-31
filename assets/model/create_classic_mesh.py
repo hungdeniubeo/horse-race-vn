@@ -4,6 +4,11 @@ Blender 4.x: blender -b -t 8 -P assets/model/create_classic_mesh.py -- /tmp/equi
 import bpy, math, sys, os, json, struct, base64
 from mathutils import Vector
 from math import sin,cos,pi
+# Proportion knobs (1.0 = original shape).
+HEAD=1.15      # head size: muzzle, ears, eyes, top of mane
+NECK=0.89      # neck height (smaller = shorter)
+GIRTH=1.08     # neck thickness
+FOOT=0.93      # base radius
 out=sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else '/tmp/equine'
 os.makedirs(out,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
@@ -69,7 +74,7 @@ tube('Horse head',[(.07,0,1.56),(.26,0,1.47),(.44,0,1.32),(.545,0,1.20)],[(.205,
 ell('Muzzle',(.565,0,1.20),(.165,.157,.128),group=body)
 # Rounded pointed ears, and small sculptural brows. Monochrome plastic finish.
 for y in (-.135,.135):
- tube('Ear',[(.04,y,1.638),(.005,y*1.15,1.79),(.075,y*1.28,1.91)],[(.075,.057),(.055,.042),(.014,.010)],group=body,quality=7)
+ tube('Ear',[(.04,y,1.638),(.012,y*1.14,1.765),(.070,y*1.24,1.865)],[(.082,.062),(.062,.048),(.020,.015)],group=body,quality=7)
 for side in [-1,1]:
  ell('Brow',(.23,side*.178,1.49),(.086,.022,.038),group=body,axis=(1,0,-.2))
 join_union(body,'Classic horse head and neck',0,.021,.16)
@@ -89,6 +94,7 @@ for side in [-1,1]:
 profile=[(0,.015),(.43,.015),(.51,.025),(.55,.052),(.565,.09),(.558,.123),(.535,.148),(.503,.169),(.483,.193),(.459,.228),(.445,.27),(.434,.322),(.421,.365),(.402,.398),(0,.398)]
 sides=64;verts=[];faces=[]
 for radius,z in profile:
+ radius*=FOOT
  for i in range(sides):
   theta=2*pi*i/sides;verts.append((radius*cos(theta),radius*sin(theta),z))
 for j in range(len(profile)-1):
@@ -97,6 +103,23 @@ for j in range(len(profile)-1):
 mesh=bpy.data.meshes.new('Continuous molded foot');mesh.from_pydata(verts,[],faces);mesh.update()
 o=bpy.data.objects.new('Continuous molded foot',mesh);bpy.context.collection.objects.link(o);finish(o,'Continuous molded foot',2)
 bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.remove_doubles(threshold=.0001);bpy.ops.mesh.normals_make_consistent(inside=False);bpy.ops.object.mode_set(mode='OBJECT');o.select_set(False)
+# Reshape everything above the foot with one smooth warp, so mane, eyes and
+# nostrils stay attached while the proportions change.
+def smooth(a,b,x):
+ t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)
+BASE_Z=.398;PIVOT=Vector((.02,0,BASE_Z+(1.40-BASE_Z)*NECK))
+def warp(p):
+ w=smooth(1.0,1.36,p.z+.5*p.x)                      # 0 = neck, 1 = head
+ g=1+(GIRTH-1)*(1-w)
+ q=Vector((-.1+(p.x+.1)*g,p.y*g,p.z))
+ if q.z>BASE_Z:q.z=BASE_Z+(q.z-BASE_Z)*NECK
+ return PIVOT+(q-PIVOT)*(1+(HEAD-1)*w)
+bpy.context.view_layer.update()
+for o in bpy.context.scene.objects:
+ if o.type!='MESH' or o.name.startswith('Continuous molded foot'):continue
+ M=o.matrix_world.copy();Mi=M.inverted()
+ for v in o.data.vertices:v.co=Mi@warp(M@v.co)
+ o.data.update()
 # Grounded hooves sit on the top surface. Export every evaluated mesh, in
 # right-handed Y-up coordinates, quantized and indexed per material.
 deps=bpy.context.evaluated_depsgraph_get();meshes=[];allpos=[]
