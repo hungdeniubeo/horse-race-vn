@@ -83,7 +83,9 @@ function launch(board,motion,timeline,duration,turns,signal){
  ribbon.style.left=ribbon.style.top='0';
  ribbon.style.setProperty('--flight-ms',duration+'ms');
  ribbon.style.setProperty('--trail-team',COLORS[motion.color].hex);
- effectAt(board,motion.from.position,'launch-pad','<i></i><i></i><i></i>',signal,turns,570);
+ // Light column and dust at the socket the horse leaves.
+ const pad=effectAt(board,motion.from.position,'launch-pad','<b></b>'+'<i></i>'.repeat(6),signal,turns,620);
+ pad.style.setProperty('--trail-team',COLORS[motion.color].hex);
 }
 // The same ground marker telegraphs a possible capture and an incoming hit.
 export const kickCue='<i aria-hidden="true"></i><b aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/><path d="M16 8V17 M16 23V23.2"/></svg></b>';
@@ -153,7 +155,8 @@ export function arrival(board,motion,signal,turns){
  const home=motion.kind==='home',count=six?10:6;
  // Outlined stars fly out in a ring, so the horse never hides them.
  const stars=Array.from({length:count},(_,i)=>'<svg class="spark" viewBox="0 0 24 24" style="--a:'+(i*360/count+18)+'deg;--r:'+(i%2?-250:-340)+'%;--s:'+(i%2?.7:1)+';--t:'+(i%3*45)+'ms"><path d="M12 2l3 6.300 6.900.9-5 4.800 1.200 6.900L12 17.600l-6.100 3.300L7.100 14l-5-4.800L9 8.300z"/></svg>').join('');
- const halo=effectAt(board,motion.to.position,'milestone',(home?stars:'<i></i><i></i><i></i><i></i>')+crown,signal,turns,six?1150:850);
+ const halo=effectAt(board,motion.to.position,'milestone',stars+(home?'':'<i></i>'.repeat(6))+crown,signal,turns,six?1150:850);
+ halo.style.setProperty?.('--trail-team',COLORS[motion.color].hex);
  halo.classList.toggle('home-arrival',home);halo.classList.toggle('six',six);
  halo.classList.toggle('launch-arrival',motion.kind==='release');
 }
