@@ -36,7 +36,7 @@ try {
     await phone.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const clipped = await phone.evaluate(()=>{
       const ids=['sound','playersButton','onlineButton','new','board','round','rulesButton',
-        'turnLabel','turnName','dice','powerArea','powerBar','powerPercent','hint','action','turnCard'];
+        'turnLabel','turnName','dice','powerArea','powerBar','powerPercent','hint','rollTray','turnCard'];
       return ids.filter(id=>{
         const r=document.getElementById(id).getBoundingClientRect();
         return r.width<1||r.height<1||r.top<0||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1;
@@ -49,7 +49,15 @@ try {
     assert.ok(bar.width>40&&bar.y+bar.height<=hint.y,'The meter fits above the hint');
     assert.ok(await phone.locator('#playersPanel').isHidden());
     assert.ok(await phone.locator('.legend').isVisible());
-    assert.equal(await phone.locator('#action').textContent(),'Tung');
+    assert.ok(await phone.locator('#action').isHidden());
+    const trayHits=await phone.locator('#rollTray').evaluate(tray=>{
+      const box=document.getElementById('dice').getBoundingClientRect();
+      const dice=[...document.querySelectorAll('#dice .die-stage')];
+      const hits=(rect,fraction)=>document.elementFromPoint(rect.x+rect.width*fraction,rect.y+rect.height/2)===tray;
+      return dice.length===2&&dice.every(die=>hits(die.getBoundingClientRect(),.5))&&
+        [.08,.5,.92].every(fraction=>hits(box,fraction));
+    });
+    assert.ok(trayHits,'Both dice and the empty tray accept touch at '+width+'×'+height);
     const board=await phone.locator('#board').boundingBox();
     assert.ok(Math.abs(board.width-board.height)<1);
     if(height>=640&&width<480)assert.ok(Math.abs(board.width-(width-28))<1);
@@ -62,11 +70,11 @@ try {
   await phone.touchscreen.tap(4,4);
   await phone.locator('#playersDialog').waitFor({state:'hidden'});
   const touch=await phone.context().newCDPSession(phone);
-  const box=await phone.locator('#rollTray').boundingBox();
+  const box=await phone.locator('#dice .die-stage').first().boundingBox();
   const finger={x:box.x+box.width/2,y:box.y+box.height/2};
   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[finger]});
   await phone.waitForFunction(()=>Number(document.getElementById('powerBar').getAttribute('aria-valuenow'))>20,null,{timeout:4000});
-  assert.equal(await phone.locator('#action').textContent(),'Thả tay');
+  assert.ok(await phone.locator('#action').isHidden());
   assert.equal(await phone.locator('#dice [aria-label="Đang tung"]').count(),0);
   await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
   await phone.waitForFunction(()=>document.getElementById('powerPercent').textContent==='0%');

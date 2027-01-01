@@ -271,10 +271,11 @@ function render(){
  const moving=busy&&currentJob?.type==='move';
  const resolving=currentJob?.type==='roll'&&currentJob.revealed;
  const rollMessage=resolving?(currentJob.outcome==='reroll'?'Không có nước đi · tự động tung tiếp…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.outcome==='auto'?'Ngựa vừa ra sẽ tự đi theo kết quả.':''):'';
- $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):$('dice').classList.contains('awaiting')?'Xúc xắc đang lăn…':pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?(onPhone()?'Giữ để lấy lực, thả để tung.':'Giữ nút để lấy lực, thả để tung.'):p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
+ $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):$('dice').classList.contains('awaiting')?'Xúc xắc đang lăn…':pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?(onPhone()?'Chạm khay để lăn, giữ để lấy lực.':'Giữ nút để lấy lực, thả để tung.'):p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
  const action=$('action');
- action.hidden=moving;
- action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):$('dice').classList.contains('awaiting')?'Đang tung…':state.phase==='roll'?(onPhone()?'Tung':'Giữ để tung'):state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
+ const trayOnly=onPhone()&&!over&&(busy||state.phase==='roll'||state.phase==='pass');
+ action.hidden=moving||trayOnly;
+ action.textContent=trayOnly?'':room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):$('dice').classList.contains('awaiting')?'Đang tung…':state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
  action.disabled=busy||refreshNeeded||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
  if(charging)chargeStyle(true);
  if(!over&&!busy&&viewer?.rank&&room?.status!=='lobby')action.textContent='Bạn đã về hạng '+viewer.rank;
@@ -407,15 +408,15 @@ function tick(now){
 }
 function chargeStyle(active){
  $('powerArea').classList.toggle('charging',active);
- $('action').classList.toggle('charging',active);
- $('action').textContent=onPhone()?(active?'Thả tay':'Tung'):(active?'Thả để tung':'Giữ để tung');
+ $('action').classList.toggle('charging',active&&!onPhone());
+ if(!onPhone())$('action').textContent=active?'Thả để tung':'Giữ để tung';
 }
 function canCharge(){
  return canAct()&&state.phase==='roll';
 }
 const finishCharge=bindRollPress(
  [$('action'),$('rollTray')],onPhone,
- button=>canCharge()&&(button===$('action')||onPhone()),
+ button=>canCharge()&&button===$(onPhone()?'rollTray':'action'),
  ()=>{
   unlockSound();charging=true;chargeStart=performance.now();
   paintPower(.1);chargeStyle(true);
@@ -437,7 +438,7 @@ $('action').onclick=()=>{
  unlockSound();
  if(state.phase==='finished'){if(room)send('rematch');else openSetup();return;}
  if(!canAct())return;
- if(state.phase==='roll'){startRoll(onPhone() ? .5 : .35);return;}
+ if(state.phase==='roll'){if(!onPhone())startRoll(.35);return;}
  const shortcut=homeShortcut(state,movesForTurn());
  if(shortcut)chooseMove(shortcut.move);
 };

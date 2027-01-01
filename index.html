@@ -24,11 +24,11 @@
   </div>
   <div class="dice-tray">
     <div id="dice" class="dice" aria-label="Xúc xắc"></div>
-    <button type="button" id="rollTray" aria-label="Tung xúc xắc" disabled></button>
+    <button type="button" id="rollTray" aria-label="Lăn xúc xắc" disabled></button>
   </div>
 <div class="turn-controls">
   <div id="powerArea" class="power-area" hidden>
-    <span class="power-label"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M9 1 2 11h5l-1 8 8-11H9l2-7Z"/></svg>Lực tung</span>
+    <span class="power-label"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M9 1 2 11h5l-1 8 8-11H9l2-7Z"/></svg><span>Lực<span class="power-suffix"> tung</span></span></span>
     <div class="power-track" id="powerBar" role="meter" aria-label="Lực tung" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <span class="power-fill"></span><span class="power-pin"></span>
     </div>
@@ -36,7 +36,7 @@
   </div>
   <div id="mercyStatus" class="mercy-status" hidden></div>
   <div id="hint" aria-live="polite">Tung xúc xắc để bắt đầu.</div>
-  <button class="primary" id="action">Tung xúc xắc</button>
+  <button class="primary" id="action" hidden></button>
 </div></div>
 <section class="panel" id="playersPanel"><div class="section-title"><h2 id="playersTitle">Người chơi</h2><span id="modeLabel"></span><button type="button" class="close" id="closePlayers" aria-label="Đóng bảng người chơi">×</button></div><div id="players"></div></section>
 </aside>
