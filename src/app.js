@@ -1,3 +1,4 @@
+import {drawPodium} from './podium.js';
 import {drawResults,updateResults} from './results.js';
 import {fitName,nickname} from './names.js';
 import {setupChat} from './chat.js';
@@ -45,23 +46,36 @@ $('resultAgain').onclick=()=>{
  const seats=state.players.map(({name,color,bot,level})=>({name,color,bot,level}));
  stopAnimations();state=newGame(seats,preset);buildBoard();render();
 };
-function celebrateRank(player){
+function celebrateRank(player,preview=false){
  const rank=player.rank;if(rank<1||rank>4)return;
  document.querySelectorAll('.rank-celebration').forEach(el=>el.remove());
  celebrationEnd=Date.now()+3200;
  podiumSound(rank);
- const wrap=make('div','rank-celebration',document.body);wrap.dataset.rank=rank;wrap.setAttribute('role','status');
+ const wrap=make(preview?'dialog':'div','rank-celebration',document.body);
+ wrap.dataset.rank=rank;
+ if(!preview)wrap.setAttribute('role','status');
+ if(rank<=2)wrap.classList.add('podium');
  const rays=make('div','rank-rays',wrap);rays.setAttribute('aria-hidden','true');
  const card=make('div','rank-card',wrap);
- const medal=make('div','rank-medal',card,['🏆','🥈','🥉','🏁'][rank-1]);medal.setAttribute('aria-hidden','true');
- make('div','rank-kicker',card,'CHÚC MỪNG');
- const name=make('div','rank-name',card,fitName(player.name));name.dir='auto';
- make('div','rank-subtitle',card,'đã đạt');
- make('strong','rank-title',card,'TOP '+rank);
- make('div','rank-footer',card,['✦  NHÀ VÔ ĐỊCH  ✦','✦  HẠNG NHÌ  ✦','✦  HẠNG BA  ✦','HOÀN THÀNH VÁN ĐẤU'][rank-1]);
+ if(rank<=2)drawPodium(card,rank,fitName(player.name));
+ else{
+  const medal=make('div','rank-medal',card,rank===3?'🥉':'🏁');medal.setAttribute('aria-hidden','true');
+  make('div','rank-kicker',card,'CHÚC MỪNG');
+  const name=make('div','rank-name',card,fitName(player.name));name.dir='auto';
+  make('div','rank-subtitle',card,'đã đạt');
+  make('strong','rank-title',card,'TOP '+rank);
+  make('div','rank-footer',card,rank===3?'✦  HẠNG BA  ✦':'HOÀN THÀNH VÁN ĐẤU');
+ }
  const count=rank===1?48:rank===2?32:24;
  for(let i=0;i<count;i++){const p=make('i','rank-particle',wrap);p.setAttribute('aria-hidden','true');p.style.setProperty('--x',((i*37)%100)+'%');p.style.setProperty('--drift',((i*53)%180-90)+'px');p.style.setProperty('--delay',(i%12*65)+'ms');p.style.setProperty('--spin',(i%2?540:-540)+'deg');p.style.setProperty('--size',(5+i%7)+'px');}
- setTimeout(()=>wrap.remove(),3200);
+ if(preview){
+  wrap.setAttribute('aria-label','Xem thử Top '+rank);
+  const close=make('button','preview-close',wrap,'×');
+  close.setAttribute('aria-label','Đóng bản xem thử');
+  close.onclick=()=>wrap.close();
+  wrap.onclose=()=>wrap.remove();
+  wrap.showModal();
+ }else setTimeout(()=>wrap.remove(),3200);
 }
 const params=new URL(location.href).searchParams;
 const demo=params.get('demo')==='kick'&&!params.has('room');
@@ -1008,14 +1022,18 @@ function setupKickDemo(){
  ['Tung thường',()=>roll([2,3])],['Tung đôi',()=>roll([6,6])],['Tung 1–6',()=>roll([1,6])],['Chuyển lượt',async()=>{turnEffect(controls);caption.textContent='Đến lượt người chơi tiếp theo';}],['Không có nước đi',async()=>{await roll([2,3]);caption.textContent='Không có nước đi · chuyển lượt';}],['Tung tiếp',async()=>{await roll([1,6]);caption.textContent='Kẹt nước · Gieo lại…';await new Promise(r=>setTimeout(r,revealDelay('reroll',true)));await roll([3,4]);}]]);
  group('Xếp hạng',Array.from({length:4},(_,i)=>['Top '+(i+1),()=>i===3?(load(moveExample('rank',3).after),rankEffect(4)):motion(moveExample('rank',i+1),i+1)]));
  group('Âm thanh lên chuồng',Array.from({length:6},(_,i)=>['Bậc '+(i+1),()=>homeSound(i+1)]));
- group('Tổng kết',[['Bảng xếp hạng',()=>{
+ const previewResults=()=>{
   const match=moveExample('rank',3).after;
   match.players[1].name=fitName(demoName.value)||'Hùng';match.round=42;
   match.stats=match.players.map((p,i)=>({rolls:53-i*3,kicks:[3,7,5,2][i],hit:[5,2,4,6][i],low:i%3,blocked:6+i,insurance:i%2}));
   match.records=[{round:42,id:0,dice:[2,2],kind:'home',step:3,horse:0,rank:3},{round:41,id:3,horse:2,kind:'track',distance:4,dice:[1,3],victims:[[0,0]]}];
   drawResults(match,null,true);
- }]]);
+ };
+ group('Tổng kết',[['Bảng xếp hạng',previewResults]]);
  load(moveExample('track').before);
+ const preview=params.get('preview');
+ if(preview==='results')previewResults();
+ else if(preview==='top1'||preview==='top2')celebrateRank({name:'Bạn',rank:preview==='top1'?1:2},true);
 }
 if(demo)setupKickDemo();
 else{

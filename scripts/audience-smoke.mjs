@@ -121,7 +121,10 @@ try{
  await finish.waitForSelector('.rank-celebration[data-rank="3"]');
  await finish.waitForSelector('#resultDialog');
  assert.equal(await finish.locator('#resultTable .score-row').count(),4);
- for(const [width,height] of [[320,480],[390,720],[1366,768]]){
+ assert.equal(await finish.locator('#resultDialog .score-note').count(),0);
+ assert.equal(await finish.locator('#resultTable .score-stats span').count(),12);
+ assert.equal(await finish.locator('#resultTable .score-activity svg').count(),12);
+ for(const [width,height] of [[320,480],[375,680],[390,720],[430,850],[1366,768]]){
   await finish.setViewportSize({width,height});
   assert.ok(await finish.locator('#resultDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  }
@@ -129,6 +132,23 @@ try{
  assert.match(await finish.locator('#resultLog').textContent(),/Về hạng 3/);
  await finish.click('#resultAgain');await finish.waitForSelector('#action:enabled');
  assert.ok(await finish.locator('#resultDialog').isHidden());
+ for(const rank of [1,2]){
+  await finish.goto(origin+'/?demo=kick&preview=top'+rank);
+  await finish.waitForSelector('dialog.podium .race-crest');
+  assert.equal(await finish.locator('.rank-title').textContent(),'TOP '+rank);
+  assert.equal(await finish.locator('.finish-line').textContent(),rank===1?'Bạn về nhất!':'Bạn về nhì!');
+  await finish.evaluate(()=>Promise.all(document.querySelector('.rank-card').getAnimations({subtree:true})
+   .filter(animation=>animation.effect.getTiming().iterations===1).map(animation=>animation.finished)));
+  for(const [width,height] of [[320,480],[390,720],[844,390],[1366,768]]){
+   await finish.setViewportSize({width,height});
+   const outside=await finish.evaluate(()=>['.podium-crest','.rank-title','.finish-line','.rank-card'].filter(selector=>{
+    const r=document.querySelector(selector).getBoundingClientRect();
+    return !r.width||r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1;
+   }));
+   assert.deepEqual(outside,[],rank+' at '+width+'x'+height+' '+outside.join(','));
+  }
+  await finish.click('.preview-close');await finish.waitForSelector('dialog.podium',{state:'detached'});
+ }
  assert.deepEqual(errors,[]);
  console.log('PC, phone, spectator, chat, reaction, restore, 5 layouts and live roll passed.');
 }catch(error){

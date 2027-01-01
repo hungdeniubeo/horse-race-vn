@@ -67,14 +67,13 @@
 <dialog id="resultDialog" aria-labelledby="champion">
  <div class="victory">
   <button class="close" id="resultClose" aria-label="Đóng bảng xếp hạng">×</button>
-  <div class="trophy" aria-hidden="true">🏆</div>
+  <div class="trophy" id="resultCrest" aria-hidden="true"></div>
   <div class="victory-kicker">✦ Nhà vô địch ✦</div>
   <h2 id="champion" dir="auto"></h2>
   <div id="resultRound"></div>
  </div>
  <div class="scores">
   <div id="resultTable"></div>
-  <div class="score-note">Rớt nài khi bị đá về chuồng. Lọt hố khi vào bậc 1 hoặc 2.</div>
   <details id="resultDetails"><summary>Lịch sử lượt đi</summary><div id="resultLog" class="messages"></div></details>
   <div id="resultStatus" role="status"></div>
   <div class="score-actions"><button class="outline" id="resultExit">Thoát phòng</button><button class="primary" id="resultAgain">Chơi tiếp</button></div>
