@@ -8,11 +8,11 @@ test('board has 56 unique track and 24 unique lane squares',()=>{assert.equal(ne
 test('no release with 2 and 3, pass turn',()=>{let s=newGame(seats);let values=[.2,.4];s=rollDice(s,()=>values.shift());assert.equal(s.phase,'pass');assert.equal(passTurn(s).turn,1);});
 test('double permits release and extra turn',()=>{let s=rolled(newGame(seats),[2,2]);assert.equal(legalMoves(s).length,4);s=applyMove(s,legalMoves(s)[0]);assert.deepEqual(s.players[0].horses[0],{zone:'track',progress:0});assert.equal(s.turn,0);});
 test('block passing, allow capture exactly at destination',()=>{let s=rolled(newGame(seats),[2,3]);s.players[0].horses[0]={zone:'track',progress:26};s.players[1].horses[0]={zone:'track',progress:1};assert.equal(legalMoves(s).length,0);s.players[1].horses[0].progress=3;let m=legalMoves(s)[0];assert.equal(m.capture.length,1);s=applyMove(s,m);assert.equal(s.players[1].horses[0].zone,'yard');assert.equal(s.turn,1);});
-test('three squares before the gate, a five can enter step two or stop on an exact die',()=>{
+test('three squares before the gate, a five must enter step two',()=>{
  const s=rolled(newGame(seats),[2,3]);
  s.players[0].horses[0]={zone:'track',progress:GATE_PROGRESS-3};
- assert.deepEqual(legalMoves(s).map(m=>m.progress??m.step),[GATE_PROGRESS,2]);
- assert.equal(applyMove(s,{horse:0}),s);
+ assert.deepEqual(legalMoves(s).map(m=>m.progress??m.step),[2]);
+ assert.equal(applyMove(s,{horse:0,kind:'track',progress:GATE_PROGRESS}),s);
  assert.deepEqual(applyMove(s,{horse:0,kind:'home',step:2}).players[0].horses[0],{zone:'home',step:2});
  assert.equal(applyMove(s,{horse:0,kind:'home',step:3}),s);
 });
@@ -311,7 +311,7 @@ test('entry uses only the remainder, from the gate or any approach, for all roll
    const moves=legalMoves(rolled(s,[a,b])).filter(m=>m.horse===0);
    const step=a+b-distance;
    assert.deepEqual(moves.filter(m=>m.kind==='home').map(m=>m.step),step>0&&step<=6?[step]:[]);
-   assert.equal(moves.some(m=>m.progress===GATE_PROGRESS),[a,b,a+b].includes(distance));
+   assert.equal(moves.some(m=>m.progress===GATE_PROGRESS),a+b===distance);
   }
  }
 });
@@ -321,13 +321,13 @@ test('entry never crosses a blocker on the track, at the gate or in the lane',()
  const choices=()=>legalMoves(s).filter(m=>m.horse===0);
  for(let step=1;step<=2;step++){
   mine[1]={zone:'home',step};
-  assert.deepEqual(choices().map(m=>m.kind),['track']);
+  assert.deepEqual(choices(),[]);
  }
  mine[1]={zone:'yard'};
  theirs[0]={zone:'track',progress:26};
  assert.deepEqual(choices(),[]);
  theirs[0].progress=27;
- assert.deepEqual(choices().map(m=>[m.progress,m.capture.length]),[[GATE_PROGRESS,1]]);
+ assert.deepEqual(choices(),[]);
  s.dice=[2,2];theirs[0].progress=26;
  assert.deepEqual(choices().map(m=>[m.progress,m.capture.length]),[[54,1]]);
 });
@@ -403,4 +403,15 @@ test('offline dice discard excess byte values and distribute accepted bytes even
  const counts=[0,0,0,0,0,0],s=newGame(seats);
  for(let i=0;i<126;i++)for(const face of rollDice(s).dice)counts[face-1]++;
  assert.deepEqual(counts,[42,42,42,42,42,42]);assert.equal(source.length,0);
+});
+
+test('double cannot stop at gate on one die and must play the sole home move',()=>{
+ const s=newGame(seats);s.players[0].horses=[{zone:'track',progress:GATE_PROGRESS-2},...[4,5,6].map(step=>({zone:'home',step}))];
+ const r=resolveRolls(s,diceRng(2,2));
+ assert.equal(r.state.phase,'move');
+ assert.deepEqual(legalMoves(r.state),[{horse:0,kind:'home',step:2,capture:[]}]);
+ assert.equal(passTurn(r.state),r.state);
+ assert.deepEqual(applyMove(r.state,{horse:0}).players[0].horses[0],{zone:'home',step:2});
+ const legacy={...r.state,phase:'pass'};
+ assert.equal(passTurn(legacy).phase,'move');
 });

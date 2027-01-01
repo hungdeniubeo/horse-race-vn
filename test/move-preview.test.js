@@ -19,7 +19,7 @@ test('hovering a double shows both stops, inspecting the short kick ends at the 
  }
 });
 
-test('the longer entry preview includes the approach and shares its gate with the short stop',()=>{
+test('the entry preview includes the approach without an illegal short stop',()=>{
  const {before}=milestoneExample(true);
  before.players[0].horses[0]={zone:'track',progress:before.rules.gateProgress-3};
  before.dice=[2,3];
@@ -27,7 +27,7 @@ test('the longer entry preview includes the approach and shares its gate with th
  const full=previewRoute(groups,0);
  assert.equal(full.path.length,6);
  assert.deepEqual(previewRoute(groups,0,2),full);
- assert.deepEqual(previewRoute(groups,0,before.rules.gateProgress).path,full.path.slice(0,4));
+ assert.equal(previewRoute(groups,0,before.rules.gateProgress),null);
  assert.deepEqual(routeDots(full,groups,1).map(d=>d.zone),['track','track','home']);
 });
 test('one shared launch marker retains all four possible origins without guessing',()=>{

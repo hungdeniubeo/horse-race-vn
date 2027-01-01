@@ -44,8 +44,8 @@ export function legalMoves(state) {
     } else if(h.zone==='track'&&h.progress<r.gateProgress){
       const remaining=r.gateProgress-h.progress,distances=new Set();
       if(sum<=remaining||!r.exactGate)distances.add(Math.min(sum,remaining));
-      if(pair&&dice[0]<=remaining)distances.add(dice[0]);
-      if(dice.includes(remaining))distances.add(remaining);
+      // A single face may be used for a double on the track, never to stop at the gate.
+      if(pair&&dice[0]<remaining)distances.add(dice[0]);
       for(const distance of distances){
         const m=trackMove(state,p,h,i,h.progress+distance);if(m)moves.push(m);
       }
@@ -175,6 +175,9 @@ function nextTurn(s,bonus){
 export function passTurn(state){
   if(state.phase!=='pass')return state;
   const s=structuredClone(state),bonus=s.rules.bonusOnRelease&&canRelease(s.dice,s.rules);
+  s.phase='move';
+  if(legalMoves(s).length)return s;
+  s.phase='pass';
   addLog(s,bonus?'Tự động tung tiếp.':'Tự động chuyển lượt.');
   return nextTurn(s,bonus);
 }
