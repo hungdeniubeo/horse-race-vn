@@ -12,7 +12,7 @@ async function checkDesktop(p,count){
  // Chat is visible in the lobby too. Wait for the game snapshot before measuring.
  await p.waitForSelector('html.at-table #side > #chatDock #chatInput');
  await p.waitForSelector('#players .player-card:nth-child('+count+'):last-child');
- for(const [width,height] of [[1024,640],[1280,720],[1366,768],[1520,916],[1920,1080]]){
+ for(const [width,height] of [[1024,640],[1280,720],[1366,768],[1440,846],[1440,861],[1520,916],[1920,1080]]){
   await p.setViewportSize({width,height});
   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const layout=await p.evaluate(()=>{
@@ -26,7 +26,7 @@ async function checkDesktop(p,count){
     rows:new Set(cards.map(card=>card.getBoundingClientRect().top)).size,
     fits:cards.every(card=>card.scrollWidth<=card.clientWidth+1),
     ordered:rect('turnCard').bottom<rect('playersPanel').top&&rect('playersPanel').bottom<rect('chatDock').top,
-    readable:rect('messages').height>=44,
+    readable:rect('messages').height>=(innerHeight>=720?76:48),
     duplicate:rect('openHistory').width>0
    };
   });

@@ -1371,13 +1371,13 @@ html.online:not(.phone) :is(#chatButton,#chatClose),
  .at-table:not(.phone) #chatDock .messages { flex:1; min-height:0; height:auto; padding-block:5px; }
  .at-table:not(.phone) :is(.chat-tabs,#chatForm) { flex:none; }
 }
-@media (min-width:760px) and (max-height:740px) {
+@media (min-width:760px) and (max-height:860px) {
  html.at-table:not(.phone) { --rail-gap:8px; --card-pad:5px; }
  .at-table:not(.phone) .turn-card { padding-block:8px; }
  .at-table:not(.phone) .turn-title { grid-template-rows:16px 28px; margin-bottom:5px; }
  .at-table:not(.phone) #turnName { font-size:21px; line-height:28px; }
- .at-table:not(.phone) .dice { height:clamp(80px,25dvh - 80px,105px); --die:clamp(45px,14dvh - 45px,60px); margin-bottom:5px; }
- .at-table:not(.phone) .turn-controls { min-height:76px; --button-height:36px; gap:2px; }
+ .at-table:not(.phone) .dice { height:clamp(80px,30dvh - 112px,142px); --die:clamp(45px,17dvh - 64px,78px); margin-bottom:5px; }
+ .at-table:not(.phone) .turn-controls { min-height:clamp(76px,10.7dvh,90px); --button-height:36px; gap:2px; }
  .at-table:not(.phone) .mercy-status.meter { padding:0; }
  .at-table:not(.phone) #action { font-size:15px; }
  .at-table:not(.phone) #powerArea { padding:0; }
@@ -1386,4 +1386,14 @@ html.online:not(.phone) :is(#chatButton,#chatClose),
  .at-table:not(.phone) #chatForm { padding:4px 7px; }
  .at-table:not(.phone) #chatInput { padding-block:6px; }
  .at-table:not(.phone) #chatSend { height:34px; }
+}
+
+@media (min-width:760px) and (max-height:700px) {
+ html.at-table:not(.phone) { --board-cap:clamp(480px,100dvh - 120px,580px); }
+ .at-table:not(.phone) .top { padding-block:4px 6px; }
+ .at-table:not(.phone) .brand-mark { flex-basis:42px; width:42px; height:42px; }
+ .at-table:not(.phone) #playersPanel .section-title { height:18px; margin-bottom:4px; }
+ .at-table:not(.phone) #players .player-card { row-gap:3px; }
+ .at-table:not(.phone) #chatDock .messages { font-size:13px; padding-block:3px; }
+ .at-table:not(.phone) #chatDock .messages>div { padding-block:2px; }
 }
