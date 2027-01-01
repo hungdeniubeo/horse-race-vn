@@ -7,12 +7,12 @@ export function revealDelay(outcome,online=false){
  return outcome==='reroll'||outcome==='advance'||outcome==='auto'?pace[outcome]:0;
 }
 
-// Give observers one poll plus network time to synchronize a kick.
-export const WATCH_POLL_MS=320;
-export const CAPTURE_LEAD_MS=WATCH_POLL_MS+230;
+// Fallback only. A short shared lead keeps capture motions synchronized.
+export const WATCH_POLL_MS=180;
+export const CAPTURE_LEAD_MS=WATCH_POLL_MS+50;
 export function pollDelay(status,myTurn,hidden){
  if(hidden)return 4000;
- if(status==='lobby')return 900;
+ if(status==='lobby')return 550;
  return status==='playing'&&!myTurn?WATCH_POLL_MS:1500;
 }
 export const CAPTURE_RETREAT_MS=790;

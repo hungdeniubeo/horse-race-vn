@@ -94,6 +94,15 @@ Máy chủ local mặc định lưu phòng online trong bộ nhớ. Dừng máy 
 
 Để thử Redis trên máy, tạo `.env.local` theo [.env.example](.env.example) và chạy `node --env-file=.env.local server.mjs` với Node.js 20.6 trở lên. Giữ token ở phía máy chủ và không đưa `.env.local` vào Git.
 
+### Đồng bộ giữa điện thoại và máy tính
+
+Khi thả nút tung hoặc chọn ngựa, trình duyệt gửi thao tác đến `/api/room`. Máy chủ kiểm tra lượt, lưu kết quả và phát bản cập nhật qua Redis Pub/Sub. Mỗi người đang mở phòng nhận kết quả qua `/api/live` (SSE). Máy chủ local dùng bộ nhớ nếu chưa cấu hình Redis. Lúc chờ kết quả, xúc xắc trên máy người tung rung nhẹ. Máy chủ quyết định mặt xúc xắc và nước đi.
+
+- Khi kết nối ổn định, trình duyệt kiểm tra lại phiên bản phòng sau 4 giây không có cập nhật. Khi mất luồng, máy đang chờ người khác đi sẽ kiểm tra khoảng mỗi 180 ms trong lúc thử kết nối lại.
+- Khi đưa tab về nền, game đóng luồng. Khi trở lại hoặc có mạng, game lấy trạng thái hiện tại và bỏ qua hiệu ứng đã lỡ. Game không tự gửi lại lượt tung.
+- Khi triển khai, đặt cả hai API gần cơ sở dữ liệu và người chơi nếu có thể. Kiểm tra `/api/live` trong Network khi đã vào phòng. Phản hồi phải có kiểu `text/event-stream` và nhận dữ liệu liên tục. Nếu có proxy phía trước, tắt bộ đệm cho đường dẫn này.
+- Để kiểm tra hai chiều trên máy local, chạy `npm run dev`, rồi chạy `node scripts/live-smoke.mjs` ở cửa sổ khác với Playwright và Chromium đã cài. Bài thử mô phỏng chạm và chuột, chặn truy vấn dự phòng của người xem và đo đến lúc giao diện báo đang tung. Thời gian này chưa bao gồm lúc màn hình vẽ xong khung hình.
+
 ## Phát triển
 
 | Muốn chỉnh | Xem file |
@@ -104,7 +113,7 @@ Máy chủ local mặc định lưu phòng online trong bộ nhớ. Dừng máy 
 | Màu, kích thước, góc nhìn và chiều ngang mô hình | [src/model-config.js](src/model-config.js), [src/horse-art.js](src/horse-art.js) |
 | Chuyển động và âm thanh | [src/animation.js](src/animation.js), [src/effects.js](src/effects.js) |
 | Luật chơi, nước đi và bảo hiểm | [src/rules.js](src/rules.js), [src/engine.js](src/engine.js) |
-| Phòng online, đồng bộ và lưu trữ | [src/online.js](src/online.js), [api/room.js](api/room.js), [backend/](backend/) |
+| Phòng online, đồng bộ và lưu trữ | [src/online.js](src/online.js), [src/live.js](src/live.js), [api/room.js](api/room.js), [api/live.js](api/live.js), [backend/](backend/) |
 
 `npm test` chạy các bài kiểm thử trong `test/`. `npm run build` tạo lại `public/` từ mã nguồn và gắn phiên bản trong `package.json` vào URL của các module. Sửa file gốc thay vì sửa trực tiếp trong `public/`.
 
@@ -130,6 +139,6 @@ Mỗi lần chạy mở bốn phiên trình duyệt với kết quả xúc xắc
 
 Game dùng WebGL để vẽ quân ngựa. Khi WebGL không khả dụng, bộ vẽ bằng CPU sử dụng cùng mô hình 3D. Để chỉnh hình dáng bằng Blender, chạy `npm run model:edit -- classic`, lưu thay đổi rồi chạy `npm run model:export -- classic`. Xem [hướng dẫn chỉnh và xuất mô hình](assets/model/README.md).
 
-Khi chơi online, máy chủ gieo xúc xắc, xác thực nước đi và xử lý bảo hiểm. Khi chờ người khác đi và tab đang hiển thị, trình duyệt kiểm tra khoảng mỗi 320 ms, tính cả thời gian chờ phản hồi. Nếu phiên bản phòng vẫn như cũ, máy chủ chỉ trả về tín hiệu xác nhận và thời gian đồng bộ. Với hai viên độc lập, 6 cặp đôi và 2 kết quả 1–6 hoặc 6–1 tạo ra 8 trên 36 khả năng ra quân, tương đương khoảng 22,22%.
+Khi chơi online, máy chủ gieo xúc xắc, xác thực nước đi và xử lý bảo hiểm. Với hai viên độc lập, 6 cặp đôi và 2 kết quả 1–6 hoặc 6–1 tạo ra 8 trên 36 khả năng ra quân, tương đương khoảng 22,22%.
 
 </details>

@@ -1,1 +1,8 @@
-{"framework":null,"buildCommand":"npm run build","outputDirectory":"public"}
+{
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "functions": {
+    "api/live.js": { "supportsCancellation": true, "maxDuration": 270 }
+  }
+}
