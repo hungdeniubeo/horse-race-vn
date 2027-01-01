@@ -15,6 +15,23 @@ import {playMotion,turnEffect,winEffect,kickCue} from './animation.js';
 import {makeHorseArt,attachHorseBoard,restYaw} from './horse-art.js';
 import {kickExample,milestoneExample,moveExample} from './kick-demo.js';
 import {showMarker} from './marker.js';
+const celebratedRanks=new Set();
+function celebrateRank(player){
+ const rank=player.rank;if(rank<1||rank>4)return;
+ document.querySelectorAll('.rank-celebration').forEach(el=>el.remove());
+ const wrap=make('div','rank-celebration',document.body);wrap.dataset.rank=rank;wrap.setAttribute('role','status');
+ const rays=make('div','rank-rays',wrap);rays.setAttribute('aria-hidden','true');
+ const card=make('div','rank-card',wrap);
+ const medal=make('div','rank-medal',card,['🏆','🥈','🥉','🏁'][rank-1]);medal.setAttribute('aria-hidden','true');
+ make('div','rank-kicker',card,'CHÚC MỪNG');
+ const name=make('div','rank-name',card,player.name);name.dir='auto';
+ make('div','rank-subtitle',card,'đã đạt');
+ make('strong','rank-title',card,'TOP '+rank);
+ make('div','rank-footer',card,['✦  NHÀ VÔ ĐỊCH  ✦','✦  HẠNG NHÌ  ✦','✦  HẠNG BA  ✦','HOÀN THÀNH VÁN ĐẤU'][rank-1]);
+ const count=rank===1?48:rank===2?32:24;
+ for(let i=0;i<count;i++){const p=make('i','rank-particle',wrap);p.setAttribute('aria-hidden','true');p.style.setProperty('--x',((i*37)%100)+'%');p.style.setProperty('--drift',((i*53)%180-90)+'px');p.style.setProperty('--delay',(i%12*65)+'ms');p.style.setProperty('--spin',(i%2?540:-540)+'deg');p.style.setProperty('--size',(5+i%7)+'px');}
+ setTimeout(()=>wrap.remove(),3200);
+}
 const params=new URL(location.href).searchParams;
 const demo=params.get('demo')==='kick'&&!params.has('room');
 const $=id=>document.getElementById(id);
@@ -338,7 +355,7 @@ function render(){
  if(!busy&&room?.status!=='lobby'){
    const turnKey=(room?.code||'local')+':'+state.turn;
    if(lastTurn!==null&&turnKey!==lastTurn)turnEffect($('turnCard'));lastTurn=turnKey;
-   if(over&&!lastWin)winEffect($('board'));lastWin=over;
+   lastWin=over;
  }
  const noDialog=!$('setup').open&&!$('rulesDialog').open&&!$('onlineDialog').open;
  if(!demo&&!over&&!busy&&!pending&&!refreshNeeded&&state.phase==='pass'&&noDialog&&(!room||myTurn())){
@@ -352,6 +369,7 @@ function render(){
 // Serialize dice and horse motion. Server state is authoritative; visual state
 // stays at each event's origin until that event is presented.
 function stopAnimations(){
+ celebratedRanks.clear();document.querySelectorAll('.rank-celebration').forEach(el=>el.remove());
  animationId++;animationAbort?.abort();diceDisplay.cancel();animationQueue=[];currentJob=null;animationAbort=null;busy=false;lastTurn=null;lastWin=false;
 }
 function enqueue(jobs){
@@ -763,13 +781,8 @@ function setupKickDemo(){
  const controls=document.querySelector('.board-foot');controls.replaceChildren();
  const caption=make('p','demo-caption',controls,'Chọn hiệu ứng để chạy thử.');caption.setAttribute('role','status');
  const buttons=[];
- const rankEffect=rank=>{
-  const el=make('div','demo-rank', $('board'));el.dataset.rank=rank;
-  make('span','',el,['🏆','🥈','🥉','🏁'][rank-1]);make('strong','',el,'TOP '+rank);
-  make('small','',el,rank===4?'Hoàn thành ván đấu':'Chúc mừng về hạng '+rank);
-  if(rank===1)winEffect($('board'));
-  setTimeout(()=>el.remove(),1800);
- };
+ const rankEffect=rank=>celebrateRank({name:demoName.value.trim()||'Hùng',rank});
+ const demoName=make('input','demo-player-name',controls);demoName.value='Hùng';demoName.maxLength=25;demoName.placeholder='Tên người chơi';demoName.setAttribute('aria-label','Tên người chơi demo');
  const load=before=>{state=before;selectedHorse=null;buildBoard();renderHorses();diceDisplay.show(state.dice,state.rules.dice);$('round').textContent=state.dice.join(' + ')||'Demo';};
  const run=async(label,fn)=>{
   if(busy)return;unlockSound();busy=true;buttons.forEach(b=>b.disabled=true);caption.textContent=label;

@@ -1039,3 +1039,27 @@ input::placeholder { color: #a18a70; }
 .demo-rank[data-rank="2"]{--medal:#dce5f0}.demo-rank[data-rank="3"]{--medal:#d99a65}.demo-rank[data-rank="4"]{--medal:#c1c7cf}
 .demo-rank span{font-size:clamp(30px,7vw,58px)}.demo-rank strong{font-size:clamp(24px,5vw,42px)}.demo-rank small{color:white;white-space:nowrap}
 @keyframes demo-rank-in{from{opacity:0;transform:translate(-50%,-50%) scale(.65)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+
+.demo-player-name{grid-column:1/-1;width:100%;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink)}
+.rank-celebration{--metal:#ffd66c;--light:#fff6c7;--deep:#805015;position:fixed;inset:0;z-index:9999;pointer-events:none;display:grid;place-items:center;overflow:hidden;isolation:isolate;animation:rank-life 3.2s both}
+.rank-celebration[data-rank="2"]{--metal:#c7e3ff;--light:#f6fbff;--deep:#41618b}
+.rank-celebration[data-rank="3"]{--metal:#e9a36d;--light:#ffe4c4;--deep:#874524}
+.rank-celebration[data-rank="4"]{--metal:#c8c9cf;--light:#fff;--deep:#545b66}
+.rank-rays{position:absolute;width:min(100vw,700px);aspect-ratio:1;background:repeating-conic-gradient(from 0deg,transparent 0deg 15deg,var(--metal) 20deg,transparent 30deg);mask-image:radial-gradient(black,transparent 67%);opacity:.4;animation:rank-spin 12s linear infinite}
+.rank-card{position:relative;width:min(86vw,390px);padding:24px 20px 22px;display:grid;justify-items:center;gap:5px;text-align:center;border:2px solid var(--metal);border-radius:28px;background:radial-gradient(ellipse at top,var(--deep),#17151d 75%);color:var(--light);box-shadow:0 0 0 5px #ffffff20,0 0 55px var(--metal),0 20px 60px #0007;animation:rank-pop .55s cubic-bezier(.18,.85,.3,1.3) both}
+.rank-medal{font-size:clamp(54px,12vw,88px);line-height:1.15;filter:drop-shadow(0 0 15px var(--metal));animation:rank-float 1.4s ease-in-out infinite alternate}
+.rank-kicker,.rank-footer{font-size:12px;letter-spacing:.17em;font-weight:850;color:var(--metal)}
+.rank-name{font-size:clamp(21px,5.5vw,32px);font-weight:900;max-width:100%;overflow-wrap:anywhere;line-height:1.15}
+.rank-subtitle{font-size:14px}
+.rank-title{font-size:clamp(48px,12vw,76px);line-height:1;letter-spacing:-.055em;color:var(--metal);text-shadow:0 3px 0 var(--deep),0 0 24px var(--metal)}
+.rank-footer{margin-top:10px}
+.rank-particle{position:absolute;left:var(--x);top:-20px;width:var(--size);height:calc(var(--size)*1.7);background:var(--metal);border-radius:2px;animation:rank-fall 2.4s var(--delay) ease-in both}
+.rank-particle:nth-child(3n){background:var(--light);border-radius:50%}
+.rank-particle:nth-child(5n){clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%);height:calc(var(--size)*2)}
+@keyframes rank-fall{0%{transform:translateY(-20px) rotate(0);opacity:0}10%{opacity:1}100%{transform:translate(var(--drift),105dvh) rotate(var(--spin));opacity:0}}
+@keyframes rank-pop{from{transform:scale(.55) translateY(25px);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes rank-spin{to{transform:rotate(360deg)}}
+@keyframes rank-float{to{transform:translateY(-7px) rotate(4deg)}}
+@keyframes rank-life{0%,88%{opacity:1}100%{opacity:0}}
+@media(max-width:600px){.rank-card{width:min(85vw,340px);padding:18px 14px;border-radius:22px}.rank-kicker,.rank-footer{font-size:10px}.rank-celebration{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}}
+@media(prefers-reduced-motion:reduce){.rank-rays,.rank-medal,.rank-card{animation:none}.rank-particle{display:none}}
