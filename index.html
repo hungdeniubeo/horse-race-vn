@@ -61,9 +61,25 @@
   <button type="submit" id="chatSend" aria-label="Gửi tin nhắn"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m3 3 19 9-19 9 3-9Zm3 9h10"/></svg></button>
  </form>
 </section>
-<section class="panel" id="playersPanel"><div class="section-title"><h2 id="playersTitle">Người chơi</h2><span id="modeLabel"></span><button type="button" class="close" id="closePlayers" aria-label="Đóng bảng người chơi">×</button></div><div id="players"></div><button class="text-button wide" id="openHistory">Lịch sử lượt đi</button></section>
+<section class="panel" id="playersPanel"><div class="section-title"><h2 id="playersTitle">Người chơi</h2><span id="modeLabel"></span><button type="button" class="close" id="closePlayers" aria-label="Đóng bảng người chơi">×</button></div><div id="players"></div><button class="outline wide" id="showResult" hidden>Xem bảng xếp hạng</button><button class="text-button wide" id="openHistory">Lịch sử lượt đi</button></section>
 </aside>
 </main>
+<dialog id="resultDialog" aria-labelledby="champion">
+ <div class="victory">
+  <button class="close" id="resultClose" aria-label="Đóng bảng xếp hạng">×</button>
+  <div class="trophy" aria-hidden="true">🏆</div>
+  <div class="victory-kicker">✦ Nhà vô địch ✦</div>
+  <h2 id="champion" dir="auto"></h2>
+  <div id="resultRound"></div>
+ </div>
+ <div class="scores">
+  <div id="resultTable"></div>
+  <div class="score-note">Rớt nài khi bị đá về chuồng. Lọt hố khi vào bậc 1 hoặc 2.</div>
+  <details id="resultDetails"><summary>Lịch sử lượt đi</summary><div id="resultLog" class="messages"></div></details>
+  <div id="resultStatus" role="status"></div>
+  <div class="score-actions"><button class="outline" id="resultExit">Thoát phòng</button><button class="primary" id="resultAgain">Chơi tiếp</button></div>
+ </div>
+</dialog>
 <dialog id="playersDialog" aria-labelledby="playersTitle"></dialog>
 <dialog id="setup"><form id="setupForm"><div class="dialog-head"><div><span class="eyebrow">VÁN MỚI</span><h2>Thiết lập bàn chơi</h2></div><button type="button" class="close" id="closeSetup" aria-label="Đóng">×</button></div>
 <label>Kiểu luật<select id="preset"><option value="vietnam">2 xúc xắc · 4 ngựa</option><option value="quick">1 xúc xắc · 2 ngựa</option></select></label>
@@ -88,7 +104,7 @@
       </div>
       <div id="frontRoster" hidden></div>
     </div>
-    <label>Tên của bạn<input id="onlineName" maxlength="160" placeholder="Tên hiển thị" autocomplete="nickname"></label>
+    <label>Tên của bạn<input id="onlineName" maxlength="512" placeholder="Để trống để nhận tên ngẫu nhiên" autocomplete="nickname"></label>
     <div id="frontHorse"><div class="field-title">Chọn màu ngựa <span id="freeColors"></span></div><div id="onlineColors" class="color-picker"></div></div>
     <label id="joinOtherLabel" class="join-other" hidden><input type="checkbox" id="joinOther"> Dùng tên khác trên tab này</label>
     <p id="entryHint" class="room-note"></p>
@@ -103,13 +119,13 @@
     <p class="room-note" id="lobbyInfo"></p>
     <div id="lobbyPlayers"></div>
     <div id="viewerList" hidden></div>
-    <div id="lobbyChat"></div>
+    <div id="lobbyChat"><button id="lobbyChatButton" type="button" class="outline wide" aria-controls="chatDock" aria-expanded="false" hidden>Trò chuyện</button></div>
     <div id="viewerTools" hidden>
       <div id="seatPicker" hidden><div class="field-title">Chọn màu để vào chơi</div><div id="seatColors" class="color-picker"></div></div>
       <button class="primary" id="viewerJoin">Chơi ván sau</button>
     </div>
     <div id="lobbyProfile">
-      <label>Tên của bạn<input id="lobbyName" maxlength="25" autocomplete="nickname"></label>
+      <label>Tên của bạn<input id="lobbyName" maxlength="512" autocomplete="nickname"></label>
       <div id="lobbyColorControls"><label>Đổi màu ngựa</label><div id="lobbyColors" class="color-picker"></div></div>
       <button id="saveProfile" class="outline wide">Lưu tên và màu</button>
     </div>

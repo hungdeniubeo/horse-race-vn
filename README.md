@@ -13,11 +13,19 @@
 
 Hiệu ứng đổi lượt, lăn xúc xắc và di chuyển ngựa luôn bật trên cả máy tính và điện thoại.
 
+### Trò chuyện và xem ván đấu
+
+- Để trống tên khi tạo phòng hoặc tham gia để nhận biệt danh ngẫu nhiên. Tên dài hơn 40 ký tự được rút gọn bằng dấu ba chấm.
+- Bấm **Vào xem** để theo dõi ván đang chơi. Biểu tượng mắt hiển thị số người xem. Phòng nhận tối đa 20 người xem. Người xem mất kết nối quá hai phút có thể cần vào lại.
+- Bấm **Chơi ván sau** để xếp hàng. Khi chủ phòng mở lại bàn, ghế trống được chia theo thứ tự đăng ký. Trong phòng chờ, người chơi có thể nhường ghế và chủ phòng có thể chuyển người khác sang xem.
+- Khung chat nằm cạnh bàn trên PC. Trên điện thoại, bấm nút chat để mở hoặc thu gọn. Người chơi và người xem đều gửi được tin nhắn và emoji, tối đa 500 đơn vị UTF-16 mỗi tin. Phòng lưu 100 tin gần nhất, hết hạn sau 24 giờ kể từ tin cuối.
+- **Lịch sử lượt** lưu 100 mục gần nhất. Bảng cuối ván tính tổng cho cả ván. Mỗi ngựa bị đá về bãi tính một lần **rớt nài**. Ngựa vào thẳng bậc 1 hoặc 2 tính một lần **lọt hố**.
+
 ### Khi đến lượt bạn
 
 1. Xem tên và màu người chơi ở phía trên xúc xắc. Nếu tên dài bị rút gọn bằng dấu **…**, rê chuột lên tên để xem đầy đủ.
 2. Trên điện thoại, chạm vào viên xúc xắc hoặc bất kỳ chỗ nào trong khay xanh để lăn ngay. Muốn lấy lực, giữ tay trên khay, theo dõi thanh phần trăm rồi thả tay. Chạm biểu tượng hai người bên cạnh loa để xem bảng người chơi. Chạm dấu **×** hoặc ra ngoài bảng để đóng. Trên máy tính, nhấn **Giữ để tung**, theo dõi phần trăm trên thanh lực và thả tay để gieo xúc xắc. Lực tung chỉ thay đổi chuyển động của xúc xắc. Mỗi mặt vẫn có xác suất như nhau.
-3. Chọn ngựa có viền sáng. Trên máy tính, rê chuột lên ngựa để thấy mũi tên vàng. Ngựa sẽ nhấp nhô nếu thiết bị không bật chế độ giảm chuyển động. Các dấu chấm cho biết đường đi. Bạn cũng có thể dùng phím **Tab** để xem trước đường đi.
+3. Chọn ngựa có viền sáng. Trên máy tính, rê chuột lên ngựa để thấy mũi tên vàng. Ngựa sẽ nhấp nhô. Các dấu chấm cho biết đường đi. Bạn cũng có thể dùng phím **Tab** để xem trước đường đi.
 4. Nếu ngựa có nhiều nước đi, chọn ô đích hoặc nút tương ứng. Dấu chấm than đỏ báo nước đá. Nếu chỉ một ngựa có thể đến ô đó, bạn có thể chọn thẳng ô đích.
 
 Khi không có nước đi, game tự tung tiếp nếu bạn được thêm lượt hoặc chuyển sang người kế tiếp. Nút loa ở đầu trang dùng để bật hoặc tắt âm thanh.
@@ -41,7 +49,7 @@ Người về đích đầu tiên giữ hạng 1 và dừng tung, kể cả khi 
 - **Đường chạy** có 56 ô. Mỗi nước chỉ đi một ngựa. Không được vượt qua ngựa khác, kể cả ngựa cùng màu. Dừng đúng ô đối thủ sẽ đá ngựa đó về bãi xuất phát. Bản thân nước đá không cho thêm lượt.
 - **Khi dùng hai xúc xắc**, ngựa thường đi theo tổng số chấm của hai viên. Khi ra đôi, có thể đi một hoặc hai chặng bằng nhau với cùng một ngựa.
 - **Khi tung đôi 2**, nếu chỉ có đối thủ ở ô thứ 2, bạn đá quân đó rồi dừng. Nếu có đối thủ ở cả ô thứ 2 và thứ 4, bạn có thể đá một hoặc cả hai. Nếu ô thứ 2 trống và đường thông, bạn có thể đi đủ 4 ô.
-- **Vào chuồng với hai xúc xắc** bằng tổng hai viên trừ số ô còn lại tới cửa. Cách cửa 3 ô, tung 2 và 3 thì có thể đi qua cửa vào bậc 2 hoặc dùng riêng viên 3 để dừng ở cửa. Nếu tổng vừa đủ thì dừng ở cửa. Nếu đã ở cửa, dùng tổng hai viên để vào chuồng. Không được đi quá bậc 6 hoặc vượt quân khác.
+- **Vào chuồng với hai xúc xắc** bằng tổng hai viên trừ số ô còn lại tới cửa. Cách cửa 3 ô, tung 2 và 3 thì vào bậc 2 nếu đường trống. Nếu tổng vừa đủ thì dừng ở cửa. Nếu đã ở cửa, dùng tổng hai viên để vào chuồng. Không được đi quá bậc 6 hoặc vượt quân khác.
 - **Khi đã ở trong chuồng**, mỗi lần ra đôi bất kỳ chỉ được lên một bậc nếu bậc đó trống. Chẳng hạn, ngựa ở bậc 3 tung đôi 6 chỉ lên bậc 4. Cặp 1 và 6 vẫn cho thêm lượt nhưng không được leo bậc.
 - **Ván nhanh một xúc xắc** vẫn phải dừng đúng cửa, sau đó vào theo mặt xúc xắc và chỉ được lên bậc cao hơn theo số tung được.
 

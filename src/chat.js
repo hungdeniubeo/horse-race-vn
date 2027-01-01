@@ -1,13 +1,20 @@
+import {historyLines} from './history.js';
 import {notifyRoom} from './room-ui.js';
 import {COLORS} from './board.js';
 const $=id=>document.getElementById(id);
 
-export function setupChat(current,client,phone,connected){
+export function setupChat(current,client,phone,connected,openInfo){
  const dock=$('chatDock'),input=$('chatInput'),list=$('messages'),log=$('turnHistory');
  let identity='',items=[],unread=0,interval,reading=false,previousLog='',outbox=Promise.resolve();
  const bottom=()=>{list.scrollTop=list.scrollHeight;};
+ function toggleLabel(){
+  const expanded=dock.classList.contains('expanded');
+  $('chatButton').setAttribute('aria-expanded',String(expanded));
+  $('lobbyChatButton').setAttribute('aria-expanded',String(expanded));
+  $('lobbyChatButton').textContent=expanded?'Thu gọn trò chuyện':'Trò chuyện'+(unread?' ('+unread+')':'');
+ }
  function counter(n){
-  unread=n;$('unread').hidden=!n;$('unread').textContent=n>99?'99+':String(n);
+  unread=n;toggleLabel();$('unread').hidden=!n;$('unread').textContent=n>99?'99+':String(n);
  }
  function tab(history){
   log.hidden=!history;list.hidden=history;
@@ -26,23 +33,26 @@ export function setupChat(current,client,phone,connected){
   dock.classList.toggle('lobby-chat',lobby);
   dock.classList.toggle('quick-chat',!lobby&&phone());
   dock.hidden=!current();
-  if(lobby)dock.classList.remove('compact');
+  $('lobbyChatButton').hidden=!lobby||!phone();
+  $('logTab').hidden=lobby;
+  if(lobby&&!log.hidden)tab(false);
+  toggleLabel();
   if(!dock.hidden)requestAnimationFrame(bottom);
  }
  function expand(history){
   if(!current())layout();
   $('talkTab').hidden=!current();$('chatForm').hidden=!current();
-  dock.hidden=false;dock.classList.remove('compact');dock.classList.add('expanded');
-  tab(history);
+  dock.hidden=false;dock.classList.add('expanded');
+  tab(history);toggleLabel();
   if(!phone()||dock.classList.contains('lobby-chat'))dock.scrollIntoView({block:'nearest'});
  }
  function collapse(){
-  dock.classList.remove('expanded');
+  input.blur();dock.classList.remove('expanded');
   if(!current())dock.hidden=true;
-  else if(!phone()||dock.classList.contains('lobby-chat'))dock.classList.add('compact');
   tab(false);
  }
- $('chatButton').onclick=()=>{
+ $('lobbyChatButton').onclick=$('chatButton').onclick=()=>{
+  if(current()?.status==='lobby'&&!$('onlineDialog').open){openInfo();expand(false);return;}
   if(phone()&&dock.classList.contains('expanded'))collapse();
   else expand(false);
  };
@@ -101,13 +111,13 @@ export function setupChat(current,client,phone,connected){
   if(id!==identity){
    identity=id;items=[];reading=false;synced=false;outbox=Promise.resolve();
    list.replaceChildren();input.value='';counter(0);tab(false);
-   dock.classList.remove('expanded','compact');
+   dock.classList.remove('expanded');
    clearInterval(interval);
    if(id)interval=setInterval(()=>{if(!connected()||!synced)read();},2200);
   }
   $('chatForm').hidden=!room;$('talkTab').hidden=!room;
   if(reset||dock.classList.contains('lobby-chat')!==(room?.status==='lobby')){
-   if(room?.game)dock.classList.remove('expanded','compact');
+   if(dock.classList.contains('lobby-chat')!==(room?.status==='lobby')){dock.classList.remove('expanded');input.blur();}
    layout();
   }
   if(reset&&room)read();
@@ -146,10 +156,10 @@ export function setupChat(current,client,phone,connected){
  window.visualViewport?.addEventListener('scroll',fitKeyboard);
  input.onfocus=fitKeyboard;input.onblur=()=>dock.classList.remove('typing');
  function history(state){
-  if(previousLog===state.log)return;
-  previousLog=state.log;
+  if(previousLog===state)return;
+  previousLog=state;
   log.replaceChildren();
-  for(const line of state.log||[]){
+  for(const line of historyLines(state)){
    const row=document.createElement('div');row.textContent=line;log.append(row);
   }
  }

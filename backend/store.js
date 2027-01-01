@@ -85,12 +85,12 @@ export class RedisStore {
     return room;
   }
   async create(room){return (await this.command('SET',key(room.code),JSON.stringify(room),'EX',TTL,'NX'))==='OK';}
-  async update(room,expected,view){
+  async update(room,expected,view,previousHost=room.hostId){
     const topic=channel(room.code);
     const payload=view?Buffer.from(JSON.stringify(view)).toString('base64url'):'';
     // A room code may eventually be reused. During play its randomly
     // assigned host ID stays fixed through the final move.
-    const host=room.status==='playing'||room.status==='finished'?room.hostId:'';
+    const host=room.status==='playing'||room.status==='finished'?previousHost:'';
     const data=JSON.stringify(room);
     const result=Number(await this.command('EVAL',CAS,1,key(room.code),expected,data,TTL,host||'',topic,payload));
     if(result!==1&&result!==2){this.#recent.delete(room.code);return false;}

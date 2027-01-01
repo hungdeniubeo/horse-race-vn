@@ -25,7 +25,7 @@ try {
   assert.match(await favicon.text(), /data:image\/webp;base64,/, 'Favicon should contain the supplied horse image');
 
   assert.ok(await page.locator('#powerArea').isVisible());
-  assert.match(await page.locator('#hint').textContent(),/Giữ nút/);
+  assert.equal(await page.locator('#hint').textContent(),'');
   assert.ok(await page.locator('#playersPanel').isVisible());
   assert.ok(await page.locator('#playersButton').isHidden());
   // A prior opt-out and the OS preference must not suppress gameplay effects.

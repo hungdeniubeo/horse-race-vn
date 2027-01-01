@@ -1,9 +1,10 @@
+import {blankStats,recordRoll,recordMove} from './history.js';
 import { rulesFor,canRelease,DEFAULT_RULES } from './rules.js';
 import {globalSquare,GATE_PROGRESS} from './board.js';
 import {describeMove} from './motion.js';
 export function newGame(seats, preset='vietnam', overrides={}) {
   const rules=rulesFor(preset,overrides);
-  return {rules,players:seats.map((s,i)=>({...s, id:i,rank:null,insuranceState:'pending',releaseMisses:0,horses:Array.from({length:rules.horses},()=>({zone:'yard'}))})), turn:0,dice:[],phase:'roll',winner:null,round:1,log:['Ván mới bắt đầu.']};
+  return {rules,records:[],stats:seats.map(blankStats),players:seats.map((s,i)=>({...s, id:i,rank:null,insuranceState:'pending',releaseMisses:0,horses:Array.from({length:rules.horses},()=>({zone:'yard'}))})), turn:0,dice:[],phase:'roll',winner:null,round:1,log:['Ván mới bắt đầu.']};
 }
 export function occupants(state,square) {
   return state.players.flatMap(p=>p.horses.flatMap((h,i)=>h.zone==='track'&&globalSquare(p.color,h.progress)===square?[{player:p.id,horse:i}]:[]));
@@ -126,6 +127,7 @@ function drawDice(count,rng){
 }
 function placeHorse(s,move,insured=false){
   const p=s.players[s.turn];
+  recordMove(s,move,insured||!!s.mercyRelease);
   p.horses[move.horse]=move.kind==='home'?{zone:'home',step:move.step}:{zone:'track',progress:move.progress};
   if(move.kind==='release'&&(insured||s.mercyRelease)){
     p.releaseMisses=0;
@@ -148,6 +150,7 @@ function rollStep(state,rng){
   s.dice=drawDice(s.rules.dice,rng);
   s.phase='move';
   const moves=legalMoves(s);
+  recordRoll(s,!moves.length);
   if(eligible&&!release&&!moves.length){
     p.insuranceState='active';
     p.releaseMisses=Math.min(MERCY_MISSES,missesOf(p)+1);
@@ -236,6 +239,7 @@ function commitMove(state,move){
   const home=p.horses.filter(h=>h.zone==='home').map(h=>h.step).sort((a,b)=>a-b);
   if(home.length===s.rules.targetSteps.length&&home.every((step,i)=>step===s.rules.targetSteps[i])){
     p.rank=1+s.players.filter(player=>player.rank).length;
+    s.records[0].rank=p.rank;
     if(p.rank===1)s.winner=p.id;
     addLog(s,p.name+' về hạng '+p.rank+'.');
     // Finishing takes precedence over bonus rolls, including doubles.

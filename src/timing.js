@@ -1,7 +1,7 @@
 // Keep the resolved face on screen long enough to understand why a turn
 // changed. This is presentation-only; online dice/moves remain server-owned.
-export const PACE=Object.freeze({reroll:1000,advance:1250,auto:460,botThink:650,resumePass:520,step:155,release:420,home:195});
-const ONLINE_REVEAL={reroll:480,advance:560,auto:280};
+export const PACE=Object.freeze({reroll:1400,advance:1250,auto:1050,insuranceIntro:530,insuranceLanded:410,botThink:650,resumePass:520,step:155,release:420,home:195});
+const ONLINE_REVEAL={reroll:1150,advance:560,auto:850};
 export function revealDelay(outcome,online=false){
  const pace=online?ONLINE_REVEAL:PACE;
  return outcome==='reroll'||outcome==='advance'||outcome==='auto'?pace[outcome]:0;

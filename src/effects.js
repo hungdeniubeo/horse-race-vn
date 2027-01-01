@@ -142,20 +142,33 @@ export function releaseSound(duration=525){
  tone(150,70,t+d,.09,.15,'sine');
 }
 
-export function homeSound(six=false){
- if(soundStatus()!=='ready')return;
+// Only the landing step earns a bell. The two pits have a low, falling bounce.
+export function homeSound(step){
+ if(soundStatus()!=='ready'||!Number.isInteger(step)||step<1||step>6)return;
  const t=context.currentTime+.004;
-
- knock(t,440,.16);
- bell(t+.03,659.25,.20,.13);
- bell(t+.11,783.99,.22,.13);
- bell(t+.19,1046.5,.42,.16);
-
- // Special reward for reaching step 6
- if(six){
-  bell(t+.29,1318.51,.40,.13);
-  bell(t+.39,1567.98,.60,.14);
-  bell(t+.39,1046.5,.60,.08);
-  noise(t+.39,.45,.07,6500,9000,2,undefined,.08);
+ const gain=[0,.12,.155,.21,.24,.275,.32][step];
+ if(step<=2){
+  const start=step===1?355:505;
+  knock(t,start,.085);
+  tone(start,start*.32,t+.025,.25,gain);
+  tone(start*.58,start*.29,t+.21,.17,gain*.65);
+  return;
  }
+ const pitch=[0,0,0,620,730,850,980][step];
+ knock(t,pitch*.62,gain*.6);
+ bell(t+.035,pitch,.35,gain);
+ bell(t+.145,pitch*1.5,.45,gain*.77);
+ if(step>=5)bell(t+.24,pitch*2,.42,gain*.48);
+ if(step===6){
+  bell(t+.33,pitch,.62,.18);
+  noise(t+.2,.5,.085,5400,9200,1.6,undefined,.08);
+ }
+}
+export function podiumSound(rank){
+ if(soundStatus()!=='ready'||rank<1||rank>3)return;
+ const t=context.currentTime+.36,f=[0,1050,890,740][rank];
+ noise(t,.52,.12,500,5600,.7,undefined,.19);
+ bell(t+.13,f,.74,.21);
+ bell(t+.18,f*1.5,.56,.135);
+ for(let i=0;i<5-rank;i++)bell(t+.29+i*.082,f*(2+i*.18),.3,.067);
 }

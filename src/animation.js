@@ -54,7 +54,8 @@ async function moveAlongPath(board,el,motion,signal,turns,late=0,strike=false){
    const [r,c]=motion.path[i].position;
    const lane=board.querySelector?.('[data-lane="'+r+'-'+c+'"]');
    if(lane){lane.classList.add('arrived');lane.onanimationend=e=>{if(e.animationName==='lane-glow')lane.classList.remove('arrived');};}
-   homeSound(lane?.classList.contains('six'));
+   if(i===timeline.segments)homeSound(1+LANE[motion.color].findIndex(([a,b])=>a===r&&b===c));
+   else stepSound(i);
   }else stepSound(i);};
  if(!release)for(let i=1;i<=timeline.segments;i++)timers.push(setTimeout(()=>land(i),Math.max(0,i*duration/timeline.segments-4)));
  try{

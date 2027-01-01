@@ -21,6 +21,7 @@ export function reportRoom(old,next){
   const prior=before.find(x=>x.id===p.id);
   const viewer=next.viewers?.some(x=>x.id===p.id);
   if(!prior)notifyRoom(p.name+(viewer?' vừa vào xem':' vừa vào phòng'));
+  else if(p.ready&&!prior.ready)notifyRoom(mine(p)+' sẵn sàng chơi tiếp');
   else if(viewer!==!!old.viewers?.some(x=>x.id===p.id)){
    notifyRoom(mine(p)+(viewer?' đã chuyển sang xem':' đã có chỗ chơi'));
   }else if(next.queue?.includes(p.id)&&!old.queue?.includes(p.id)){

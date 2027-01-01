@@ -1,3 +1,4 @@
+import {fitName,nickname} from '../src/names.js';
 import {randomBytes,randomInt} from 'node:crypto';
 import {newGame,legalMoves,resolveRolls,applyMove,resolveMove,upgradeBoardState} from '../src/engine.js';
 import {viewerLimit} from '../src/audience.js';
@@ -8,7 +9,12 @@ const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const freshCode=()=>Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');
 const fail=(status,message)=>{throw new RoomError(status,message);};
 export class RoomError extends Error {constructor(status,message){super(message);this.status=status;}}
-function nameOf(value){if(typeof value!=='string'||!value.trim())fail(400,'Nhập tên người chơi.');return value.trim().slice(0,25);}
+function nameOf(value,room){
+ if(value!=null&&typeof value!=='string')fail(400,'Tên không hợp lệ.');
+ const name=fitName(value);
+ if(name.length>512)fail(400,'Tên chứa quá nhiều ký tự kết hợp.');
+ return name||nickname(room?[...room.players,...room.viewers].map(p=>p.name):[]);
+}
 function colorOf(value){if(!Number.isInteger(value)||value<0||value>3)fail(400,'Chọn màu ngựa.');return value;}
 function playerOf(room,token){return room.players.find(p=>p.token===token);}
 function viewerOf(room,token){return room.viewers?.find(v=>v.token===token);}
@@ -39,7 +45,7 @@ function moveEvent(room,actor,motion,mercy=false){
 }
 export function publicRoom(room,token,summary=false,after=null){
   const player=playerOf(room,token)||viewerOf(room,token);
-  const base={viewerCount:room.viewers?.length||0,code:room.code,version:room.version,status:room.status,hostId:room.hostId,players:room.players.map(({id,name,color})=>({id,name,color})),preset:room.preset,serverNow:Date.now()};
+  const base={viewerCount:room.viewers?.length||0,code:room.code,version:room.version,status:room.status,hostId:room.hostId,players:room.players.map(({id,name,color,ready})=>({id,name,color,...(ready?{ready:true}:{})})),preset:room.preset,serverNow:Date.now()};
   if(summary||!player)return {...base,me:null};
   // Publish choices from the same rules that validate a move on POST.
   // Keep them out of the stored game so they cannot outlive this turn.
@@ -54,9 +60,19 @@ function presetOf(value){if(value!=='vietnam'&&value!=='quick')fail(400,'Chọn 
 export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
   async function load(code,turnVersion){const room=await store.get(code,turnVersion);if(!room)fail(404,'Không tìm thấy phòng hoặc phòng đã hết hạn.');
     room.chatKey??=room.hostId;
+    const previousCount=room.viewers?.length||0;
     room.viewers=(room.viewers||[]).filter(v=>Date.now()-v.seen<120000);
     room.queue=(room.queue||[]).filter(id=>room.viewers.some(v=>v.id===id));
-    const upgraded=upgradeBoardState(room.game);if(upgraded!==room.game){room.game=upgraded;room.events=[];}return room;}
+    const upgraded=upgradeBoardState(room.game);if(upgraded!==room.game){room.game=upgraded;room.events=[];}
+    // Notify idle tables too, even when nobody has rolled since the last viewer left.
+    if(previousCount!==room.viewers.length){
+      const expected=room.version++;
+      room.turnBase??=expected;
+      const view=publicRoom(room,room.players[0]?.token,false,room.eventId);
+      if(!await store.update(room,expected,{...view,me:null}))return load(code);
+    }
+    return room;
+  }
   return async function service({method='GET',code,token,body={},version,after}){
     if(method==='GET'){
       const room=await load(codeOf(code));
@@ -79,7 +95,7 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
     // conflict, retry from Redis without a hint. Reads always stay fresh.
     const turn=['roll','move','pass'].includes(action);
     for(let tries=0;tries<6;tries++){
-      const room=await load(roomCode,turn&&tries===0?body.version:undefined),expected=room.version,previousId=room.eventId;
+      const room=await load(roomCode,turn&&tries===0?body.version:undefined),expected=room.version,previousHost=room.hostId,previousId=room.eventId;
       let p=playerOf(room,token),v=viewerOf(room,token),issuedToken;
       if(room.status==='closed')fail(409,'Phòng đã đóng.');
       // Audience updates must not invalidate an in-flight roll or consume
@@ -89,7 +105,7 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
       if(action==='watch'){
         if(p||v)return {room:publicRoom(room,token)};
         if(room.viewers.length>=viewerLimit)fail(409,'Khu vực xem đã đầy. Vui lòng thử lại sau.');
-        v={...seat(nameOf(body.name)),seen:Date.now()};room.viewers.push(v);issuedToken=v.token;
+        v={...seat(nameOf(body.name,room)),seen:Date.now()};room.viewers.push(v);issuedToken=v.token;
       }else if(['react','chat','messages'].includes(action)){
         const member=p||v;
         if(!member)fail(401,'Hãy vào phòng trước khi trò chuyện.');
@@ -107,17 +123,17 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
           if(body.join&&!room.queue.includes(v.id))room.queue.push(v.id);
           if(!body.join)room.queue=room.queue.filter(id=>id!==v.id);
           if(room.status==='lobby')fillSeats(room);
-        }else if(action==='profile')v.name=nameOf(body.name);
+        }else if(action==='profile')v.name=nameOf(body.name,room);
         else if(action!=='presence')fail(403,'Bạn đang xem và không thể điều khiển ván chơi.');
       }else if(action==='join'){
         ensureLobby(room);
         if(p)return {room:publicRoom(room,token)};
         if(room.players.length>=4)fail(409,'Phòng đã đầy.');
-        const color=colorOf(body.color);checkColor(room,color);p=seat(nameOf(body.name),color);room.players.push(p);issuedToken=p.token;
+        const color=colorOf(body.color);checkColor(room,color);p=seat(nameOf(body.name,room),color);room.players.push(p);issuedToken=p.token;
       }else{
         if(!p)fail(401,'Bạn chưa tham gia phòng.');
         if(action==='profile'){
-          const name=nameOf(body.name);
+          const name=nameOf(body.name,room);
           if(room.status==='lobby'){const color=colorOf(body.color);checkColor(room,color,p.id);p.color=color;}
           else if(room.status==='playing'||room.status==='finished'){
             if(body.color!==undefined&&body.color!==p.color)fail(409,'Không thể đổi màu khi ván đã bắt đầu.');
@@ -125,9 +141,17 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
           }else fail(409,'Phòng đã đóng.');
           p.name=name;
         }else if(action==='leave'){
-          ensureLobby(room);room.players=room.players.filter(x=>x.id!==p.id);if(room.hostId===p.id)room.hostId=room.players[0]?.id||null;
-          fillSeats(room);
-          if(!room.players.length)room.status='closed';
+          if(room.status!=='finished')ensureLobby(room);
+          room.players=room.players.filter(x=>x.id!==p.id);if(room.hostId===p.id)room.hostId=room.players[0]?.id||null;
+          // Preserve the final standings while the host decides to play again.
+          if(room.status==='lobby'||!room.players.length){
+            fillSeats(room);
+            if(!room.players.length)room.status='closed';
+            else if(room.status==='finished'){room.status='lobby';room.game=null;event(room,'lobby');}
+          }
+        }else if(action==='ready'){
+          if(room.status!=='finished'||p.id===room.hostId)fail(409,'Không thể đăng ký lúc này.');
+          p.ready=true;
         }else if(action==='stand'){
           ensureLobby(room);
           const target=body.id||p.id;
@@ -146,6 +170,7 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
           room.status='playing';event(room,'start');
         }else if(action==='rematch'){
           if(room.status!=='finished'||p.id!==room.hostId)fail(403,'Chỉ chủ phòng được mở ván mới sau khi kết thúc.');
+          for(const member of room.players)delete member.ready;
           room.status='lobby';room.game=null;fillSeats(room);event(room,'lobby');
         }else if(turn){
           if(room.status!=='playing')fail(409,'Ván đấu chưa bắt đầu hoặc đã kết thúc.');
@@ -180,7 +205,7 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
       // Only the sanitized, newly committed events go to subscribers.
       // Never publish the stored room (it contains every seat token).
       const view=publicRoom(room,room.players[0]?.token,false,previousId);
-      if(await store.update(room,expected,{...view,me:null}))return {room:publicRoom(room,issuedToken||token,false,after),...(issuedToken?{token:issuedToken}:{})};
+      if(await store.update(room,expected,{...view,me:null},previousHost))return {room:publicRoom(room,issuedToken||token,false,after),...(issuedToken?{token:issuedToken}:{})};
     }
     fail(409,'Phòng đang thay đổi, vui lòng thử lại.');
   };

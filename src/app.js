@@ -1,3 +1,5 @@
+import {drawResults,updateResults} from './results.js';
+import {fitName,nickname} from './names.js';
 import {setupChat} from './chat.js';
 import {watching,waitingPosition} from './audience.js';
 import {setupAudience,notifyRoom,reportRoom} from './room-ui.js';
@@ -6,28 +8,54 @@ import {standings,turnTitle,DEFAULT_COLOR,perspectiveTurns,viewerColor,viewPosit
 import {newGame,legalMoves,matchMove,resolveMove,resolveRolls,applyMove,botMove,upgradeBoardState,MERCY_MISSES,insuranceEligible,releaseAvailable} from './engine.js';
 import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
-import {PACE,revealDelay,captureStartAt,pollDelay} from './timing.js';
+import {PACE,revealDelay,captureStartAt,pollDelay,waitUntil} from './timing.js';
 import {isCapture,presentationPlan} from './presentation.js';
 import {phoneQuery,setupPhone,bindRollPress} from './phone.js';
 import {RoomFeed} from './live.js';
 import {OnlineClient,roomUpdate} from './online.js';
-import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
+import {unlockSound,soundEnabled,toggleSound,diceSound,podiumSound,homeSound} from './effects.js';
 import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
 import {homeShortcut,previewGroups,previewRoute,routeDots,arrowPlacement,approachAngle,destinationArt} from './move-preview.js';
-import {playMotion,turnEffect,winEffect,kickCue} from './animation.js';
+import {playMotion,turnEffect,kickCue} from './animation.js';
 import {makeHorseArt,attachHorseBoard,restYaw} from './horse-art.js';
 import {kickExample,milestoneExample,moveExample} from './kick-demo.js';
 import {showMarker} from './marker.js';
+const $=id=>document.getElementById(id);
 const celebratedRanks=new Set();
+let resultTimer,celebrationEnd=0;
+function showResults(){
+ if(state.phase!=='finished'||busy||room?.status==='lobby')return;
+ if($('playersDialog').open)$('playersDialog').close();
+ drawResults(state,room);
+}
+$('showResult').onclick=showResults;
+$('resultClose').onclick=()=>$('resultDialog').close();
+$('resultExit').onclick=()=>{
+ $('resultDialog').close();
+ if(demo)return;
+ if(room)leave();else openSetup();
+};
+$('resultAgain').onclick=()=>{
+ if(demo){location.assign('./');return;}
+ if(room){
+  if(watching(room))changeQueue();
+  else send(room.me===room.hostId?'rematch':'ready');
+  return;
+ }
+ const seats=state.players.map(({name,color,bot,level})=>({name,color,bot,level}));
+ stopAnimations();state=newGame(seats,preset);buildBoard();render();
+};
 function celebrateRank(player){
  const rank=player.rank;if(rank<1||rank>4)return;
  document.querySelectorAll('.rank-celebration').forEach(el=>el.remove());
+ celebrationEnd=Date.now()+3200;
+ podiumSound(rank);
  const wrap=make('div','rank-celebration',document.body);wrap.dataset.rank=rank;wrap.setAttribute('role','status');
  const rays=make('div','rank-rays',wrap);rays.setAttribute('aria-hidden','true');
  const card=make('div','rank-card',wrap);
  const medal=make('div','rank-medal',card,['🏆','🥈','🥉','🏁'][rank-1]);medal.setAttribute('aria-hidden','true');
  make('div','rank-kicker',card,'CHÚC MỪNG');
- const name=make('div','rank-name',card,player.name);name.dir='auto';
+ const name=make('div','rank-name',card,fitName(player.name));name.dir='auto';
  make('div','rank-subtitle',card,'đã đạt');
  make('strong','rank-title',card,'TOP '+rank);
  make('div','rank-footer',card,['✦  NHÀ VÔ ĐỊCH  ✦','✦  HẠNG NHÌ  ✦','✦  HẠNG BA  ✦','HOÀN THÀNH VÁN ĐẤU'][rank-1]);
@@ -37,7 +65,6 @@ function celebrateRank(player){
 }
 const params=new URL(location.href).searchParams;
 const demo=params.get('demo')==='kick'&&!params.has('room');
-const $=id=>document.getElementById(id);
 const phone=window.matchMedia(phoneQuery);
 const onPhone=()=>!demo&&phone.matches;
 $('brandArt').append(makeHorseArt(1));
@@ -222,7 +249,7 @@ function renderPreviews(valid){
 function renderHorses(){
  const board=$('board'),turns=turnsForView();const valid=movesForTurn(),human=canAct()||(demo&&!busy);
  const activeKeys=new Set(),overrides=motionOverrides(currentJob?[currentJob,...animationQueue]:animationQueue);
- const hidden=new Set(currentJob?.type==='move'?motionPieces(currentJob.motion).map(p=>pieceKey(p.player,p.horse)):[]);
+ const hidden=new Set(currentJob?.type==='move'&&!currentJob.intro?motionPieces(currentJob.motion).map(p=>pieceKey(p.player,p.horse)):[]);
  state.players.forEach(p=>p.horses.forEach((h,i)=>{
    const key=pieceKey(p.id,i);activeKeys.add(key);let token=board.querySelector('[data-horse="'+key+'"]');
    if(!token){token=make('button','horse',board);token.append(makeHorseArt(p.color,true));token.dataset.horse=key;token.type='button';css(token,COLORS[p.color]);}
@@ -259,7 +286,7 @@ function moveMessage(motion){
  return (names.length>1?'Đá đôi! ':'')+actor+' đá ngựa của '+names.join(' và ')+' về chuồng!';
 }
 function render(){
- chat.history(state);
+ if(!busy&&room?.status!=='lobby')chat.history(state);
  clearTimeout(timer);save();
  if(boardSignature!==signature())buildBoard();
  const valid=renderHorses();
@@ -278,7 +305,9 @@ function render(){
  const result=viewer?.rank?'Bạn xếp hạng '+viewer.rank+'/'+rows.length+'.':'Ván đấu đã kết thúc.';
  $('playersTitle').textContent=over?'Bảng xếp hạng':'Người chơi';
  const label=$('turnLabel'),name=$('turnName');
- const caption=over?'Hạng 1':'Đến lượt';
+ const launching=currentJob?.mercy&&currentJob.type==='move';
+ label.classList.toggle('launching',!!launching);
+ const caption=over?'Hạng 1':launching?'Bảo hiểm ra quân':'Đến lượt';
  if(label.textContent!==caption)label.textContent=caption;
  if(name.textContent!==leader.name)name.textContent=leader.name;
  name.title=leader.name;
@@ -293,8 +322,9 @@ function render(){
  $('modeLabel').textContent=!over&&placed&&room?.status!=='lobby'?'Đang tranh hạng '+(placed+1):mode;
  const moving=busy&&currentJob?.type==='move';
  const resolving=currentJob?.type==='roll'&&currentJob.revealed;
- const rollMessage=resolving?(currentJob.outcome==='reroll'?'Không có nước đi · tự động tung tiếp…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.outcome==='auto'?'Ngựa vừa ra sẽ tự đi theo kết quả.':''):'';
- $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):$('dice').classList.contains('awaiting')?'Xúc xắc đang lăn…':pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?(onPhone()?'':'Giữ nút để lấy lực, thả để tung.'):p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
+ const rollMessage=resolving?(currentJob.outcome==='reroll'?'Kẹt nước · Gieo lại…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.outcome==='auto'?'Ngựa vừa ra sẽ tự đi theo kết quả.':''):'';
+ $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):$('dice').classList.contains('awaiting')?'Xúc xắc đang lăn…':pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+fitName(p.name,15)+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+fitName(p.name,15)+' chọn ngựa.');
+ if(currentJob?.intro&&!playError)$('hint').textContent=launching?'Tự động ra quân':'Đã ra quân · Chuẩn bị gieo';
  const action=$('action');
  const trayOnly=onPhone()&&!over&&(busy||state.phase==='roll'||state.phase==='pass');
  action.hidden=moving||trayOnly;
@@ -312,14 +342,14 @@ function render(){
   action.hidden=false;
   action.disabled=pending||refreshNeeded;
   action.textContent=waitingPosition(room)?'Hủy đăng ký':'Chơi ván sau';
-  if(!busy&&!playError&&!refreshNeeded)$('hint').textContent=waitingPosition(room)?'Đang xem · Chờ chỗ #'+waitingPosition(room):over?'Ván đã kết thúc.':'Đang xem · Lượt '+p.name;
+  if(!busy&&!playError&&!refreshNeeded)$('hint').textContent=waitingPosition(room)?'Đang xem · Chờ chỗ #'+waitingPosition(room):over?'Ván đã kết thúc.':'Đang xem · Lượt '+fitName(p.name,15);
  }
  $('powerArea').hidden=onPhone() ? !canCharge() : !(state.phase==='roll'&&mine&&!busy);
  $('rollTray').disabled=!onPhone()||!canCharge();
  const mercy=$('mercyStatus');
  const insured=p.insuranceState==='active'&&insuranceEligible(p);
  let message='';
- if(currentJob?.mercy&&currentJob.type==='move')message='Bảo hiểm · Tự động ra quân trước khi tung';
+ if(launching)message='';
  else if(currentJob?.mercy||state.forcedHorse!=null)message='Bảo hiểm · Chỉ đi ngựa vừa ra quân';
  else if(!over&&insured){
    if(state.mercyRelease)message='Bảo hiểm ra quân';
@@ -331,6 +361,16 @@ function render(){
  }
  mercy.hidden=!message;
  mercy.textContent=message;
+ const meter=!onPhone()&&insured&&!busy&&!over&&state.phase==='roll'&&p.releaseMisses<MERCY_MISSES;
+ mercy.classList.toggle('meter',meter);
+ if(meter){
+  mercy.textContent='';
+  make('span','',mercy,'Bảo hiểm ra quân');
+  const pips=make('span','insurance-pips',mercy);
+  pips.setAttribute('aria-hidden','true');
+  for(let i=0;i<MERCY_MISSES;i++)make('i',i<p.releaseMisses?'lit':'',pips);
+  make('b','',mercy,p.releaseMisses+'/'+MERCY_MISSES);
+ }
  $('players').replaceChildren();
  rows.forEach(pl=>{
    const current=over?pl.id===state.winner:room?.status!=='lobby'&&pl.id===p.id;
@@ -342,7 +382,7 @@ function render(){
    const name=make('div','player-heading',info);
    const isMe=room&&pl.memberId===room.me;
    const bot=pl.bot&&!/^Máy(?:\s|$)/i.test(pl.name)?' (Máy)':'';
-   make('strong','',name,pl.name+(isMe?' (Bạn)':bot));
+   make('strong','',name,pl.name+(isMe?' (Bạn)':bot)).title=pl.name;
    if(current&&!over)make('span','turn-tag',name,'Đến lượt');
    else if(rankVisible(pl)){
     row.dataset.rank=String(pl.rank);
@@ -366,6 +406,17 @@ function render(){
  if(!busy&&room?.status!=='lobby'){
    const turnKey=(room?.code||'local')+':'+state.turn;
    if(lastTurn!==null&&turnKey!==lastTurn)turnEffect($('turnCard'));lastTurn=turnKey;
+   $('showResult').hidden=!over;
+   if(over&&!lastWin&&!demo){
+    clearTimeout(resultTimer);
+    resultTimer=setTimeout(showResults,Math.max(100,celebrationEnd-Date.now()));
+   }
+   if(over&&$('resultDialog').open){
+    updateResults(room);
+    if(playError)$('resultStatus').textContent=playError;
+    $('resultExit').disabled=pending||refreshNeeded;
+    $('resultAgain').disabled||=pending||refreshNeeded;
+   }
    lastWin=over;
  }
  const noDialog=!$('setup').open&&!$('rulesDialog').open&&!$('onlineDialog').open;
@@ -380,6 +431,8 @@ function render(){
 // Serialize dice and horse motion. Server state is authoritative; visual state
 // stays at each event's origin until that event is presented.
 function stopAnimations(){
+ clearTimeout(resultTimer);celebrationEnd=0;
+ if($('resultDialog').open)$('resultDialog').close();
  celebratedRanks.clear();document.querySelectorAll('.rank-celebration').forEach(el=>el.remove());
  animationId++;animationAbort?.abort();diceDisplay.cancel();animationQueue=[];currentJob=null;animationAbort=null;busy=false;lastTurn=null;lastWin=false;
 }
@@ -398,6 +451,16 @@ async function runAnimation(){
  if(currentJob||!animationQueue.length)return;
  const generation=animationId;const job=animationQueue.shift();currentJob=job;busy=true;animationAbort=new AbortController();
  try{
+   if(job.mercy){
+     job.intro=true;render();
+     const moving=job.type==='move',delay=moving?PACE.insuranceIntro:PACE.insuranceLanded;
+     const now=()=>client.serverNow();
+     const start=moving&&job.startAt?job.startAt+delay:now()+delay;
+     await waitUntil(start,now,animationAbort.signal);
+     if(generation!==animationId)return;
+     job.intro=false;
+     if(moving)job.startAt=start;
+   }
    if(job.type==='roll'){
      diceSound();const playback=diceDisplay.roll(job.dice,job.force,job.at?client.serverNow()-job.at:0);render();await playback;
      if(generation!==animationId)return;
@@ -406,6 +469,13 @@ async function runAnimation(){
  }catch(e){console.warn('Không thể hiển thị hiệu ứng:',e);}
  finally{
    if(generation===animationId){
+     if(job.motion?.kind==='home'){
+      const finisher=state.players[job.motion.player];
+      if(finisher?.rank&&finisher.rank<state.players.length&&!celebratedRanks.has(finisher.id)
+       &&!animationQueue.some(e=>e.motion?.player===finisher.id&&e.motion.kind==='home')){
+       celebratedRanks.add(finisher.id);celebrateRank(finisher);
+      }
+     }
      currentJob=null;animationAbort=null;
      if(animationQueue.length)runAnimation();else{busy=false;render();}
    }
@@ -483,7 +553,7 @@ function seats(){
  localSeats(count).forEach(({color,name:defaultName,bot},i)=>{
    const row=make('div','seat',area);row.dataset.color=color;
    const dot=make('i','',row);dot.style.background=COLORS[color].hex;
-   const name=make('input','',row);name.value=defaultName;name.maxLength=25;name.setAttribute('aria-label','Tên người chơi '+(i+1));
+   const name=make('input','',row);name.value=defaultName;name.maxLength=512;name.setAttribute('aria-label','Tên người chơi '+(i+1));
    const type=make('select','',row);type.setAttribute('aria-label','Loại người chơi '+(i+1));type.add(new Option('Người','human'));type.add(new Option('Máy','bot'));type.value=bot?'bot':'human';
    type.onchange=()=>{if(name.value.startsWith('Máy')||name.value==='Bạn')name.value=type.value==='bot'?'Máy '+COLORS[color].name:COLORS[color].name;};
  });
@@ -491,7 +561,7 @@ function seats(){
 function openSetup(){clearTimeout(timer);$('setup').showModal();$('preset').value=preset;$('count').value=String(state.players.length);seats();}
 $('count').onchange=seats;$('new').onclick=()=>{if(room){askLeave('Rời chế độ online','Bạn có muốn trở về chơi trên máy không?');}else openSetup();};$('closeSetup').onclick=()=>$('setup').close();
 $('setup').addEventListener('close',render);
-$('setupForm').onsubmit=e=>{e.preventDefault();clearTimeout(timer);stopAnimations();preset=$('preset').value;const config=[...$('seatSettings').children].map(row=>({color:Number(row.dataset.color),name:row.querySelector('input').value.trim()||COLORS[Number(row.dataset.color)].name,bot:row.querySelector('select').value==='bot',level:$('difficulty').value}));state=newGame(config,preset);buildBoard();$('setup').close();render();};
+$('setupForm').onsubmit=e=>{e.preventDefault();clearTimeout(timer);stopAnimations();preset=$('preset').value;const config=[...$('seatSettings').children].map(row=>({color:Number(row.dataset.color),name:fitName(row.querySelector('input').value)||nickname(),bot:row.querySelector('select').value==='bot',level:$('difficulty').value}));state=newGame(config,preset);buildBoard();$('setup').close();render();};
 $('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Hai viên được gieo độc lập, mỗi mặt có cơ hội như nhau. Ra đôi hoặc cặp 1 và 6 được ra quân (8/36, khoảng 22,22%). Lực tung chỉ thay đổi hiệu ứng.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt. Nếu chỉ còn nước lên chuồng thì bắt buộc đi, kể cả khi tung đôi.':'Không có lượt thêm.','Mỗi người có một lần bảo hiểm ra quân mỗi ván. Khi còn ngựa ở bãi và không có ngựa trên đường chạy, mỗi lần tung không có nước đi được cộng 1 điểm. Tự ra quân hoặc bị đá về bãi vẫn giữ nguyên số điểm.','Đủ 5/5, game tự đưa một ngựa ra trước lần tung tiếp theo và dùng hết bảo hiểm. Nếu có đối thủ ở ô xuất phát, ngựa đó bị đá về bãi. Chỉ ngựa vừa ra được đi. Nếu bị chặn, áp dụng luật thêm lượt như thường.','Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',
  ...(r.dice===2?['Đi theo tổng hai viên. Khi ra đôi, chọn một ngựa đi một hoặc hai chặng bằng số trên mỗi viên, nhưng không được dùng một chặng để dừng ở cửa chuồng. Đá ở chặng đầu thì dừng, trừ khi chặng hai cũng đá được. Ví dụ đôi 2, nếu ô +2 có đối thủ và ô +4 trống thì dừng ở +2. Nếu cả hai ô có đối thủ thì được chọn đá một hoặc cả hai.']:[]),
  r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.',
@@ -597,7 +667,7 @@ function drawLobby(){
   const row=make('div','lobby-player',rows);css(row,COLORS[p.color]);
   make('div','avatar',row).append(makeHorseArt(p.color));
   make('strong','',row,p.name+(p.id===room.me?' (Bạn)':''));
-  make('small','',row,p.id===room.hostId?'Chủ phòng':COLORS[p.color].name);
+  make('small','',row,p.id===room.hostId?'Chủ phòng':p.ready?'Sẵn sàng':COLORS[p.color].name);
   if(lobby&&isHost&&p.id!==room.me){
    const stand=make('button','seat-release',row,'Cho xem');
    stand.disabled=pending;
@@ -648,7 +718,7 @@ async function postAudience(action,body){
   if(id===epoch&&!refreshNeeded)accept(next);
  }catch(e){if(id===epoch&&action!=='presence')notifyRoom(e.message);}
 }
-const chat=setupChat(()=>room,client,()=>onPhone(),()=>feed.connected);
+const chat=setupChat(()=>room,client,()=>onPhone(),()=>feed.connected,openInfo);
 const updateAudience=setupAudience(()=>room,postAudience,openInfo);
 function changeQueue(){
  if(!watching(room)||pending||refreshNeeded)return;
@@ -824,12 +894,12 @@ function resetOnline(forget){
  const local=localGame();state=local.state;preset=local.preset;boardSignature='';$('onlineButton').textContent='Chơi online';$('new').textContent='Ván mới';
  if($('onlineDialog').open)$('onlineDialog').close();render();
 }
-function leave(){if((room?.status==='lobby'||watching(room))&&!refreshNeeded)send('leave');else resetOnline(false);}
+function leave(){if((room?.status==='lobby'||room?.status==='finished'||watching(room))&&!refreshNeeded)send('leave');else resetOnline(false);}
 async function connect(action){
- if(pending)return;const name=$('onlineName').value.trim();
+ if(pending)return;const name=fitName($('onlineName').value);
  const code=$('joinCode').value.trim().toUpperCase();if(action!=='create'&&!validCode(code)){error('Nhập mã phòng gồm 6 ký tự.');return;}
  const token=action==='join'&&!$('joinOther').checked?OnlineClient.tokenFor(code):null;
- if(!name&&!token){error('Nhập tên của bạn trước.');$('onlineName').focus();return;}
+
  if(action!=='watch'&&frontColor<0&&!token){error('Không còn màu ngựa trống.');return;}
  epoch++;clearTimeout(restoreTimer);restoreTimer=null;pending=true;renderFront();error();clearTimeout(timer);if(name)nameCache(name);
  try{
@@ -843,6 +913,8 @@ async function connect(action){
    }
   }
   next||=await client.request(action,{name,color:frontColor,preset:'vietnam'});
+  const identity=[...next.players,...(next.viewers||[])].find(p=>p.id===next.me);
+  if(identity){nameCache(identity.name);if(!name&&!token)notifyRoom('Tên của bạn là '+identity.name);}
   accept(next);
  }catch(e){error(e.message);if(action!=='create')inspectCode(code).then(()=>{if(!room)error(e.message);});}
  finally{pending=false;renderFront();render();drawLobby();schedulePoll();}
@@ -866,7 +938,7 @@ $('joinOther').onchange=renderFront;
 $('joinCode').oninput=()=>{$('joinOther').checked=false;invite=false;const code=$('joinCode').value.toUpperCase();$('joinCode').value=code;error();inspectCode(code);};
 $('saveProfile').onclick=()=>{const name=$('lobbyName').value.trim();if(!name){error('Nhập tên người chơi.');return;}nameCache(name);send('profile',room?.status==='lobby'?{name,color:lobbyColor}:{name});};
 $('startRoom').onclick=()=>send('start',{preset:$('lobbyPreset').value});
-$('leaveRoom').onclick=()=>{if(room?.status==='lobby')leave();else askLeave('Rời bàn chơi','Bạn có thể mở lại link để tiếp tục với phiên cũ.');};
+$('leaveRoom').onclick=()=>{if(room?.status==='lobby'||room?.status==='finished')leave();else askLeave('Rời bàn chơi','Bạn có thể mở lại link để tiếp tục với phiên cũ.');};
 $('copyRoom').onclick=async()=>{try{await navigator.clipboard.writeText(shareURL());$('copyRoom').textContent='Đã sao chép';setTimeout(()=>$('copyRoom').textContent='Sao chép link',1500);}catch{prompt('Sao chép link phòng:',shareURL());}};
 async function restore(){
  const code=new URL(location.href).searchParams.get('room')?.toUpperCase();
@@ -906,7 +978,7 @@ function setupKickDemo(){
  const caption=make('p','demo-caption',controls,'Chọn hiệu ứng để chạy thử.');caption.setAttribute('role','status');
  const buttons=[];
  const rankEffect=rank=>celebrateRank({name:demoName.value.trim()||'Hùng',rank});
- const demoName=make('input','demo-player-name',controls);demoName.value='Hùng';demoName.maxLength=25;demoName.placeholder='Tên người chơi';demoName.setAttribute('aria-label','Tên người chơi demo');
+ const demoName=make('input','demo-player-name',controls);demoName.value='Hùng';demoName.maxLength=512;demoName.placeholder='Tên người chơi';demoName.setAttribute('aria-label','Tên người chơi demo');
  const load=before=>{state=before;selectedHorse=null;buildBoard();renderHorses();diceDisplay.show(state.dice,state.rules.dice);$('round').textContent=state.dice.join(' + ')||'Demo';};
  const run=async(label,fn)=>{
   if(busy)return;unlockSound();busy=true;buttons.forEach(b=>b.disabled=true);caption.textContent=label;
@@ -928,8 +1000,16 @@ function setupKickDemo(){
  ['Ra quân',()=>motion(milestoneExample(false))],['Ra quân đá ngay',()=>motion(milestoneExample(false,true))],['Đá một quân',()=>motion(kickExample(false))],['Đá đôi',()=>motion(kickExample(true))]]);
  const roll=async(dice)=>{load(moveExample('track').before);diceSound();await diceDisplay.roll(dice,.5,0);$('round').textContent=dice.join(' + ');};
  group('Xúc xắc & lượt chơi',[
- ['Tung thường',()=>roll([2,3])],['Tung đôi',()=>roll([6,6])],['Tung 1–6',()=>roll([1,6])],['Chuyển lượt',async()=>{turnEffect(controls);caption.textContent='Đến lượt người chơi tiếp theo';}],['Không có nước đi',async()=>{await roll([2,3]);caption.textContent='Không có nước đi · chuyển lượt';}],['Tung tiếp',async()=>{await roll([2,2]);await roll([3,4]);}]]);
+ ['Tung thường',()=>roll([2,3])],['Tung đôi',()=>roll([6,6])],['Tung 1–6',()=>roll([1,6])],['Chuyển lượt',async()=>{turnEffect(controls);caption.textContent='Đến lượt người chơi tiếp theo';}],['Không có nước đi',async()=>{await roll([2,3]);caption.textContent='Không có nước đi · chuyển lượt';}],['Tung tiếp',async()=>{await roll([1,6]);caption.textContent='Kẹt nước · Gieo lại…';await new Promise(r=>setTimeout(r,revealDelay('reroll',true)));await roll([3,4]);}]]);
  group('Xếp hạng',Array.from({length:4},(_,i)=>['Top '+(i+1),()=>i===3?(load(moveExample('rank',3).after),rankEffect(4)):motion(moveExample('rank',i+1),i+1)]));
+ group('Âm thanh lên chuồng',Array.from({length:6},(_,i)=>['Bậc '+(i+1),()=>homeSound(i+1)]));
+ group('Tổng kết',[['Bảng xếp hạng',()=>{
+  const match=moveExample('rank',3).after;
+  match.players[1].name=fitName(demoName.value)||'Hùng';match.round=42;
+  match.stats=match.players.map((p,i)=>({rolls:53-i*3,kicks:[3,7,5,2][i],hit:[5,2,4,6][i],low:i%3,blocked:6+i,insurance:i%2}));
+  match.records=[{round:42,id:0,dice:[2,2],kind:'home',step:3,horse:0,rank:3},{round:41,id:3,horse:2,kind:'track',distance:4,dice:[1,3],victims:[[0,0]]}];
+  drawResults(match,null,true);
+ }]]);
  load(moveExample('track').before);
 }
 if(demo)setupKickDemo();

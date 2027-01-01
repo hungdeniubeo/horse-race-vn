@@ -145,3 +145,47 @@ test('chat streams text and arbitrary emoji to a watcher, with bounded history i
  assert.equal(messages.length,100);assert.equal(messages.at(-1).text,'🐻 104');
  assert.equal((await get(v.token)).version,before.version);
 });
+
+test('empty names are generated and long names stop after 40 visible characters',async()=>{
+ const {post,get,watch}=await setup();
+ const blank=await post('join',null,{color:2,name:'   '});
+ const viewer=await watch('');
+ assert.match((await get(blank.token)).players[2].name,/\S+ \S+/u);
+ assert.notEqual(viewer.room.viewers[0].name,blank.room.players[2].name);
+ const long='👩‍💻'.repeat(40);
+ const p=await post('profile',blank.token,{name:long+'x',color:2});
+ assert.equal(p.room.players[2].name,long+'…');
+});
+
+test('finished seats can ready up or leave, host transfers, and the next game resets stats',async()=>{
+ const {host,players,start,post,watch,get,finish}=await setup(3);
+ await start();const v=await watch('Sóc');
+ await post('queue',v.token,{join:true});
+ await finish();
+ await post('ready',players[1].token);
+ const done=await get(host.token);
+ assert.equal(done.players.find(p=>p.id===players[1].room.me).ready,true);
+ assert.deepEqual(done.game.players.map(p=>p.rank),[1,2,3]);
+ await post('leave',host.token);
+ const next=await get(players[1].token);
+ assert.equal(next.hostId,players[1].room.me);
+ assert.deepEqual(next.game,done.game);
+ await post('rematch',players[1].token);
+ const lobby=await get(v.token);
+ assert.equal(watching(lobby),false);
+ assert.equal(lobby.players.length,3);assert.ok(!lobby.players.some(p=>p.ready));
+ const restarted=await post('start',players[1].token);
+ assert.deepEqual(restarted.room.game.records,[]);
+ assert.equal(restarted.room.game.stats[0].rolls,0);
+});
+
+test('abandoned viewers disappear from an idle table without invalidating a roll',async t=>{
+ const {code,db,watch,host,start,post}=await setup();
+ let now=Date.now();t.mock.method(Date,'now',()=>now);
+ await start();const {room}=await watch('Bạn');
+ now+=121000;
+ const fresh=await makeRoomService(db)({code,token:host.token,version:room.version});
+ assert.equal(fresh.room.viewerCount,0);
+ assert.ok(fresh.room.version>room.version);
+ await post('roll',host.token,{version:room.version});
+});

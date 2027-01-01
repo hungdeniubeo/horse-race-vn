@@ -33,3 +33,28 @@ test('double hit has a distinct accent and muting or aborting stops scheduled so
  toggleSound();assert.ok(stops.length>=landing+2);
  toggleSound();
 });
+
+test('home landings gain in strength from 1 to 6, podium effects respect mute',()=>{
+ const gains=[];
+ class RecordingAudio extends MockAudioContext {
+  createGain(){
+   const node=super.createGain();
+   node.gain.linearRampToValueAtTime=v=>gains.push(v);
+   return node;
+  }
+ }
+ return import('../src/effects.js?steps').then(sound=>{
+  globalThis.window={AudioContext:RecordingAudio};
+  sound.unlockSound();
+  let last=0;
+  for(let i=1;i<=6;i++){
+   gains.length=0;sound.homeSound(i);
+   assert.ok(Math.max(...gains)>last);last=Math.max(...gains);
+  }
+  gains.length=0;
+  for(let rank=1;rank<=3;rank++)sound.podiumSound(rank);
+  assert.ok(gains.length>0);sound.toggleSound();gains.length=0;
+  sound.podiumSound(1);sound.homeSound(6);
+  assert.deepEqual(gains,[]);delete globalThis.window;
+ });
+});
