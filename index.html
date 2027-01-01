@@ -61,5 +61,16 @@
   </div>
   <p id="onlineError" role="status" class="online-error"></p>
 </dialog>
+<dialog id="leaveConfirm" aria-labelledby="leaveConfirmTitle" aria-describedby="leaveConfirmMessage">
+ <form method="dialog">
+  <div class="leave-confirm-icon" aria-hidden="true">↪</div>
+  <h2 id="leaveConfirmTitle"></h2>
+  <p id="leaveConfirmMessage"></p>
+  <div class="leave-confirm-actions">
+   <button type="submit" value="cancel" class="outline" autofocus>Ở lại</button>
+   <button type="submit" value="leave" class="leave-confirm-danger">Rời bàn</button>
+  </div>
+ </form>
+</dialog>
 <script type="module" src="./src/app.js"></script>
 </body></html>

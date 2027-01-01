@@ -1017,3 +1017,17 @@ input::placeholder { color: #a18a70; }
  .phone .primary#action { min-width:58px; max-width:18vw; }
  .phone #hint, .phone .turn-controls:has(#action[hidden]) #hint { font-size:11px; }
 }
+
+/* In-game confirmation: desktop and mobile. */
+#leaveConfirm { box-sizing:border-box; width:min(420px, calc(100% - 32px)); max-width:none; margin:auto; padding:24px; text-align:center; color:var(--ink); border-radius:20px; }
+#leaveConfirm::backdrop { background:#24170eb3; backdrop-filter:blur(4px); }
+#leaveConfirm form { display:grid; gap:12px; margin:0; }
+#leaveConfirm .leave-confirm-icon { display:grid; place-items:center; margin:0 auto; width:52px; height:52px; border-radius:16px; background:#f4dfca; color:#9b4b30; font-size:30px; font-weight:700; }
+#leaveConfirm h2 { margin:0; font-size:22px; }
+#leaveConfirm p { margin:0; color:var(--muted); font-size:14px; line-height:1.55; }
+.leave-confirm-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+#leaveConfirm .leave-confirm-actions button { min-height:46px; border-radius:12px; font:inherit; font-weight:700; cursor:pointer; }
+#leaveConfirm .leave-confirm-danger { background:#a33e30; color:white; border:1px solid #a33e30; }
+#leaveConfirm .leave-confirm-danger:hover { background:#853126; }
+#leaveConfirm button:focus-visible { outline:3px solid #b78b55; outline-offset:3px; }
+@media(max-width:480px){ #leaveConfirm { padding:20px; } #leaveConfirm h2 { font-size:20px; } }

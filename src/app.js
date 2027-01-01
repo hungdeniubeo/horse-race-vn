@@ -458,7 +458,7 @@ function seats(){
  });
 }
 function openSetup(){clearTimeout(timer);$('setup').showModal();$('preset').value=preset;$('count').value=String(state.players.length);seats();}
-$('count').onchange=seats;$('new').onclick=()=>{if(room){if(confirm('Rời chế độ online và trở về chơi trên máy?'))leave();}else openSetup();};$('closeSetup').onclick=()=>$('setup').close();
+$('count').onchange=seats;$('new').onclick=()=>{if(room){askLeave('Rời chế độ online','Bạn có muốn trở về chơi trên máy không?');}else openSetup();};$('closeSetup').onclick=()=>$('setup').close();
 $('setup').addEventListener('close',render);
 $('setupForm').onsubmit=e=>{e.preventDefault();clearTimeout(timer);stopAnimations();preset=$('preset').value;const config=[...$('seatSettings').children].map(row=>({color:Number(row.dataset.color),name:row.querySelector('input').value.trim()||COLORS[Number(row.dataset.color)].name,bot:row.querySelector('select').value==='bot',level:$('difficulty').value}));state=newGame(config,preset);buildBoard();$('setup').close();render();};
 $('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Hai viên được gieo độc lập, mỗi mặt có cơ hội như nhau. Ra đôi hoặc cặp 1 và 6 được ra quân (8/36, khoảng 22,22%). Lực tung chỉ thay đổi hiệu ứng.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt.':'Không có lượt thêm.','Mỗi người có một lần bảo hiểm ra quân mỗi ván. Khi còn ngựa ở bãi và không có ngựa trên đường chạy, mỗi lần tung không có nước đi được cộng 1 điểm. Tự ra quân hoặc bị đá về bãi vẫn giữ nguyên số điểm.','Đủ 5/5, game tự đưa một ngựa ra trước lần tung tiếp theo và dùng hết bảo hiểm. Nếu có đối thủ ở ô xuất phát, ngựa đó bị đá về bãi. Chỉ ngựa vừa ra được đi. Nếu bị chặn, áp dụng luật thêm lượt như thường.','Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',
@@ -723,7 +723,7 @@ $('joinOther').onchange=renderFront;
 $('joinCode').oninput=()=>{$('joinOther').checked=false;const code=$('joinCode').value.toUpperCase();$('joinCode').value=code;error();inspectCode(code);};
 $('saveProfile').onclick=()=>{const name=$('lobbyName').value.trim();if(!name){error('Nhập tên người chơi.');return;}nameCache(name);send('profile',room?.status==='lobby'?{name,color:lobbyColor}:{name});};
 $('startRoom').onclick=()=>send('start',{preset:$('lobbyPreset').value});
-$('leaveRoom').onclick=()=>{if(room?.status==='lobby'||confirm('Rời bàn chơi? Mày có thể mở lại link để tiếp tục với phiên cũ.'))leave();};
+$('leaveRoom').onclick=()=>{if(room?.status==='lobby')leave();else askLeave('Rời bàn chơi','Bạn có thể mở lại link để tiếp tục với phiên cũ.');};
 $('copyRoom').onclick=async()=>{try{await navigator.clipboard.writeText(shareURL());$('copyRoom').textContent='Đã sao chép';setTimeout(()=>$('copyRoom').textContent='Sao chép link',1500);}catch{prompt('Sao chép link phòng:',shareURL());}};
 async function restore(){
  const code=new URL(location.href).searchParams.get('room')?.toUpperCase();
@@ -796,4 +796,15 @@ if(demo)setupKickDemo();
 else{
  setupPhone($,phone,()=>{finishCharge(false);render();});
  buildBoard();render();restore();
+}
+
+function askLeave(title,message){
+ const dialog=$('leaveConfirm');
+ if(dialog.open)return;
+ const currentRoom=room;
+ $('leaveConfirmTitle').textContent=title;
+ $('leaveConfirmMessage').textContent=message;
+ dialog.returnValue='cancel';
+ dialog.addEventListener('close',()=>{if(dialog.returnValue==='leave'&&room===currentRoom)leave();},{once:true});
+ dialog.showModal();
 }
