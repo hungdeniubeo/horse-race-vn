@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindQuickRoll,setupPhone} from '../src/phone.js';
+import {bindRollPress,setupPhone} from '../src/phone.js';
 
 function fire(el,type,init={}){
  const e=Object.assign(new Event(type,{cancelable:true}),init);
@@ -8,36 +8,51 @@ function fire(el,type,init={}){
  return e;
 }
 
-test('phone rolls on contact and a long press cannot replay a command on release',()=>{
- const button=new EventTarget();
- let rolls=0,clicks=0,allowed=true;
- bindQuickRoll(button,()=>true,()=>allowed,()=>{rolls++;allowed=false;});
- button.addEventListener('click',()=>clicks++);
- for(const pointerType of ['touch','mouse','pen']){
-  const before=rolls;
-  assert.ok(fire(button,'pointerdown',{button:0,pointerType}).defaultPrevented);
-  assert.equal(rolls,before+1);
-  fire(button,'pointerdown',{button:0,isPrimary:false});
-  allowed=true;
-  fire(button,'pointerup',{button:0,pointerType});
-  fire(button,'click',{detail:1});
-  assert.equal(clicks,0);
+test('tray and button charge on contact and roll once on release, including short taps',()=>{
+ const tray=new EventTarget(),action=new EventTarget();
+ let starts=0,rolls=0,clicks=0;
+ bindRollPress([tray,action],()=>true,()=>true,()=>starts++,launch=>{if(launch)rolls++;});
+ for(const control of [tray,action]){
+  control.addEventListener('click',()=>clicks++);
+  for(const pointerType of ['touch','mouse','pen']){
+   const down={pointerId:3,pointerType,button:0};
+   const before=rolls;
+   assert.ok(fire(control,'pointerdown',down).defaultPrevented);
+   assert.equal(starts,before+1);
+   assert.equal(rolls,before);
+   fire(control,'pointerdown',{button:0,isPrimary:false,pointerId:4});
+   fire(control,'pointerup',{pointerId:4});
+   assert.equal(rolls,before);
+   fire(control,'pointerup',down);
+   fire(control,'lostpointercapture',down);
+   fire(control,'click',{detail:1});
+   assert.equal(rolls,before+1);
+   assert.equal(clicks,0);
+  }
+  assert.ok(fire(control,'contextmenu').defaultPrevented);
  }
- fire(button,'click',{detail:0});
- assert.equal(clicks,1,'keyboard and assistive clicks remain available');
- assert.ok(fire(button,'contextmenu').defaultPrevented);
+ fire(action,'click',{detail:0});
+ assert.equal(clicks,1,'keyboard clicks remain available');
 });
 
-test('out-of-turn taps and desktop charging never trigger a quick roll',()=>{
- const button=new EventTarget();
- let phone=true,canAct=false;
- bindQuickRoll(button,()=>phone,()=>canAct,()=>assert.fail('unexpected roll'));
- fire(button,'pointerdown',{button:0});
- canAct=true;
- fire(button,'pointerdown',{button:2});
- phone=false;
- assert.equal(fire(button,'pointerdown',{button:0}).defaultPrevented,false);
- assert.equal(fire(button,'contextmenu').defaultPrevented,false);
+test('cancel, lost capture and blur reset the hold without launching or accepting a second finger',()=>{
+ const tray=new EventTarget(),button=new EventTarget(),ends=[];
+ let allowed=false,starts=0;
+ const reset=bindRollPress([tray,button],()=>true,()=>allowed,()=>starts++,go=>ends.push(go));
+ const down={button:0,pointerId:1};
+ fire(tray,'pointerdown',down);
+ assert.equal(starts,0);
+ allowed=true;
+ for(const type of ['pointercancel','lostpointercapture','blur']){
+  fire(tray,'pointerdown',down);
+  fire(button,'pointerdown',{button:0,pointerId:2});
+  fire(button,'pointerup',{pointerId:2});
+  if(type==='blur')reset(false);
+  else fire(tray,type,down);
+  fire(tray,'pointerup',down);
+ }
+ assert.equal(starts,3);
+ assert.deepEqual(ends,[false,false,false]);
 });
 
 test('phone player list uses the original live panel and restores desktop after resize',t=>{

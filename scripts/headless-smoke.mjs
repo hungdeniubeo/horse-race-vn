@@ -36,14 +36,17 @@ try {
     await phone.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const clipped = await phone.evaluate(()=>{
       const ids=['sound','playersButton','onlineButton','new','board','round','rulesButton',
-        'turnLabel','turnName','dice','hint','action','turnCard'];
+        'turnLabel','turnName','dice','powerArea','powerBar','powerPercent','hint','action','turnCard'];
       return ids.filter(id=>{
         const r=document.getElementById(id).getBoundingClientRect();
         return r.width<1||r.height<1||r.top<0||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1;
       });
     });
     assert.deepEqual(clipped,[], 'Controls outside '+width+'×'+height+': '+clipped.join(', '));
-    assert.ok(await phone.locator('#powerArea').isHidden());
+    assert.ok(await phone.locator('#powerArea').isVisible());
+    const bar=await phone.locator('#powerBar').boundingBox();
+    const hint=await phone.locator('#hint').boundingBox();
+    assert.ok(bar.width>40&&bar.y+bar.height<=hint.y,'The meter fits above the hint');
     assert.ok(await phone.locator('#playersPanel').isHidden());
     assert.ok(await phone.locator('.legend').isVisible());
     assert.equal(await phone.locator('#action').textContent(),'Tung');
@@ -58,6 +61,16 @@ try {
   await phone.locator('#playersButton').tap();
   await phone.touchscreen.tap(4,4);
   await phone.locator('#playersDialog').waitFor({state:'hidden'});
+  const touch=await phone.context().newCDPSession(phone);
+  const box=await phone.locator('#rollTray').boundingBox();
+  const finger={x:box.x+box.width/2,y:box.y+box.height/2};
+  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[finger]});
+  await phone.waitForFunction(()=>Number(document.getElementById('powerBar').getAttribute('aria-valuenow'))>20,null,{timeout:4000});
+  assert.equal(await phone.locator('#action').textContent(),'Thả tay');
+  assert.equal(await phone.locator('#dice [aria-label="Đang tung"]').count(),0);
+  await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+  await phone.waitForFunction(()=>document.getElementById('powerPercent').textContent==='0%');
+  assert.ok(await phone.locator('#rollTray').isEnabled());
   await phone.locator('#rollTray').tap();
   await phone.locator('#dice [aria-label="Đang tung"]').first().waitFor({state:'visible',timeout:3000});
   await phone.close();

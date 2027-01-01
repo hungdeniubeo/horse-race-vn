@@ -5,7 +5,7 @@ import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
 import {PACE,revealDelay,captureStartAt,pollDelay} from './timing.js';
 import {isCapture,presentationPlan} from './presentation.js';
-import {phoneQuery,setupPhone,bindQuickRoll} from './phone.js';
+import {phoneQuery,setupPhone,bindRollPress} from './phone.js';
 import {RoomFeed} from './live.js';
 import {OnlineClient,roomUpdate} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
@@ -271,7 +271,7 @@ function render(){
  const moving=busy&&currentJob?.type==='move';
  const resolving=currentJob?.type==='roll'&&currentJob.revealed;
  const rollMessage=resolving?(currentJob.outcome==='reroll'?'Không có nước đi · tự động tung tiếp…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.outcome==='auto'?'Ngựa vừa ra sẽ tự đi theo kết quả.':''):'';
- $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):$('dice').classList.contains('awaiting')?'Xúc xắc đang lăn…':pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?(onPhone()?'Chạm xúc xắc để tung.':'Giữ nút để lấy lực, thả để tung.'):p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
+ $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):$('dice').classList.contains('awaiting')?'Xúc xắc đang lăn…':pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?(onPhone()?'Giữ để lấy lực, thả để tung.':'Giữ nút để lấy lực, thả để tung.'):p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
  const action=$('action');
  action.hidden=moving;
  action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):$('dice').classList.contains('awaiting')?'Đang tung…':state.phase==='roll'?(onPhone()?'Tung':'Giữ để tung'):state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
@@ -284,8 +284,8 @@ function render(){
   action.textContent=shortcut.label;
   action.disabled=false;
  }
- $('powerArea').hidden=onPhone()||!(state.phase==='roll'&&mine&&!busy);
- $('rollTray').disabled=!canQuickRoll();
+ $('powerArea').hidden=onPhone() ? !canCharge() : !(state.phase==='roll'&&mine&&!busy);
+ $('rollTray').disabled=!onPhone()||!canCharge();
  const mercy=$('mercyStatus');
  const insured=p.insuranceState==='active'&&insuranceEligible(p);
  let message='';
@@ -295,6 +295,9 @@ function render(){
    if(state.mercyRelease)message='Bảo hiểm ra quân';
    else if(p.releaseMisses>=MERCY_MISSES)message=releaseAvailable(state,p)?'Bảo hiểm '+MERCY_MISSES+'/'+MERCY_MISSES+' · Tự ra quân trước lần tung tới.':'Ô xuất phát đang bị chặn · giữ bảo hiểm';
    else message='Bảo hiểm ra quân '+(p.releaseMisses||0)+'/'+MERCY_MISSES;
+ }
+ if(onPhone()&&insured&&state.phase==='roll'&&!busy&&p.releaseMisses>=MERCY_MISSES){
+  message=releaseAvailable(state,p)?'Bảo hiểm '+MERCY_MISSES+'/'+MERCY_MISSES+' · Tự ra quân':'Ô bị chặn · Giữ bảo hiểm';
  }
  mercy.hidden=!message;
  mercy.textContent=message;
@@ -386,7 +389,7 @@ function startRoll(force=.35){
  if(room){send('roll',{force});return;}
  resolveLocal(force);
 }
-let charging=false,chargeStart=0,chargeFrame=0,power=0,chargePointer=null,skipClick=false;
+let charging=false,chargeStart=0,chargeFrame=0,power=0;
 function paintPower(value){
  power=value;
  const percent=Math.round(value*100),bar=$('powerBar');
@@ -405,38 +408,32 @@ function tick(now){
 function chargeStyle(active){
  $('powerArea').classList.toggle('charging',active);
  $('action').classList.toggle('charging',active);
- $('action').textContent=active?'Thả để tung':'Giữ để tung';
+ $('action').textContent=onPhone()?(active?'Thả tay':'Tung'):(active?'Thả để tung':'Giữ để tung');
 }
-function finishCharge(launch){
- if(!charging)return;
- charging=false;cancelAnimationFrame(chargeFrame);chargeStyle(false);
- const force=power;chargePointer=null;paintPower(0);
- if(launch){skipClick=true;setTimeout(()=>skipClick=false,350);startRoll(force);}
+function canCharge(){
+ return canAct()&&state.phase==='roll';
 }
-function canQuickRoll(){
- return onPhone()&&canAct()&&state.phase==='roll';
-}
-function quickRoll(){
- if(!canQuickRoll())return;
+const finishCharge=bindRollPress(
+ [$('action'),$('rollTray')],onPhone,
+ button=>canCharge()&&(button===$('action')||onPhone()),
+ ()=>{
+  unlockSound();charging=true;chargeStart=performance.now();
+  paintPower(.1);chargeStyle(true);
+  chargeFrame=requestAnimationFrame(tick);
+ },
+ launch=>{
+  charging=false;cancelAnimationFrame(chargeFrame);chargeStyle(false);
+  const force=power;paintPower(0);
+  if(launch&&canCharge())startRoll(force);
+ }
+);
+$('rollTray').onclick=()=>{
+ if(!onPhone()||charging||!canCharge())return;
  unlockSound();startRoll(.5);
-}
-for(const button of [$('action'),$('rollTray')])bindQuickRoll(button,onPhone,canQuickRoll,quickRoll);
-$('rollTray').onclick=quickRoll;
-$('action').addEventListener('pointerdown',e=>{
- if(onPhone())return;
- if(charging||e.button!==0||!canAct()||state.phase!=='roll')return;
- e.preventDefault();unlockSound();charging=true;chargePointer=e.pointerId;chargeStart=performance.now();
- paintPower(.1);chargeStyle(true);
- try{$('action').setPointerCapture(e.pointerId);}catch{}
- chargeFrame=requestAnimationFrame(tick);
-});
-$('action').addEventListener('pointerup',e=>{if(charging&&e.pointerId===chargePointer){e.preventDefault();finishCharge(true);}});
-for(const type of ['pointercancel','lostpointercapture']){
- $('action').addEventListener(type,e=>{if(e.pointerId===chargePointer)finishCharge(false);});
-}
+};
 window.addEventListener('blur',()=>finishCharge(false));
 $('action').onclick=()=>{
- if(skipClick||refreshNeeded)return;
+ if(charging||refreshNeeded)return;
  unlockSound();
  if(state.phase==='finished'){if(room)send('rematch');else openSetup();return;}
  if(!canAct())return;

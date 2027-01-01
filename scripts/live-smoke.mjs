@@ -25,8 +25,7 @@ async function check(phoneRolls){
   await page.addInitScript(({code,token})=>{
    sessionStorage.setItem('horse-room:'+code,token);
    const now=()=>performance.timeOrigin+performance.now();
-   document.addEventListener('pointerdown',()=>{window.inputAt=now();},true);
-   document.addEventListener('pointerup',()=>{if(!document.documentElement.classList.contains('phone'))window.inputAt=now();},true);
+   document.addEventListener('pointerup',()=>{window.inputAt=now();},true);
    new MutationObserver(()=>{
     if(!window.rollAt&&document.querySelector('#dice .die-stage[aria-label="Đang tung"]'))window.rollAt=now();
    }).observe(document,{subtree:true,attributes:true,attributeFilter:['aria-label']});

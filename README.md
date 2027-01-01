@@ -14,7 +14,7 @@
 ### Khi đến lượt bạn
 
 1. Xem tên và màu người chơi ở phía trên xúc xắc. Nếu tên dài bị rút gọn bằng dấu **…**, rê chuột lên tên để xem đầy đủ.
-2. Trên điện thoại, chạm vào khay xúc xắc hoặc nút **Tung**. Xúc xắc lăn ngay khi chạm và chỉ tung một lần nếu bạn giữ tay. Chạm biểu tượng hai người bên cạnh loa để xem bảng người chơi. Chạm dấu **×** hoặc ra ngoài bảng để đóng. Trên máy tính, nhấn **Giữ để tung**, theo dõi phần trăm trên thanh lực và thả tay để gieo xúc xắc. Lực tung chỉ thay đổi chuyển động của xúc xắc. Mỗi mặt vẫn có xác suất như nhau.
+2. Trên điện thoại, chạm vào khay xúc xắc hoặc nút **Tung**. Chạm nhanh để tung ngay hoặc giữ tay để lấy lực, theo dõi thanh phần trăm rồi thả tay để tung. Chạm biểu tượng hai người bên cạnh loa để xem bảng người chơi. Chạm dấu **×** hoặc ra ngoài bảng để đóng. Trên máy tính, nhấn **Giữ để tung**, theo dõi phần trăm trên thanh lực và thả tay để gieo xúc xắc. Lực tung chỉ thay đổi chuyển động của xúc xắc. Mỗi mặt vẫn có xác suất như nhau.
 3. Chọn ngựa có viền sáng. Trên máy tính, rê chuột lên ngựa để thấy mũi tên vàng. Ngựa sẽ nhấp nhô nếu thiết bị không bật chế độ giảm chuyển động. Các dấu chấm cho biết đường đi. Bạn cũng có thể dùng phím **Tab** để xem trước đường đi.
 4. Nếu ngựa có nhiều nước đi, chọn ô đích hoặc nút tương ứng. Dấu chấm than đỏ báo nước đá. Nếu chỉ một ngựa có thể đến ô đó, bạn có thể chọn thẳng ô đích.
 

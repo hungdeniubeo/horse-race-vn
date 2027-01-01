@@ -1,27 +1,44 @@
 // A landscape phone can report a viewport wider than the desktop breakpoint.
 export const phoneQuery='(max-width: 600px), (pointer: coarse) and (max-width: 1000px) and (max-height: 600px)';
 
-export function bindQuickRoll(button,isPhone,canRoll,roll){
- // Launch on contact. A long press can outlast the roll and even change the
- // action button into a different command, so never replay its release click.
- let pressed=false;
- button.addEventListener('pointerdown',e=>{
-  if(e.button!==0||e.isPrimary===false)return;
-  pressed=false;
-  if(!isPhone()||!canRoll())return;
-  e.preventDefault();
-  pressed=true;
-  roll();
- });
- button.addEventListener('click',e=>{
-  const handled=pressed&&e.detail!==0;
-  pressed=false;
-  if(handled){
+// The tray and the button share one hold. Consume the compatibility click
+// even if a cancellation or a turn change has already stopped the meter.
+export function bindRollPress(buttons,isPhone,canStart,start,finish){
+ let held=null;
+ function release(launch){
+  if(!held)return;
+  held=null;
+  finish(launch);
+ }
+ for(const button of buttons){
+  let pressed=false;
+  button.addEventListener('pointerdown',e=>{
+   if(e.button!==0||e.isPrimary===false)return;
+   pressed=false;
+   if(held||button.disabled||!canStart(button))return;
    e.preventDefault();
-   e.stopImmediatePropagation();
+   held={button,id:e.pointerId};
+   pressed=true;
+   try{button.setPointerCapture(e.pointerId);}catch{}
+   start();
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+   button.addEventListener(type,e=>{
+    if(held?.button!==button||held.id!==e.pointerId)return;
+    if(type==='pointerup')e.preventDefault();
+    release(type==='pointerup');
+   });
   }
- },true);
- button.addEventListener('contextmenu',e=>{if(isPhone())e.preventDefault();});
+  button.addEventListener('click',e=>{
+   if(pressed&&e.detail!==0){
+    e.preventDefault();
+    e.stopImmediatePropagation();
+   }
+   pressed=false;
+  },true);
+  button.addEventListener('contextmenu',e=>{if(isPhone())e.preventDefault();});
+ }
+ return release;
 }
 
 export function setupPhone($,media,changed){
