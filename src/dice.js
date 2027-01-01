@@ -1,4 +1,3 @@
-import {reducedMotion} from './motion-setting.js';
 import {GLScene,roundedCube,rx,ry,rz,mul} from './webgl.js';
 // Only the final face is shown at rest. The rolling mesh uses the same numbering.
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
@@ -61,10 +60,9 @@ export class DiceDisplay {
  }
  roll(values,force=.45,late=0){
   this.setup(values.length);this.cancel();this.animated=true;const serial=this.serial;
-  const reduced=reducedMotion();
-  if(!reduced)this.prepare();
+  this.prepare();
   // Absorb up to one observer poll of network delay while keeping the roll readable.
-  const duration=reduced?70:Math.max(420,710+force*270-Math.min(320,Math.max(0,late))),start=performance.now();
+  const duration=Math.max(420,710+force*270-Math.min(320,Math.max(0,late))),start=performance.now();
   const previous=this.items.map((_,i)=>this.values[i]||(i?5:6));
   let facesReady=false;
   this.items.forEach(({stage})=>stage.setAttribute('aria-label','Đang tung'));
@@ -73,7 +71,7 @@ export class DiceDisplay {
    const next=now=>{
     if(serial!==this.serial)return;
     let done=true;
-    const rect=!reduced&&this.scene?.ready?this.scene.begin():null;
+    const rect=this.scene?.ready?this.scene.begin():null;
     this.el.classList.toggle('rolling',!!rect);
     const elapsed=now-start;
     const phase=Math.min(1,Math.max(0,elapsed/duration));
@@ -89,7 +87,6 @@ export class DiceDisplay {
     this.items.forEach(({stage,face},i)=>{
      const t=Math.min(1,Math.max(0,phase-(i*.038*Math.sin(Math.PI*phase))));
      if(phase<1)done=false;
-     if(reduced)return;
      const pose=tossPose(values[i],i,t,force,previous[i]);
      const x=pose.dx*size,y=pose.lift*size;
      if(rect){

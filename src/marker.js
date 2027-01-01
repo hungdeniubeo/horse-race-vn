@@ -1,4 +1,3 @@
-import {reducedMotion} from './motion-setting.js';
 // Mũi tên chỉ quân + ngựa nhấp nhô.
 // Cách dùng:  const hide = showMarker(horseElement);   // bật
 //             hide();                                  // tắt (gọi trước khi cho ngựa đi)
@@ -42,8 +41,7 @@ export function showMarker(horse,angle=0){
  });
  layer.append(frame,arrow);
  horse.append(layer);
- const reduced=reducedMotion();
- const hop=reduced?null:layer.animate?.([
+ const hop=layer.animate?.([
   {transform:'translateY(0)',offset:0,easing:'ease-out'},
   {transform:yard?'translateY(-16%)':'translateY(-22%)',offset:.41,easing:'ease-in'},
   {transform:'translateY(0)',offset:.82},

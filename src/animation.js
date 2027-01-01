@@ -1,4 +1,3 @@
-import {reducedMotion as reduced} from './motion-setting.js';
 import {flightPlan,flightFrames,flightRibbon,KICK_BOUNCE_MS,KICK_RECOIL_MS,KICK_SHAKE_MS} from './kick-motion.js';
 import {makeHorseArt,wakeHorseBoard} from './horse-art.js';
 import {hopTimeline,hopPose,restYaw,motionTransform,TRACK_WIDTH,YARD_WIDTH} from './hop-motion.js';
@@ -28,7 +27,7 @@ export function relativeFrames(frames){
 }
 async function animate(el,frames,options,signal){
  if(signal.aborted||!frames.length)return;
- if(!el.animate||reduced()){applyFinal(el,frames.at(-1));return;}
+ if(!el.animate){applyFinal(el,frames.at(-1));return;}
  const keys=frames[0].left&&el.parentElement?relativeFrames(frames):frames;
  const anim=el.animate(keys,{...options,fill:'both'});el.motionAnimation=anim;wakeHorseBoard(el.parentElement);const cancel=()=>anim.cancel();signal.addEventListener('abort',cancel,{once:true});
  try{
@@ -48,7 +47,7 @@ async function moveAlongPath(board,el,motion,signal,turns,late=0,strike=false){
  el.hopTimeline=timeline;
  if(release){
   releaseSound(duration);
-  if(!reduced())launch(board,motion,timeline,duration,turns,signal);
+  launch(board,motion,timeline,duration,turns,signal);
  }
  const timers=[],played=new Set();
  const land=i=>{if(signal.aborted||played.has(i)||release||(strike&&i===timeline.segments))return;played.add(i);if(motion.path[i].zone==='home'){
@@ -57,7 +56,7 @@ async function moveAlongPath(board,el,motion,signal,turns,late=0,strike=false){
    if(lane){lane.classList.add('arrived');lane.onanimationend=e=>{if(e.animationName==='lane-glow')lane.classList.remove('arrived');};}
    homeSound(lane?.classList.contains('six'));
   }else stepSound(i);};
- if(!release&&!reduced())for(let i=1;i<=timeline.segments;i++)timers.push(setTimeout(()=>land(i),Math.max(0,i*duration/timeline.segments-4)));
+ if(!release)for(let i=1;i<=timeline.segments;i++)timers.push(setTimeout(()=>land(i),Math.max(0,i*duration/timeline.segments-4)));
  try{
   await animate(el,timeline.frames,{duration,easing:'linear'},signal);
   if(!signal.aborted){land(timeline.segments);setFrame(el,motion.to,turns);el.setAttribute('data-yaw',String(timeline.final));}
@@ -148,7 +147,7 @@ async function settle(el,cell,signal){
  delete el.settling;el.style.zIndex='5';
 }
 export function arrival(board,motion,signal,turns){
- if(reduced()||signal.aborted||!['home','release'].includes(motion.kind))return;
+ if(signal.aborted||!['home','release'].includes(motion.kind))return;
  const [r,c]=motion.to.position;
  const six=motion.kind==='home'&&LANE[motion.color][5].join(',')===[r,c].join(',');
  const crown=six?'<svg class="crown" viewBox="0 0 42 30"><path stroke="#9c4f16" stroke-linejoin="round" stroke-width="2" fill="#ffd451" d="M6 25 2 6 13 13 21 2 29 13 40 6 36 25Z"/><path stroke="#fffaad" stroke-width="3" d="M8 21H34"/><path fill="#fff7d0" d="m21 8 4 6-4 5-4-5Z"/></svg>':'';
@@ -165,7 +164,7 @@ export async function playMotion(board,motion,signal,turns=0,{id,startAt,now=Dat
  const mover=ghost(board,motion,turns),victims=motion.captures.map(c=>({piece:c,element:ghost(board,c,turns)}));
  try{
   // Use the room's existing presentation lead to telegraph the first hit.
-  let warning=victims.length&&!reduced()?incoming(board,victims[0].piece,turns,signal):null;
+  let warning=victims.length?incoming(board,victims[0].piece,turns,signal):null;
   if(victims.length&&startAt)await waitUntil(startAt,now,signal);
   if(signal.aborted)return;
   // Split only at actual impacts. A full double can hit at either or both stops.
@@ -178,7 +177,7 @@ export async function playMotion(board,motion,signal,turns=0,{id,startAt,now=Dat
    const leg={...motion,from:path[start],to,path:path.slice(start,end+1)};
    const late=start===0&&startAt?Math.max(0,now()-startAt):0;
    if(start)mover.classList.remove?.('motion-landing');
-   if(hit.length&&!warning&&!reduced())warning=incoming(board,hit[0].piece,turns,signal);
+   if(hit.length&&!warning)warning=incoming(board,hit[0].piece,turns,signal);
    await moveAlongPath(board,mover,leg,signal,turns,late,hit.length>0);
    warning?.dismissEffect();warning=null;
    start=end;
@@ -196,7 +195,6 @@ export async function playMotion(board,motion,signal,turns=0,{id,startAt,now=Dat
     recoil(mover,leg,turns,cell,combo,signal),
     ...hit.map(({piece,element})=>retreat(board,element,piece,signal,turns,combo))
    ]);
-   if(reduced())await waitUntil(Date.now()+215,Date.now,signal);
    if(!signal.aborted){
     const landed=captureLandingSound(combo,signal);
     await Promise.all(hit.map(({element})=>settle(element,cell,signal)));
@@ -206,9 +204,8 @@ export async function playMotion(board,motion,signal,turns=0,{id,startAt,now=Dat
   }
  }finally{mover.remove();victims.forEach(v=>v.element.remove());}
 }
-export function turnEffect(card){if(reduced()||!card.animate)return;card.animate([{boxShadow:'0 0 0 0 #e5bc5e80'},{boxShadow:'0 0 0 7px #e5bc5e20'},{boxShadow:'0 0 0 0 #e5bc5e00'}],{duration:500});}
+export function turnEffect(card){if(!card.animate)return;card.animate([{boxShadow:'0 0 0 0 #e5bc5e80'},{boxShadow:'0 0 0 7px #e5bc5e20'},{boxShadow:'0 0 0 0 #e5bc5e00'}],{duration:500});}
 export function winEffect(board){
- if(reduced())return;
  const wrap=document.createElement('div');wrap.className='motion-confetti';wrap.setAttribute('aria-hidden','true');
  for(let i=0;i<24;i++){const p=document.createElement('i');p.style.left=(10+(i*37)%80)+'%';p.style.background=COLORS[i%4].hex;p.style.setProperty('--dx',((i*31)%180-90)+'px');p.style.animationDelay=(i%6*50)+'ms';wrap.append(p);}
  board.append(wrap);setTimeout(()=>wrap.remove(),1800);

@@ -27,17 +27,13 @@ try {
   assert.ok(await page.locator('#powerArea').isVisible());
   assert.ok(await page.locator('#playersPanel').isVisible());
   assert.ok(await page.locator('#playersButton').isHidden());
-  // A browser reporting reduced motion used to silently suppress both
-  // the Web Animations turn cue and the requestAnimationFrame dice toss.
-  const motion=page.locator('#motionButton');
-  assert.equal(await motion.getAttribute('aria-pressed'),'true');
+  // A prior opt-out and the OS preference must not suppress gameplay effects.
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.locator('#motionButton[aria-pressed="false"]').waitFor();
-  const glow=()=>page.locator('.yard.on-turn').evaluate(el=>getComputedStyle(el,'::before').animationName);
-  assert.equal(await glow(),'none');
-  await motion.click();
+  await page.evaluate(()=>localStorage.setItem('horse-motion','off'));
   await page.reload({waitUntil:'networkidle'});
-  assert.equal(await motion.getAttribute('aria-pressed'),'true');
+  const switches='#motionButton,#phoneMotionButton,.motion-toggle';
+  assert.equal(await page.locator(switches).count(),0);
+  const glow=()=>page.locator('.yard.on-turn').evaluate(el=>getComputedStyle(el,'::before').animationName);
   assert.equal(await glow(),'brass-glow');
   assert.ok(await page.evaluate(async()=>{
     const {turnEffect}=await import('/src/animation.js');
@@ -49,7 +45,7 @@ try {
   await page.waitForFunction(()=>document.querySelector('#dice .die-stage')?.style.transform.length>0,null,{timeout:4000});
   await page.close();
 
-  const phone = await browser.newPage({ isMobile:true, hasTouch:true, viewport:{width:390,height:720} });
+  const phone = await browser.newPage({ isMobile:true, hasTouch:true, reducedMotion:'reduce', viewport:{width:390,height:720} });
   phone.on('pageerror', error => errors.push(error.message));
   await phone.goto('http://127.0.0.1:5173/');
   await phone.locator('#rollTray:enabled').waitFor({ state:'visible' });
@@ -84,9 +80,8 @@ try {
     assert.ok(Math.abs(board.width-board.height)<1);
     if(height>=640&&width<480)assert.ok(Math.abs(board.width-(width-28))<1);
   }
-  assert.ok(await phone.locator('#motionButton').isHidden());
   await phone.locator('#rulesButton').tap();
-  assert.ok(await phone.locator('#phoneMotionButton').isVisible());
+  assert.equal(await phone.locator(switches).count(),0);
   await phone.locator('#closeRules').tap();
   await phone.locator('#playersButton').tap();
   assert.equal(await phone.locator('#playersDialog .player-card').count(),4);
@@ -107,6 +102,7 @@ try {
   assert.ok(await phone.locator('#rollTray').isEnabled());
   await phone.locator('#rollTray').tap();
   await phone.locator('#dice [aria-label="Đang tung"]').first().waitFor({state:'visible',timeout:3000});
+  await phone.waitForFunction(()=>document.querySelector('#dice .die-stage')?.style.transform.length>0,null,{timeout:4000});
   await phone.close();
   console.log('Phone layouts, player dialog and direct roll passed.');
 

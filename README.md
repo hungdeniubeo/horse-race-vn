@@ -11,9 +11,7 @@
 - **Vào lại ván đang chơi** — Trên cùng tab, chọn **Chơi online** rồi **Vào lại phòng**. Bạn cũng có thể mở lại link phòng trên trình duyệt còn lưu phiên chơi. Khi bạn quay lại tab hoặc có mạng trở lại, game lấy trạng thái mới nhất từ máy chủ và bỏ qua các hiệu ứng đã lỡ.
 - **Thử hiệu ứng** — Mở **Xem luật chơi** rồi chọn **Thử ra quân, đá ngựa và lên chuồng**. Bàn thử chạy riêng, không làm thay đổi ván đang chơi.
 
-### Hiệu ứng chuyển động
-
-Trên máy tính, bật **Hiệu ứng** cạnh nút loa để xem xúc xắc lăn, ngựa di chuyển và viền sáng khi đổi lượt. Trên điện thoại, mở **Xem luật chơi** để tìm cùng công tắc. Lần đầu, game dùng cài đặt giảm chuyển động của hệ thống. Sau khi bạn chọn, trình duyệt lưu lựa chọn cho các lần chơi sau. Cài đặt này chỉ thay đổi cách hiển thị trên máy bạn.
+Hiệu ứng đổi lượt, lăn xúc xắc và di chuyển ngựa luôn bật trên cả máy tính và điện thoại.
 
 ### Khi đến lượt bạn
 
