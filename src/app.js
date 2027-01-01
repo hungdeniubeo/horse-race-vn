@@ -5,6 +5,7 @@ import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
 import {PACE,revealDelay,captureStartAt,pollDelay} from './timing.js';
 import {isCapture,presentationPlan} from './presentation.js';
+import {RoomFeed} from './live.js';
 import {OnlineClient,roomUpdate} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
 import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
@@ -267,10 +268,10 @@ function render(){
  const moving=busy&&currentJob?.type==='move';
  const resolving=currentJob?.type==='roll'&&currentJob.revealed;
  const rollMessage=resolving?(currentJob.outcome==='reroll'?'Không có nước đi · tự động tung tiếp…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.outcome==='auto'?'Ngựa vừa ra sẽ tự đi theo kết quả.':''):'';
- $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
+ $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):$('dice').classList.contains('awaiting')?'Xúc xắc đang lăn…':pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
  const action=$('action');
  action.hidden=moving;
- action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
+ action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):$('dice').classList.contains('awaiting')?'Đang tung…':state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
  action.disabled=busy||refreshNeeded||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
  if(charging)chargeStyle(true);
  if(!over&&!busy&&viewer?.rank&&room?.status!=='lobby')action.textContent='Bạn đã về hạng '+viewer.rank;
@@ -557,16 +558,31 @@ function accept(next,refresh=false){
  }
  enqueue(jobs);
 }
+// Push, POST replies and fallback GETs all pass through roomUpdate. It
+// rejects delayed versions and deduplicates the actor's own roll by event id.
+const feed=new RoomFeed(next=>{
+ if(!room||refreshNeeded||document.hidden||next.version<=room.version)return;
+ if(next.eventId!==room.eventId)$('dice').classList.remove('awaiting');
+ cancelPoll();
+ accept(next);
+ schedulePoll();
+},connected=>{
+ if(!refreshNeeded)schedulePoll(connected?undefined:0);
+});
 function cancelPoll(){
  clearTimeout(pollTimer);
  activePoll?.abort();activePoll=null;
 }
 function schedulePoll(delay){
  clearTimeout(pollTimer);
- if(room&&!activePoll&&!pending&&!document.hidden)
-  pollTimer=setTimeout(poll,delay??pollDelay(room.status,myTurn(),false));
+ if(!room||activePoll||pending||document.hidden)return;
+ if(!refreshNeeded)feed.start(client,()=>room);
+ // Keep an occasional consistency check for missed publications.
+ const interval=feed.connected&&!refreshNeeded?4000:pollDelay(room.status,myTurn(),false);
+ pollTimer=setTimeout(poll,delay??interval);
 }
 function resync(){
+ feed.stop();
  finishCharge(false);
  if(!room){
   if(restoreTimer&&!pending&&!document.hidden){clearTimeout(restoreTimer);restore();}
@@ -593,10 +609,14 @@ async function poll(){
   if(full&&(next?.me!==room.me||next.code!==room.code||next.version<room.version))throw new Error('Đang đồng bộ lại bàn cờ…');
   refreshNeeded=false;
   if(full)error();
+  // A newer version found only by GET indicates a buffering proxy or a
+  // missed publication. Reopen the stream while fast polling takes over.
+  if(next&&next.version>room.version&&feed.connected)feed.stop();
   accept(next,full);
  }catch(e){
   if(activePoll!==controller)return;
   if(e.status===401||e.status===404){resetOnline(true);showFront();error(e.message);return;}
+  if(feed.connected&&!full)return;
   refreshNeeded=true;finishCharge(false);
   playError='Đang kết nối lại với phòng…';
   if($('onlineDialog').open){drawLobby();error(playError);}
@@ -606,25 +626,32 @@ async function poll(){
   if(activePoll===controller){
    activePoll=null;
    // Count the request time toward the interval instead of adding it again.
-   schedulePoll(retry??Math.max(80,pollDelay(room.status,myTurn(),false)-(performance.now()-started)));
+   schedulePoll(retry??(feed.connected?undefined:Math.max(80,pollDelay(room.status,myTurn(),false)-(performance.now()-started))));
   }
  }
 }
 document.addEventListener('visibilitychange',resync);
 window.addEventListener('online',resync);
+window.addEventListener('pagehide',()=>{feed.stop();cancelPoll();});
 window.addEventListener('pageshow',event=>{if(event.persisted)resync();});
 async function send(action,body={}){
  if(!room||pending||refreshNeeded)return;
  cancelPoll();
- const current=epoch;pending=true;playError='';error();render();
+ const current=epoch;pending=true;playError='';
+ // Dispatch before rebuilding the board, especially on slower phones.
+ const request=client.request(action,{...body,version:room.version,eventId:room.eventId});
+ $('dice').classList.toggle('awaiting',action==='roll');
+ error();render();
  if($('onlineDialog').open)drawLobby();
  try{
-  const next=await client.request(action,{...body,version:room.version,eventId:room.eventId});
+  const next=await request;
   if(current!==epoch)return;
+  $('dice').classList.remove('awaiting');
   if(action==='leave'){resetOnline(true);return;}
   accept(next,refreshNeeded);
  }catch(e){
   if(current!==epoch)return;
+  $('dice').classList.remove('awaiting');
   // The server may have committed a move before the response was lost.
   // Read back its state; never resend a roll or a move automatically.
   if(['roll','move','pass','start','rematch'].includes(action)||!e.status||e.status>=500)refreshNeeded=true;
@@ -639,6 +666,7 @@ async function send(action,body={}){
  }
 }
 function resetOnline(forget){
+ feed.stop();$('dice').classList.remove('awaiting');
  if(!forget&&room?.game)recentRoom=room.code;
  else if(recentRoom===room?.code)recentRoom=null;
  epoch++;cancelPoll();clearTimeout(restoreTimer);restoreTimer=null;refreshNeeded=false;stopAnimations();pending=false;finishCharge(false);

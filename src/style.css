@@ -589,6 +589,14 @@ button.move-target { pointer-events:auto; cursor:pointer; }
  radial-gradient(ellipse at 50% 47%,#388c66,#1d6c4c 65%,#14533c);
  box-shadow:0 0 0 3px #3d1e12,0 3px 1px #a96f3c,inset 0 6px 18px #0a271fa6,inset 0 -2px 6px #e6d69f26;
 }
+@media (prefers-reduced-motion: no-preference) {
+ .dice.awaiting .die-stage { animation:dice-await .26s linear infinite; }
+ .dice.awaiting .die-stage:nth-child(2) { animation-delay:-.13s; }
+ @keyframes dice-await {
+  25% { transform:translateY(-9px) rotate(-14deg); }
+  75% { transform:translateY(-3px) rotate(14deg); }
+ }
+}
 .die-stage { width:var(--die); height:var(--die); position:relative; flex:none; }
 .die-stage::before { content:''; position:absolute; inset:50% -6% -16%; border-radius:50%; background:#0e211ad4; filter:blur(7px); }
 .die-face {

@@ -51,7 +51,7 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
     }
     const roomCode=codeOf(code||body.code);
     for(let tries=0;tries<6;tries++){
-      const room=await load(roomCode),expected=room.version;
+      const room=await load(roomCode),expected=room.version,previousId=room.eventId;
       let p=playerOf(room,token),issuedToken;
       if(action==='join'){
         ensureLobby(room);
@@ -109,7 +109,10 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
         }else fail(400,'Thao tác không hợp lệ.');
       }
       room.version=expected+1;
-      if(await store.update(room,expected))return {room:publicRoom(room,issuedToken||token,false,after),...(issuedToken?{token:issuedToken}:{})};
+      // Only the sanitized, newly committed events go to subscribers.
+      // Never publish the stored room (it contains every seat token).
+      const view=publicRoom(room,room.players[0]?.token,false,previousId);
+      if(await store.update(room,expected,{...view,me:null}))return {room:publicRoom(room,issuedToken||token,false,after),...(issuedToken?{token:issuedToken}:{})};
     }
     fail(409,'Phòng đang thay đổi, vui lòng thử lại.');
   };
