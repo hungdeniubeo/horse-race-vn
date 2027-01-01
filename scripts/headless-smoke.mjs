@@ -25,6 +25,7 @@ try {
   assert.match(await favicon.text(), /data:image\/webp;base64,/, 'Favicon should contain the supplied horse image');
 
   assert.ok(await page.locator('#powerArea').isVisible());
+  assert.match(await page.locator('#hint').textContent(),/Giữ nút/);
   assert.ok(await page.locator('#playersPanel').isVisible());
   assert.ok(await page.locator('#playersButton').isHidden());
   // A prior opt-out and the OS preference must not suppress gameplay effects.
@@ -54,7 +55,7 @@ try {
     await phone.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const clipped = await phone.evaluate(()=>{
       const ids=['sound','playersButton','onlineButton','new','board','round','rulesButton',
-        'turnLabel','turnName','dice','powerArea','powerBar','powerPercent','hint','rollTray','turnCard'];
+        'turnLabel','turnName','dice','powerArea','powerBar','powerPercent','rollTray','turnCard'];
       return ids.filter(id=>{
         const r=document.getElementById(id).getBoundingClientRect();
         return r.width<1||r.height<1||r.top<0||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1;
@@ -63,8 +64,9 @@ try {
     assert.deepEqual(clipped,[], 'Controls outside '+width+'×'+height+': '+clipped.join(', '));
     assert.ok(await phone.locator('#powerArea').isVisible());
     const bar=await phone.locator('#powerBar').boundingBox();
-    const hint=await phone.locator('#hint').boundingBox();
-    assert.ok(bar.width>40&&bar.y+bar.height<=hint.y,'The meter fits above the hint');
+    assert.ok(bar.width>40);
+    assert.ok(await phone.locator('#hint').isHidden());
+    assert.equal(await phone.locator('#hint').textContent(),'');
     assert.ok(await phone.locator('#playersPanel').isHidden());
     assert.ok(await phone.locator('.legend').isVisible());
     assert.ok(await phone.locator('#action').isHidden());
@@ -78,6 +80,10 @@ try {
     assert.ok(trayHits,'Both dice and the empty tray accept touch at '+width+'×'+height);
     const board=await phone.locator('#board').boundingBox();
     assert.ok(Math.abs(board.width-board.height)<1);
+    if(height>=width){
+      const header=await phone.locator('.top').boundingBox();
+      assert.ok(Math.abs(board.y-header.y-header.height-8)<1,'8px between the header and board');
+    }
     if(height>=640&&width<480)assert.ok(Math.abs(board.width-(width-28))<1);
   }
   await phone.locator('#rulesButton').tap();
@@ -103,6 +109,7 @@ try {
   await phone.locator('#rollTray').tap();
   await phone.locator('#dice [aria-label="Đang tung"]').first().waitFor({state:'visible',timeout:3000});
   await phone.waitForFunction(()=>document.querySelector('#dice .die-stage')?.style.transform.length>0,null,{timeout:4000});
+  assert.ok(await phone.locator('#hint').isVisible(),'Roll status is still visible');
   await phone.close();
   console.log('Phone layouts, player dialog and direct roll passed.');
 

@@ -952,7 +952,8 @@ input::placeholder { color: #a18a70; }
 .phone .turn-controls:has(#mercyStatus:not([hidden])) { grid-template-rows:auto auto; align-content:center; }
 .phone .turn-controls:has(#action[hidden]) { grid-template-columns:minmax(0,1fr); column-gap:0; }
 .phone .turn-controls:has(#action[hidden]) #mercyStatus { text-align:center; }
-/* The meter fits above the hint and insurance without moving the tray. */
+/* Keep live status messages, but don't reserve a row for an empty roll hint. */
+.phone #hint:empty { display:none; }
 .phone #powerArea {
  grid-column:1; grid-row:1; align-self:center; min-width:0; padding:0; gap:6px;
 }
@@ -997,6 +998,13 @@ input::placeholder { color: #a18a70; }
 .phone #closePlayers { display:grid; width:40px; height:40px; }
 .phone #players .player-card { padding-block:6px; }
 .phone #players .player-heading strong { min-width:0; overflow-wrap:anywhere; }
+
+/* Move the board down without resizing it or the tray as turns change. */
+@media (orientation:portrait) {
+ .phone main { padding-top:8px; padding-bottom:7px; --card-frame:110px; }
+ .phone .turn-controls,.phone .move-choices { height:36px; }
+ .phone .turn-controls:has(#mercyStatus:not([hidden])) #hint { font-size:11px; line-height:12px; }
+}
 
 /* Landscape phones use the same tray next to the board. */
 @media (orientation:landscape) {
