@@ -1402,27 +1402,28 @@ html.online:not(.phone) :is(#chatButton,#chatClose),
 .phone #chatDock.lobby-chat .messages { height:120px; }
 
 #resultDialog {
+ --wine:#922837; --wine-edge:#701d2b; --champagne:#ffebd7;
  width:min(560px,calc(100vw - 20px)); max-width:none; max-height:94dvh;
  overflow:auto; overscroll-behavior:contain; padding:0; color:#182843;
  background:linear-gradient(#fffbef,#fff9ec); border:2px solid #d2a14e; border-radius:23px;
- box-shadow:0 26px 70px #0a13286b;
+ box-shadow:0 26px 70px #42152163;
 }
-#resultDialog::backdrop { background:#060f27a6; }
+#resultDialog::backdrop { background:#35151da1; }
 .victory {
- position:relative; isolation:isolate; text-align:center; color:#ffe2a2;
- background:radial-gradient(ellipse at top,#304c7a,#162948 60%,#0b162f);
+ position:relative; isolation:isolate; text-align:center; color:#ffe4a8;
+ background:radial-gradient(ellipse at 50% 24%,#b94846,var(--wine) 55%,var(--wine-edge));
  padding:12px 45px 16px; border-bottom:3px double #edc577;
 }
 .victory::before {
  content:""; position:absolute; inset:0; z-index:-1;
- background:repeating-conic-gradient(from 6deg at 50% 30%,#a6caff19 0 9deg,transparent 9deg 18deg);
+ background:repeating-conic-gradient(from 6deg at 50% 30%,#ffdda61a 0 9deg,transparent 9deg 18deg);
  mask-image:linear-gradient(black,transparent);
 }
 #resultClose { position:absolute; top:10px; right:10px; width:34px; height:34px; color:#fff6dc; background:#ffffff17; border:1px solid #ffe09f65; border-radius:50%; }
-.trophy { width:74px; filter:drop-shadow(0 4px 5px #050c2280); margin:auto; }
+.trophy { width:74px; filter:drop-shadow(0 4px 5px #4e101e80); margin:auto; }
 .victory-kicker { font-size:11px; letter-spacing:2px; text-transform:uppercase; font-weight:850; margin:3px 0; }
 #champion { color:#fffaf0; font-size:clamp(20px,5vw,28px); line-height:1.18; overflow-wrap:anywhere; margin:0 0 5px; }
-#resultRound { font-size:12px; color:#e4e9f6; }
+#resultRound { font-size:12px; color:var(--champagne); }
 .scores { padding:14px; }
 #resultTable { display:grid; gap:8px; font-variant-numeric:tabular-nums; }
 .score-row {
@@ -1432,10 +1433,11 @@ html.online:not(.phone) :is(#chatButton,#chatClose),
  border-radius:14px; border:1px solid #e4daca; background:#fffefb;
 }
 .score-row[data-rank="1"] {
- --number:#ffe292; --rim:#d89a30; --mark:#643406; --secondary:#e2e9f5;
- background:linear-gradient(112deg,#213f68,#0d1b36); border-color:#ddaa48;
- color:#ffedbd; box-shadow:inset 0 0 0 2px #162745, inset 0 0 0 3px #eec37244,0 3px 7px #543b0d15;
+ --number:#ffe292; --rim:#d89a30; --mark:#643406; --secondary:var(--champagne);
+ background:linear-gradient(112deg,#a4353b,var(--wine) 48%,var(--wine-edge)); border-color:#ddaa48;
+ color:#ffedbd; box-shadow:inset 0 0 0 2px var(--wine-edge), inset 0 0 0 3px #eec37266,0 3px 7px #543b0d15;
 }
+.score-row[data-rank="1"] .horse-art { filter:drop-shadow(0 0 1px #ffedbd) drop-shadow(0 0 2px #ffdb9a99); }
 .score-row[data-rank="2"] {
  --number:#d7e7ff; --rim:#91a6c2; --mark:#1f395b;
  background:linear-gradient(110deg,#dfebfc,#f5f9ff); border-color:#abc1de;
