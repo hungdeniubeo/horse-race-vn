@@ -28,7 +28,7 @@ test('the entry preview includes the approach without an illegal short stop',()=
  assert.equal(full.path.length,6);
  assert.deepEqual(previewRoute(groups,0,2),full);
  assert.equal(previewRoute(groups,0,before.rules.gateProgress),null);
- assert.deepEqual(routeDots(full,groups,1).map(d=>d.zone),['track','track','home']);
+ assert.deepEqual(routeDots(full,groups,1).map(d=>d.zone),['track','track','track','home']);
 });
 test('one shared launch marker retains all four possible origins without guessing',()=>{
  const {before}=milestoneExample(false,true),groups=previewGroups(before,legalMoves(before));

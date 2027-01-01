@@ -4,6 +4,15 @@ const TTL=24*60*60;
 const key=code=>'horse-race-vn:room:'+code;
 export class MemoryStore {
   constructor(){this.rooms=new Map();this.listeners=new Map();}
+  messages=new Map();
+  async chat(code,channelId,entry){
+    const items=this.messages.get(code);
+    const history=items?.id===channelId?items.history:[];
+    if(!entry)return history;
+    this.messages.set(code,{id:channelId,history:[...history,entry].slice(-100)});
+    for(const push of this.listeners.get(code)||[])push({kind:'message',code,entry});
+    return [entry];
+  }
   async listen(code,signal,ready,push){
     const group=this.listeners.get(code)||new Set();
     this.listeners.set(code,group);group.add(push);
@@ -88,6 +97,25 @@ export class RedisStore {
     this.#remember(room,data);
     if(result===2)await this.command('PUBLISH',topic,payload).catch(()=>{});
     return true;
+  }
+  // A separate, bounded list keeps chat out of room CAS and game snapshots.
+  async chat(code,channelId,entry){
+    const list='horse-chat:'+code+':'+channelId;
+    if(!entry){
+      const rows=await this.command('LRANGE',list,0,99);
+      return rows.reverse().map(text=>JSON.parse(text));
+    }
+    const frame=Buffer.from(JSON.stringify({kind:'message',code,entry})).toString('base64url');
+    const script=`redis.call('LPUSH',KEYS[1],ARGV[1])
+      redis.call('LTRIM',KEYS[1],0,99)
+      redis.call('EXPIRE',KEYS[1],ARGV[2])
+      local result=redis.pcall('PUBLISH',ARGV[3],ARGV[4])
+      if type(result)=='table' and result.err then return 2 end
+      return 1`;
+    const topic=channel(code);
+    const sent=await this.command('EVAL',script,1,list,JSON.stringify(entry),TTL,topic,frame);
+    if(Number(sent)===2)await this.command('PUBLISH',topic,frame).catch(()=>{});
+    return [entry];
   }
   async listen(code,signal,ready,push){
     const topic=channel(code);

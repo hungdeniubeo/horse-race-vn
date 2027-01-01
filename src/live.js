@@ -3,7 +3,8 @@ import {dataLines} from './stream.js';
 // fetch streams let us send the same Authorization header as the room API.
 // No seat token in the URL, no dependency on persistent socket affinity.
 export class RoomFeed {
- constructor(onRoom,onStatus){
+ constructor(onRoom,onStatus,onMessage){
+  this.onMessage=onMessage;
   this.onRoom=onRoom;
   this.onStatus=onStatus;
   this.connected=false;
@@ -44,6 +45,9 @@ export class RoomFeed {
     const next=JSON.parse(line);
     deadline(18000);
     if(!next)continue; // heartbeat
+    if(next.kind==='message'&&next.code===seat.code){
+     this.onMessage?.(next.entry);continue;
+    }
     if(next.me!==seat.me||next.code!==seat.code||!Number.isInteger(next.version))break;
     if(!this.connected){
      this.connected=true;this.failures=0;this.onStatus(true);

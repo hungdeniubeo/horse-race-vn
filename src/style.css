@@ -1063,3 +1063,176 @@ input::placeholder { color: #a18a70; }
 @keyframes rank-life{0%,88%{opacity:1}100%{opacity:0}}
 @media(max-width:600px){.rank-card{width:min(85vw,340px);padding:18px 14px;border-radius:22px}.rank-kicker,.rank-footer{font-size:10px}.rank-celebration{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}}
 @media(prefers-reduced-motion:reduce){.rank-rays,.rank-medal,.rank-card{animation:none}.rank-particle{display:none}}
+/* Online room — gilt rim, saddle-brown header and felt status badge. */
+#onlineDialog {
+ --rim:#cc9352; --edge:#e5ceab;
+ width:min(462px,calc(100% - 24px)); max-height:calc(100dvh - 24px);
+ padding:0; border-radius:24px; border:2px solid #8c542c;
+ background:linear-gradient(150deg,#fffdf6,#fff6e3);
+ box-shadow:inset 0 0 0 3px #f4d399,inset 0 0 0 4px #bd894c,0 18px 60px #25150c66;
+ overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#b89068 transparent;
+}
+#onlineDialog::backdrop { background:#28190eb0; backdrop-filter:blur(5px); }
+#onlineDialog .dialog-head {
+ position:sticky; top:0; z-index:3; padding:19px 20px; gap:13px;
+ color:#fff5dd; background:radial-gradient(ellipse at 12% 5%,#995732,#61331e 80%);
+ border-radius:20px 20px 0 0; border-bottom:2px solid #e4b262;
+ box-shadow:inset 0 2px 0 #ffe0a8,inset 0 0 0 4px #c08a4c,0 3px 10px #5d351321;
+}
+#onlineDialog .dialog-head>div { flex:1; min-width:0; }
+#onlineDialog .dialog-head .eyebrow { color:#f6d392; font-size:10px; line-height:1.4; }
+#onlineDialog h2 { margin:3px 0 0; font-size:23px; line-height:1.2; }
+#roomCrest { border:1px solid #f8d592; background:#55251080; border-radius:50%; box-shadow:inset 0 0 0 3px #9d6736,0 3px 4px #37180170; }
+#roomCrest .horse-art { width:72%; height:72%; }
+#onlineClose { background:#41211466; border:1px solid #f8d89e80; color:#ffebc2; border-radius:12px; width:40px; height:40px; }
+#onlineClose:hover { background:#412114; }
+#onlineFront,#lobby { gap:14px; padding:19px 22px 22px; }
+#onlineDialog label,.field-title { font-size:13px; font-weight:750; color:#58341e; gap:7px; }
+#onlineDialog input:not([type=checkbox]),#onlineDialog select {
+ width:100%; min-height:44px; background:#fffefa; border:1px solid #cfaf80;
+ box-shadow:inset 0 2px 4px #4b30140c,0 1px 0 white; font-size:16px; padding:9px 12px; border-radius:11px;
+}
+#onlineDialog input:focus-visible { outline:2px solid #dd9f34; outline-offset:1px; }
+#onlineDialog .primary,#onlineDialog .outline { font-size:14px; min-height:44px; padding:10px 14px; border-radius:12px; }
+#onlineDialog .primary { background:linear-gradient(#ffe29b,#edb348); border:1px solid #b97c2b; box-shadow:inset 0 1px 0 #fff5d6,0 3px #99581f; }
+#onlineDialog .primary:active { transform:translateY(2px); box-shadow:none; }
+#onlineDialog .primary:disabled { filter:saturate(.35); opacity:.66; box-shadow:none; }
+#onlineDialog .outline { border-color:#ccaa76; background:#fffdf5; }
+#onlineDialog .outline:hover { background:#ffefca; }
+#onlineDialog .outline:disabled { opacity:.55; }
+.room-entry,.room-code,#lobbyPlayers,#viewerList {
+ padding:12px 14px; border:1px solid var(--edge); border-radius:15px;
+ background:linear-gradient(115deg,#fff3d3,#fffaee); box-shadow:inset 0 0 0 2px #fff9;
+}
+.room-entry .join-row { align-items:center; gap:10px; margin-top:4px; }
+#onlineDialog #joinCode { min-height:36px; font-size:20px; font-weight:850; color:#633717; letter-spacing:.13em; padding:4px 8px; }
+#joinCode::placeholder { letter-spacing:.05em; font-weight:600; font-size:14px; }
+#frontStatus,.lobby-player small,.viewer-tags span {
+ font-size:12px; font-weight:700; line-height:1.4; padding:4px 9px;
+ border-radius:20px; color:#734519; background:#f7e6c9; white-space:nowrap;
+}
+.room-entry:is([data-state=live],[data-state=open]) #frontStatus { color:#185f47; background:#d7f2de; }
+.room-entry[data-state=live] #frontStatus::before { content:''; display:inline-block; width:7px; height:7px; border-radius:50%; background:#218459; margin:0 6px 1px 0; }
+.roster-summary,.field-title { display:flex; align-items:center; justify-content:space-between; }
+.field-title { margin-bottom:7px; }
+#freeColors,.roster-summary { color:#795537; font-size:12px; font-weight:550; }
+#frontRoster { margin-top:11px; border-top:1px dashed #dbbe8b; padding-top:8px; }
+.roster-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 10px; margin-top:7px; }
+.roster-chip { display:flex; align-items:center; gap:7px; font-size:13px; font-weight:700; min-width:0; }
+.roster-chip i { flex:none; width:10px; height:10px; border-radius:50%; background:var(--team); box-shadow:inset 0 0 0 1px #61341425; }
+.roster-chip span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+#onlineDialog .color-option { position:relative; border:1px solid #dac3a0; border-radius:14px; font-size:11px; padding:9px 1px 8px; gap:5px; }
+#onlineDialog .color-option.selected { border:1px solid var(--team); box-shadow:inset 0 0 0 1px var(--team),0 2px 4px #6038101a; }
+#onlineDialog .color-option.selected::after {
+ content:'✓'; position:absolute; top:4px; right:4px; background:color-mix(in srgb,var(--team) 76%,#442309);
+ color:white; border-radius:50%; width:16px; height:16px; line-height:16px;
+}
+#onlineDialog .color-option:disabled { opacity:.48; background:#f0e7d6; }
+#onlineDialog .color-option:disabled::after { content:'×'; position:absolute; top:3px; right:6px; font-size:14px; }
+#onlineDialog .color-option>span:first-child { width:39px; height:39px; }
+#onlineDialog .join-other { font-size:12px; }
+.room-note { font-size:13px; line-height:1.5; margin:0; color:#745137; }
+.room-entry[data-state=live] ~ .room-note { color:#21644d; background:#ecf6e8; border:1px solid #c6dfbb; border-radius:11px; padding:10px 12px; }
+.entry-actions { display:flex; gap:9px; }
+.entry-actions button { flex:1 1 auto; white-space:nowrap; }
+#onlineDialog .entry-actions .primary { width:auto; flex-grow:2; }
+#onlineDialog .room-code { margin:0; }
+.room-code strong { color:#663813; }
+#lobbyPlayers { padding:3px 12px; background:#fffdf7; }
+#lobbyPlayers .lobby-player:last-child { border:0; }
+#lobbyPlayers .avatar { background:var(--soft); border:1px solid var(--team); }
+.lobby-player small { background:var(--soft); color:#58361c; font-size:11px; }
+.seat-release { border:1px solid #dfc7a2; background:#fff7e6; font-size:11px; font-weight:700; color:#684323; border-radius:9px; padding:8px 6px; }
+#viewerList { font-size:13px; }
+.viewer-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
+.viewer-tags span { max-width:100%; overflow-wrap:anywhere; white-space:normal; background:#fffdf8; border:1px solid #eddaba; }
+.viewer-tags .queued { color:#195438; background:#ddf2de; border-color:#b8d7b9; }
+#viewerTools { display:grid; gap:10px; }
+#onlineDialog #leaveRoom { min-height:36px; font-size:13px; color:#a4442d; }
+#onlineError:not(:empty) { position:sticky; bottom:0; background:#ffede3; color:#8d2e1c; padding:12px 20px; margin:0 4px 4px; font-size:13px; border-radius:0 0 18px 18px; }
+@media (max-width:480px),(max-height:660px) {
+ #onlineDialog { max-height:calc(100dvh - 16px); width:min(435px,calc(100% - 16px)); border-radius:20px; }
+ #onlineDialog .dialog-head { padding:13px 15px; gap:9px; border-radius:17px 17px 0 0; }
+ #onlineDialog h2 { font-size:19px; }
+ #onlineDialog .dialog-head .eyebrow { font-size:9px; }
+ #roomCrest { flex-basis:37px; height:37px; }
+ #onlineFront,#lobby { padding:13px 15px 16px; gap:10px; }
+ .room-entry,#onlineDialog .room-code { padding:10px; }
+ #onlineDialog .color-picker { gap:5px; }
+ #onlineDialog .color-option { font-size:10px; }
+ #onlineDialog .color-option>span:first-child { width:32px; height:32px; }
+ #onlineDialog .primary,#onlineDialog .outline { padding-inline:9px; }
+ #frontStatus,.roster-summary,.lobby-player small,#onlineDialog .join-other { font-size:11px; }
+ #onlineDialog .room-note { font-size:12px; }
+ #lobbyPlayers .lobby-player { gap:5px; }
+ #lobbyPlayers { padding-inline:7px; }
+}
+.turn-card { position:relative; }
+.turn-card:has(#audienceBar:not([hidden])) .turn-title { padding-inline:46px; }
+#audienceBar { position:absolute; inset:9px 9px auto; z-index:3; display:flex; justify-content:space-between; pointer-events:none; }
+#audienceBar button { display:inline-flex; align-items:center; justify-content:center; gap:4px; font-size:12px; font-weight:800; color:#ffe9b0; min-height:38px; min-width:38px; padding:4px 6px; border:1px solid #ffda8b66; background:#49200e7a; border-radius:14px; pointer-events:auto; }
+#audienceBar svg { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+#audienceBar button:hover { background:#401e12; }
+#emojiPicker { position:absolute; right:0; top:calc(100% + 4px); display:flex; gap:2px; padding:5px; border-radius:18px; background:#fffaec; box-shadow:0 5px 18px #34190955; border:2px solid #e4ae63; pointer-events:auto; }
+#emojiPicker button { background:none; font-size:23px; padding:2px; min-height:40px; min-width:clamp(33px,9vw,42px); }
+#emojiPicker button:is(:hover,:focus-visible) { background:#f9e3b7; }
+.phone #audienceBar { inset:6px 8px auto; }
+.phone #emojiPicker { max-width:100%; flex-wrap:wrap; }
+.room-notices { position:fixed; z-index:100; top:calc(env(safe-area-inset-top) + 65px); left:50%; transform:translateX(-50%); display:grid; justify-items:center; gap:5px; pointer-events:none; width:min(92vw,420px); }
+.room-notices>div { display:flex; align-items:center; gap:9px; padding:9px 15px; max-width:100%; border-radius:18px; background:#48230eef; color:#fff6da; border:1px solid #f5ca7d; box-shadow:0 3px 10px #3a1b1a33; font-size:13px; animation:notice-float 2.2s ease-out both; }
+.room-notices b { overflow-wrap:anywhere; }
+.room-notices span { font-size:26px; line-height:1.2; animation:cheer .46s ease-out; }
+@keyframes notice-float { 0% { opacity:0; transform:translateY(9px); } 10%,85% { opacity:1; transform:none; } 100% { opacity:0; transform:translateY(-14px); } }
+@keyframes cheer { 0% { transform:scale(.3) rotate(-16deg); } 65% { transform:scale(1.3) rotate(7deg); } 100% { transform:none; } }
+/* The header remains a single row. Mobile keeps the chat sheet off the board until opened. */
+#audienceCount,#chatButton { display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:6px 9px; position:relative; font-size:13px; }
+:is(#chatButton,#audienceCount,#chatSend) svg { display:block; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+#unread { position:absolute; top:-4px; right:-5px; min-width:17px; font-size:10px; line-height:17px; background:#bc4036; color:white; border-radius:20px; padding-inline:4px; }
+#audienceBar { justify-content:flex-end; }
+#chatDock { border:1px solid #c5a175; border-radius:16px; overflow:hidden; color:#512e18; background:#fffaf0; box-shadow:inset 0 0 0 2px #fff9,0 3px 9px #6e40220d; }
+.chat-tabs { display:flex; align-items:center; gap:4px; padding:6px 9px 0; background:#f9edd6; border-bottom:1px solid #efdbba; }
+.chat-tabs button { padding:7px 9px 9px; font-size:13px; color:#80654a; font-weight:700; border:0; border-bottom:3px solid transparent; background:none; }
+.chat-tabs button[aria-pressed=true] { color:#572e1a; border-bottom-color:#b98030; }
+#chatClose { margin-left:auto; padding:2px 7px; font-size:20px; }
+.messages { height:clamp(115px,17dvh,200px); overflow:auto; overscroll-behavior:contain; padding:8px 13px; font-size:14px; line-height:1.45; scrollbar-width:thin; scrollbar-color:#d5b993 transparent; }
+.messages:empty::before { content:"Gửi lời chào đến cả phòng nhé!"; font-size:13px; color:#826445; }
+.messages>div { padding:3px 0; overflow-wrap:anywhere; text-align:left; }
+.messages b { display:inline-block; color:color-mix(in srgb,var(--sender) 62%,#381e15); max-width:52%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom; margin-right:7px; }
+.messages .watcher::before { content:"◉ "; }
+#turnHistory>div { padding:7px 0; border-bottom:1px dashed #eedabd; }
+#chatForm { display:flex; gap:6px; align-items:center; padding:7px; border-top:1px solid #f1e0c5; }
+#chatForm input { flex:1; min-width:0; width:100%; padding:9px 10px; line-height:20px; font-weight:500; font-size:14px; background:white; border:1px solid #e6ceab; }
+#chatSend { display:grid; place-items:center; width:40px; height:40px; flex:none; color:#663611; background:linear-gradient(#ffe8aa,#f6c563); border:1px solid #d39a40; border-radius:10px; }
+#chatSend:active { background:#ecaf46; }
+#chatDock.compact .chat-reader,#chatDock.lobby-chat #chatClose { display:none; }
+#chatDock.lobby-chat .messages { height:104px; }
+#openHistory { margin-top:8px; font-size:12px; color:#8a5630; padding:6px; }
+.room-notices b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+@media(max-width:850px){
+ .online .top .head-actions .outline { padding-inline:6px; }
+ .online .top .brand small { display:none; }
+}
+.phone.online .top .brand>div { display:none; }
+.phone.online .head-actions { flex:1; justify-content:flex-end; }
+.phone.online .head-actions .outline { font-size:12px; }
+.phone.online .head-actions #sound { font-size:16px; }
+.phone.online .head-actions #onlineButton { min-width:0; max-width:none; font-weight:850; letter-spacing:.03em; }
+.phone.online #audienceCount { display:flex; gap:2px; min-width:44px; padding:0; }
+.phone.online #chatButton { display:grid; padding:0; }
+.phone.online #new { max-width:none; white-space:nowrap; }
+.phone #chatDock.quick-chat { display:none; }
+.phone #chatDock.quick-chat.expanded {
+ display:block; position:fixed; z-index:85; top:calc(env(safe-area-inset-top) + 51px); right:8px; width:min(390px,calc(100vw - 16px));
+ box-shadow:0 10px 30px #45251544; font-size:14px; user-select:text; -webkit-user-select:text; touch-action:auto;
+}
+.phone #chatDock .messages { height:clamp(90px,26dvh,245px); touch-action:pan-y; -webkit-user-select:text; }
+.phone #chatDock input { font-size:16px; user-select:text; -webkit-user-select:text; }
+.phone #chatDock.typing.expanded { top:auto; bottom:var(--keyboard); }
+.phone #chatDock.typing .messages { height:clamp(46px,calc(100dvh - var(--keyboard) - 135px),180px); }
+.phone .chat-tabs button { font-size:12px; }
+.phone #chatClose { font-size:22px; }
+@media(max-width:365px){
+ .phone.online .top .brand { display:none; }
+ .phone.online .head-actions { justify-content:space-between; }
+ .phone.online .head-actions .outline { font-size:11px; padding-inline:3px; }
+}

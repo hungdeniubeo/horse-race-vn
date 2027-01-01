@@ -33,8 +33,14 @@ export function makeLiveHandler(store){
     if(request.signal.aborted)return close();
     request.signal.addEventListener('abort',close,{once:true});
     function push(next){
-     if(stop.signal.aborted||next.version<=version)return;
-     if(next.code!==seat.code||!next.players.some(p=>p.id===seat.me)||controller.desiredSize < -4)return close();
+     if(stop.signal.aborted)return;
+     if(next.kind==='message'){
+       if(next.code===seat.code&&version>0&&controller.desiredSize>=0)controller.enqueue(frame(next));
+       return;
+     }
+     if(next.version<=version)return;
+     const member=next.players.some(p=>p.id===seat.me)||next.viewers?.some(v=>v.id===seat.me);
+     if(next.code!==seat.code||!member||controller.desiredSize < -4)return close();
      version=next.version;
      controller.enqueue(frame({...next,serverNow:Date.now(),me:seat.me}));
     }

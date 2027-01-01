@@ -198,7 +198,8 @@ test('four seats see the same double-one chain, with a red default host and expl
 test('the room honors exact stops, remainder entry and single-rank doubles, rejecting forged jumps',async()=>{
  for(const [position,dice,choice] of [
   [{zone:'track',progress:8},[3,3],{kind:'track',progress:11}],
-  [{zone:'track',progress:51},[4,3],{kind:'track',progress:55}],
+  [{zone:'track',progress:51},[1,3],{kind:'track',progress:55}],
+  [{zone:'track',progress:51},[4,3],{kind:'home',step:3}],
   [{zone:'track',progress:52},[2,3],{kind:'home',step:2}],
   [{zone:'track',progress:55},[1,5],{kind:'home',step:6}],
   [{zone:'home',step:3},[6,6],{kind:'home',step:4}]
@@ -210,6 +211,7 @@ test('the room honors exact stops, remainder entry and single-rank doubles, reje
   assert.ok(await c.store.update(raw,v));
   const play=details=>c.call('move',{version:raw.version,horse:0,...details},code,a.token);
   await assert.rejects(play({kind:'home',step:choice.step===4?6:4}),{status:409});
+  if(position.progress===51&&dice[0]===4)await assert.rejects(play({kind:'track',progress:55}),{status:409});
   const {room}=await play(choice);
   const target=choice.step?{zone:'home',step:choice.step}:{zone:'track',progress:choice.progress};
   assert.deepEqual(room.game.players[0].horses[0],target);

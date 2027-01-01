@@ -57,6 +57,7 @@ export class OnlineClient{
   if(signal.aborted)throw new Error('Phiên kết nối đã đổi.');
   if(!result.ok){const e=new Error(data.error||'Không kết nối được phòng.');e.status=result.status;throw e;}
   this.syncClock(data.room?.serverNow??data.serverNow,sent,Date.now());
+  if(data.messages)return data.messages;
   if(data.unchanged)return null;
   if(data.token){this.code=data.room.code;this.remember(data.token);}
   else if(!action&&body.version==null&&this.token&&data.room?.me)this.remember(this.token);

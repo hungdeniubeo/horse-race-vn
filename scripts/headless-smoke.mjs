@@ -118,3 +118,5 @@ try {
 } finally {
   await browser.close();
 }
+
+await import('./audience-smoke.mjs');
