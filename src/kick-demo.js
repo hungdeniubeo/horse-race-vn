@@ -1,6 +1,6 @@
 // A disposable board for trying the same legal moves and motion used in a game.
 import {TRACK,SEGMENT_LENGTH} from './board.js';
-import {newGame,legalMoves,applyMove} from './engine.js';
+import {newGame,legalMoves,applyMove,rollDice,MERCY_MISSES} from './engine.js';
 import {localSeats} from './view.js';
 import {describeMove} from './motion.js';
 
@@ -37,4 +37,18 @@ export function moveExample(kind,rank=1){
  if(!move)throw Error('Missing demo move');
  const after=applyMove(before,move);
  return {before,after,motion:describeMove(before,move,after)};
+}
+
+// An insured launch takes the occupied start, then the fresh dice move that horse.
+export function insuranceExample(){
+ const {before,motion:release}=milestoneExample(false,true);
+ before.phase='roll';before.dice=[];
+ Object.assign(before.players[0],{insuranceState:'active',releaseMisses:MERCY_MISSES});
+ const faces=[2,3],rolled=rollDice(before,()=> (faces.shift()-1)/6);
+ const [step]=legalMoves(rolled),after=applyMove(rolled,step);
+ return {
+  launch:{before,after:rolled,motion:release},
+  dice:rolled.dice,
+  move:{before:rolled,after,motion:describeMove(rolled,step,after)}
+ };
 }

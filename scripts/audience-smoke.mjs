@@ -118,7 +118,8 @@ try{
   localStorage.setItem(key,JSON.stringify(save));
  });
  await finish.reload();await finish.click('#action');
- await finish.waitForSelector('.rank-celebration[data-rank="3"]');
+ await finish.waitForSelector('.rank-celebration[data-rank="3"] .race-crest');
+ assert.equal(await finish.locator('.rank-celebration .finish-line').textContent(),'Bạn về ba!');
  await finish.waitForSelector('#resultDialog');
  assert.equal(await finish.locator('#resultTable .score-row').count(),4);
  assert.equal(await finish.locator('#resultDialog .score-note').count(),0);
@@ -132,11 +133,37 @@ try{
  assert.match(await finish.locator('#resultLog').textContent(),/Về hạng 3/);
  await finish.click('#resultAgain');await finish.waitForSelector('#action:enabled');
  assert.ok(await finish.locator('#resultDialog').isHidden());
- for(const rank of [1,2]){
+ await finish.goto(origin+'/?demo=kick');
+ for(const [width,height] of [[320,480],[390,720],[844,390],[1366,768]]){
+  await finish.setViewportSize({width,height});
+  const ready=await finish.evaluate(()=>{
+   const cards=Array.from(document.querySelectorAll('.demo-medal'));
+   return cards.length===3&&cards.every(card=>{
+    const r=card.getBoundingClientRect();
+    return r.width>0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&card.querySelector('svg');
+   })&&document.documentElement.scrollWidth<=innerWidth+1;
+  });
+  assert.ok(ready,'Preview gallery at '+width+'x'+height);
+ }
+ await finish.fill('.demo-player-name','Thỏ nâu');
+ await finish.click('.demo-medal[data-rank="3"]');
+ await finish.waitForSelector('dialog.podium .race-crest');
+ assert.equal(await finish.locator('.finish-line').textContent(),'Thỏ nâu về ba!');
+ await finish.click('.preview-close');
+ await finish.click('.demo-actions .primary');
+ await finish.waitForSelector('#resultDialog');
+ assert.equal(await finish.locator('#champion').textContent(),'Thỏ nâu');
+ await finish.click('#resultClose');
+ await finish.getByRole('button',{name:'Xúc xắc',exact:true}).click();
+ await finish.getByRole('button',{name:'Bảo hiểm ra quân',exact:true}).click();
+ await finish.waitForSelector('.demo-group .dice [aria-label="Đang tung"]');
+ await finish.waitForSelector('.demo-tabs button:enabled',{timeout:11000});
+ assert.match(await finish.locator('.demo-caption').textContent(),/tiến 5 ô/);
+ for(const rank of [1,2,3]){
   await finish.goto(origin+'/?demo=kick&preview=top'+rank);
   await finish.waitForSelector('dialog.podium .race-crest');
   assert.equal(await finish.locator('.rank-title').textContent(),'TOP '+rank);
-  assert.equal(await finish.locator('.finish-line').textContent(),rank===1?'Bạn về nhất!':'Bạn về nhì!');
+  assert.equal(await finish.locator('.finish-line').textContent(),['Bạn về nhất!','Bạn về nhì!','Bạn về ba!'][rank-1]);
   await finish.evaluate(()=>Promise.all(document.querySelector('.rank-card').getAnimations({subtree:true})
    .filter(animation=>animation.effect.getTiming().iterations===1).map(animation=>animation.finished)));
   for(const [width,height] of [[320,480],[390,720],[844,390],[1366,768]]){

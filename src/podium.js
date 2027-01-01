@@ -1,7 +1,7 @@
 // All metalwork is vector artwork, so the same crest fits the board and the results header.
 export function crest(rank,id){
- const silver=rank===2;
- const [shine,light,mid,edge,shadow]=silver?
+ const [shine,light,mid,edge,shadow]=rank===3?
+  ['#ffecd7','#ffc290','#e18a50','#ad5128','#612b19']:rank===2?
   ['#fff','#e8f6ff','#b3cff1','#789cc6','#425e89']:
   ['#fffbe1','#ffe7a0','#ffc94f','#d98a16','#8b450c'];
  const metal='url(#'+id+'-metal)',rim='url(#'+id+'-rim)';
@@ -9,7 +9,13 @@ export function crest(rank,id){
   .map(([x,y,angle])=>`<g transform="translate(${x} ${y}) rotate(${angle})">
    <path d="M0 16Q-15 4 0-17Q14 1 0 16" fill="${rim}" stroke="${edge}" stroke-width=".7"/>
    <path d="M0 15Q-3 0 0-14Q-11 3 0 15" fill="${shine}" opacity=".42"/></g>`).join('');
- const jewel=silver?`<g stroke="${light}" stroke-width="1.5">
+ const jewel=rank===3?`<g stroke-linejoin="round">
+  <path fill="${metal}" stroke="${shadow}" stroke-width="2" d="M112 5 123 27 148 31 130 49 134 73 112 62 90 73 94 49 76 31 101 27Z"/>
+  <path fill="${shine}" d="M112 5V43L101 27ZM76 31 112 43 94 49Z"/>
+  <path fill="${edge}" d="M112 43 123 27 148 31ZM112 43 130 49 134 73ZM112 43V62L90 73Z"/>
+  <path fill="${rim}" d="M112 43 148 31 130 49ZM112 43 112 62 134 73Z"/>
+  <path fill="none" stroke="${light}" stroke-width="1.4" d="M112 5 123 27 148 31 130 49 134 73 112 62 90 73 94 49 76 31 101 27Z"/>
+ </g>`:rank===2?`<g stroke="${light}" stroke-width="1.5">
   <path fill="${rim}" d="M75 41 91 22H133L149 41 112 74Z"/>
   <path fill="${mid}" d="M75 41H149M91 22 98 41 112 74 126 41 133 22M98 41 112 22 126 41"/>
   <path fill="${shine}" d="M98 41 112 22 126 41Z"/></g>`:
@@ -60,10 +66,10 @@ export function drawPodium(card,rank,playerName){
  line.className='finish-line';
  const name=document.createElement('bdi');
  name.className='rank-name';name.textContent=playerName;
- line.append(name,rank===1?' về nhất!':' về nhì!');
+ line.append(name,[' về nhất!',' về nhì!',' về ba!'][rank-1]);
  const footer=document.createElement('div');
  footer.className='rank-footer';
- footer.textContent=rank===1?'Nhà vô địch đường đua':'Á quân đường đua';
+ footer.textContent=['Nhà vô địch đường đua','Á quân đường đua','Huy chương đồng'][rank-1];
  const divider=document.createElement('i');
  divider.className='podium-divider';divider.setAttribute('aria-hidden','true');
  card.append(medal,title,line,divider,footer);
