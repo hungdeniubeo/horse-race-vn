@@ -1,0 +1,64 @@
+// A landscape phone can report a viewport wider than the desktop breakpoint.
+export const phoneQuery='(max-width: 600px), (pointer: coarse) and (max-width: 1000px) and (max-height: 600px)';
+
+export function bindQuickRoll(button,isPhone,canRoll,roll){
+ // Launch on contact. A long press can outlast the roll and even change the
+ // action button into a different command, so never replay its release click.
+ let pressed=false;
+ button.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.isPrimary===false)return;
+  pressed=false;
+  if(!isPhone()||!canRoll())return;
+  e.preventDefault();
+  pressed=true;
+  roll();
+ });
+ button.addEventListener('click',e=>{
+  const handled=pressed&&e.detail!==0;
+  pressed=false;
+  if(handled){
+   e.preventDefault();
+   e.stopImmediatePropagation();
+  }
+ },true);
+ button.addEventListener('contextmenu',e=>{if(isPhone())e.preventDefault();});
+}
+
+export function setupPhone($,media,changed){
+ const root=document.documentElement,meta=document.querySelector('meta[name="viewport"]');
+ const original=meta.content;
+ const dialog=$('playersDialog');
+ const restorePanel=()=>{
+  if($('playersPanel').parentElement===dialog)$('side').append($('playersPanel'));
+ };
+ $('playersButton').onclick=()=>{
+  if(!media.matches||dialog.open)return;
+  dialog.append($('playersPanel'));
+  dialog.showModal();
+ };
+ $('closePlayers').onclick=()=>dialog.close();
+ dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+ dialog.addEventListener('close',()=>{if(!dialog.open)restorePanel();});
+ function layout(){
+  root.classList.toggle('phone',media.matches);
+  meta.content=original+(media.matches?',maximum-scale=1,user-scalable=no':'');
+  for(const event of ['touchmove','gesturestart']){
+   if(media.matches)document.addEventListener(event,preventZoom,{passive:false});
+   else document.removeEventListener(event,preventZoom);
+  }
+  if(media.matches){
+   $('turnCard').append($('moveChoices'));
+  }else{
+   if(dialog.open)dialog.close();
+   restorePanel();
+   $('board').after($('moveChoices'));
+  }
+ }
+ // Safari may ignore the viewport zoom flags. Leave single-finger scrolling
+ // available in longer dialogs, including the rules and online lobby.
+ const preventZoom=e=>{
+  if(media.matches&&(e.type==='gesturestart'||e.touches.length>1))e.preventDefault();
+ };
+ layout();
+ media.addEventListener('change',()=>{layout();changed();});
+}

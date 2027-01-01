@@ -5,6 +5,7 @@ import {canRelease} from './rules.js';
 import {DiceDisplay} from './dice.js';
 import {PACE,revealDelay,captureStartAt,pollDelay} from './timing.js';
 import {isCapture,presentationPlan} from './presentation.js';
+import {phoneQuery,setupPhone,bindQuickRoll} from './phone.js';
 import {RoomFeed} from './live.js';
 import {OnlineClient,roomUpdate} from './online.js';
 import {unlockSound,soundEnabled,toggleSound,diceSound} from './effects.js';
@@ -17,6 +18,8 @@ import {showMarker} from './marker.js';
 const params=new URL(location.href).searchParams;
 const demo=params.get('demo')==='kick'&&!params.has('room');
 const $=id=>document.getElementById(id);
+const phone=window.matchMedia(phoneQuery);
+const onPhone=()=>!demo&&phone.matches;
 $('brandArt').append(makeHorseArt(1));
 function localGame(){try{const saved=JSON.parse(localStorage.getItem('horse-race-vn-v1')||'null');if(saved?.state?.players?.length)return {...saved,state:upgradeLocalDefault(upgradeBoardState(saved.state))};}catch{}return {state:newGame(localSeats(),'vietnam'),preset:'vietnam'};}
 let {state,preset}=localGame(),timer=null,busy=false,pending=false;
@@ -268,10 +271,10 @@ function render(){
  const moving=busy&&currentJob?.type==='move';
  const resolving=currentJob?.type==='roll'&&currentJob.revealed;
  const rollMessage=resolving?(currentJob.outcome==='reroll'?'Không có nước đi · tự động tung tiếp…':currentJob.outcome==='advance'?'Không có nước đi · tự động chuyển lượt…':currentJob.outcome==='auto'?'Ngựa vừa ra sẽ tự đi theo kết quả.':''):'';
- $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):$('dice').classList.contains('awaiting')?'Xúc xắc đang lăn…':pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?'Giữ nút để lấy lực, thả để tung.':p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
+ $('hint').textContent=playError||(over?result:busy?(moving?moveMessage(currentJob.motion):rollMessage||'Xúc xắc đang lăn…'):$('dice').classList.contains('awaiting')?'Xúc xắc đang lăn…':pending?'Đang đồng bộ…':room&&room.status==='lobby'?'Đang chờ mọi người vào phòng.':state.phase==='roll'?(mine?(onPhone()?'Chạm xúc xắc để tung.':'Giữ nút để lấy lực, thả để tung.'):p.bot?'Máy chuẩn bị tung xúc xắc…':'Chờ '+p.name+' tung xúc xắc.'):state.phase==='pass'?(bonus?'Tự động tung tiếp…':'Tự động chuyển lượt…'):mine?(state.forcedHorse!=null?'Chọn ô đích cho ngựa vừa ra quân.':state.mercyRelease?'Chọn ngựa ra quân rồi tung tiếp.':'Chọn ngựa hoặc ô đích đang phát sáng.'):p.bot?'Máy đang chọn nước đi…':'Chờ '+p.name+' chọn ngựa.');
  const action=$('action');
  action.hidden=moving;
- action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):$('dice').classList.contains('awaiting')?'Đang tung…':state.phase==='roll'?'Giữ để tung':state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
+ action.textContent=room?.status==='lobby'?'Đang ở phòng chờ':over?(room&&room.hostId!==room.me?'Chờ chủ phòng':'Chơi ván mới'):busy?(resolving&&currentJob.outcome==='advance'?'Đang chuyển lượt…':resolving&&currentJob.outcome==='reroll'?'Sắp tung tiếp…':resolving&&currentJob.outcome==='auto'?'Sắp di chuyển…':'Đang tung…'):$('dice').classList.contains('awaiting')?'Đang tung…':state.phase==='roll'?(onPhone()?'Tung':'Giữ để tung'):state.phase==='pass'?'Đang xử lý lượt…':state.forcedHorse!=null?'Chọn ô đích':'Chọn ngựa trên bàn';
  action.disabled=busy||refreshNeeded||room?.status==='lobby'?true:over?(!!room&&room.hostId!==room.me)||pending:!canAct()||state.phase!=='roll';
  if(charging)chargeStyle(true);
  if(!over&&!busy&&viewer?.rank&&room?.status!=='lobby')action.textContent='Bạn đã về hạng '+viewer.rank;
@@ -281,7 +284,8 @@ function render(){
   action.textContent=shortcut.label;
   action.disabled=false;
  }
- $('powerArea').hidden=!(state.phase==='roll'&&mine&&!busy);
+ $('powerArea').hidden=onPhone()||!(state.phase==='roll'&&mine&&!busy);
+ $('rollTray').disabled=!canQuickRoll();
  const mercy=$('mercyStatus');
  const insured=p.insuranceState==='active'&&insuranceEligible(p);
  let message='';
@@ -409,7 +413,17 @@ function finishCharge(launch){
  const force=power;chargePointer=null;paintPower(0);
  if(launch){skipClick=true;setTimeout(()=>skipClick=false,350);startRoll(force);}
 }
+function canQuickRoll(){
+ return onPhone()&&canAct()&&state.phase==='roll';
+}
+function quickRoll(){
+ if(!canQuickRoll())return;
+ unlockSound();startRoll(.5);
+}
+for(const button of [$('action'),$('rollTray')])bindQuickRoll(button,onPhone,canQuickRoll,quickRoll);
+$('rollTray').onclick=quickRoll;
 $('action').addEventListener('pointerdown',e=>{
+ if(onPhone())return;
  if(charging||e.button!==0||!canAct()||state.phase!=='roll')return;
  e.preventDefault();unlockSound();charging=true;chargePointer=e.pointerId;chargeStart=performance.now();
  paintPower(.1);chargeStyle(true);
@@ -426,7 +440,7 @@ $('action').onclick=()=>{
  unlockSound();
  if(state.phase==='finished'){if(room)send('rematch');else openSetup();return;}
  if(!canAct())return;
- if(state.phase==='roll'){startRoll(.35);return;}
+ if(state.phase==='roll'){startRoll(onPhone() ? .5 : .35);return;}
  const shortcut=homeShortcut(state,movesForTurn());
  if(shortcut)chooseMove(shortcut.move);
 };
@@ -781,4 +795,7 @@ function setupKickDemo(){
  strike.onclick=()=>play(false,'strike');home.onclick=()=>play(false,'home');
 }
 if(demo)setupKickDemo();
-else{buildBoard();render();restore();}
+else{
+ setupPhone($,phone,()=>{finishCharge(false);render();});
+ buildBoard();render();restore();
+}

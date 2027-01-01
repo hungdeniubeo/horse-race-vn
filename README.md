@@ -14,7 +14,7 @@
 ### Khi đến lượt bạn
 
 1. Xem tên và màu người chơi ở phía trên xúc xắc. Nếu tên dài bị rút gọn bằng dấu **…**, rê chuột lên tên để xem đầy đủ.
-2. Nhấn **Giữ để tung**, theo dõi phần trăm trên thanh lực và thả tay để gieo xúc xắc. Lực tung chỉ thay đổi chuyển động của xúc xắc. Mỗi mặt vẫn có xác suất như nhau.
+2. Trên điện thoại, chạm vào khay xúc xắc hoặc nút **Tung**. Xúc xắc lăn ngay khi chạm và chỉ tung một lần nếu bạn giữ tay. Chạm biểu tượng hai người bên cạnh loa để xem bảng người chơi. Chạm dấu **×** hoặc ra ngoài bảng để đóng. Trên máy tính, nhấn **Giữ để tung**, theo dõi phần trăm trên thanh lực và thả tay để gieo xúc xắc. Lực tung chỉ thay đổi chuyển động của xúc xắc. Mỗi mặt vẫn có xác suất như nhau.
 3. Chọn ngựa có viền sáng. Trên máy tính, rê chuột lên ngựa để thấy mũi tên vàng. Ngựa sẽ nhấp nhô nếu thiết bị không bật chế độ giảm chuyển động. Các dấu chấm cho biết đường đi. Bạn cũng có thể dùng phím **Tab** để xem trước đường đi.
 4. Nếu ngựa có nhiều nước đi, chọn ô đích hoặc nút tương ứng. Dấu chấm than đỏ báo nước đá. Nếu chỉ một ngựa có thể đến ô đó, bạn có thể chọn thẳng ô đích.
 
@@ -96,7 +96,7 @@ Máy chủ local mặc định lưu phòng online trong bộ nhớ. Dừng máy 
 
 ### Đồng bộ giữa điện thoại và máy tính
 
-Khi thả nút tung hoặc chọn ngựa, trình duyệt gửi thao tác đến `/api/room`. Máy chủ kiểm tra lượt, lưu kết quả và phát bản cập nhật qua Redis Pub/Sub. Mỗi người đang mở phòng nhận kết quả qua `/api/live` (SSE). Máy chủ local dùng bộ nhớ nếu chưa cấu hình Redis. Lúc chờ kết quả, xúc xắc trên máy người tung rung nhẹ. Máy chủ quyết định mặt xúc xắc và nước đi.
+Khi tung xúc xắc hoặc chọn ngựa, trình duyệt gửi thao tác đến `/api/room`. Máy chủ kiểm tra lượt, lưu kết quả và phát bản cập nhật qua Redis Pub/Sub. Mỗi người đang mở phòng nhận kết quả qua `/api/live` (SSE). Máy chủ local dùng bộ nhớ nếu chưa cấu hình Redis. Lúc chờ kết quả, xúc xắc trên máy người tung rung nhẹ. Máy chủ quyết định mặt xúc xắc và nước đi.
 
 - Khi kết nối ổn định, trình duyệt kiểm tra lại phiên bản phòng sau 4 giây không có cập nhật. Khi mất luồng, máy đang chờ người khác đi sẽ kiểm tra khoảng mỗi 180 ms trong lúc thử kết nối lại.
 - Khi đưa tab về nền, game đóng luồng. Khi trở lại hoặc có mạng, game lấy trạng thái hiện tại và bỏ qua hiệu ứng đã lỡ. Game không tự gửi lại lượt tung.

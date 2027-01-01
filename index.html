@@ -6,7 +6,9 @@
 <title>Cờ cá ngựa</title><link rel="icon" type="image/svg+xml" href="./src/favicon.svg"><link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
-<header class="top"><div class="brand"><span class="brand-mark" id="brandArt"></span><div><strong>Cờ cá ngựa</strong><small>TRÒ CHƠI CỜ CÁ NGỰA</small></div></div><div class="head-actions"><button id="sound" class="outline icon-btn" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh">🔊</button><button id="onlineButton" class="outline online-btn">Chơi online</button><button id="new" class="outline">Ván mới</button></div></header>
+<header class="top"><div class="brand"><span class="brand-mark" id="brandArt"></span><div><strong>Cờ cá ngựa</strong><small>TRÒ CHƠI CỜ CÁ NGỰA</small></div></div><div class="head-actions"><button id="sound" class="outline icon-btn" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh">🔊</button><button id="playersButton" type="button" class="outline icon-btn" aria-label="Bảng người chơi" title="Bảng người chơi" aria-haspopup="dialog" aria-controls="playersDialog">
+<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20v-1.6c0-2.7 2.8-4.5 6.5-4.5s6.5 1.8 6.5 4.5V20M15.5 5a3.4 3.4 0 0 1 0 6.5M18 14.5c2.3.7 3.5 2 3.5 4V20"/></svg>
+</button><button id="onlineButton" class="outline online-btn">Chơi online</button><button id="new" class="outline">Ván mới</button></div></header>
 <main>
 <section class="play-area">
 <div class="board-head"><h1>Bàn cờ</h1></div>
@@ -14,13 +16,16 @@
 <div id="moveChoices" class="move-choices" role="group" aria-label="Chọn điểm đến" hidden></div>
 <div class="board-foot"><span id="round" class="pill">Vòng 1</span><span class="legend"><i class="dot"></i> Ngựa có viền sáng là nước đi hợp lệ</span><button id="rulesButton" class="text-button">Xem luật chơi</button></div>
 </section>
-<aside class="side">
+<aside class="side" id="side">
 <div class="turn-card" id="turnCard">
   <div class="turn-title" role="status" aria-atomic="true">
     <span id="turnLabel">Đến lượt</span>
     <span id="turnName" dir="auto">Bạn</span>
   </div>
-  <div id="dice" class="dice" aria-label="Xúc xắc"></div>
+  <div class="dice-tray">
+    <div id="dice" class="dice" aria-label="Xúc xắc"></div>
+    <button type="button" id="rollTray" aria-label="Tung xúc xắc" disabled></button>
+  </div>
 <div class="turn-controls">
   <div id="powerArea" class="power-area" hidden>
     <span class="power-label"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M9 1 2 11h5l-1 8 8-11H9l2-7Z"/></svg>Lực tung</span>
@@ -33,9 +38,10 @@
   <div id="hint" aria-live="polite">Tung xúc xắc để bắt đầu.</div>
   <button class="primary" id="action">Tung xúc xắc</button>
 </div></div>
-<section class="panel"><div class="section-title"><h2 id="playersTitle">Người chơi</h2><span id="modeLabel"></span></div><div id="players"></div></section>
+<section class="panel" id="playersPanel"><div class="section-title"><h2 id="playersTitle">Người chơi</h2><span id="modeLabel"></span><button type="button" class="close" id="closePlayers" aria-label="Đóng bảng người chơi">×</button></div><div id="players"></div></section>
 </aside>
 </main>
+<dialog id="playersDialog" aria-labelledby="playersTitle"></dialog>
 <dialog id="setup"><form id="setupForm"><div class="dialog-head"><div><span class="eyebrow">VÁN MỚI</span><h2>Thiết lập bàn chơi</h2></div><button type="button" class="close" id="closeSetup" aria-label="Đóng">×</button></div>
 <label>Kiểu luật<select id="preset"><option value="vietnam">2 xúc xắc · 4 ngựa</option><option value="quick">1 xúc xắc · 2 ngựa</option></select></label>
 <label>Số người chơi<select id="count"><option value="2">2 người</option><option value="3">3 người</option><option value="4" selected>4 người</option></select></label>

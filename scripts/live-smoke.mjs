@@ -25,7 +25,8 @@ async function check(phoneRolls){
   await page.addInitScript(({code,token})=>{
    sessionStorage.setItem('horse-room:'+code,token);
    const now=()=>performance.timeOrigin+performance.now();
-   document.addEventListener('pointerup',()=>{window.releasedAt=now();},true);
+   document.addEventListener('pointerdown',()=>{window.inputAt=now();},true);
+   document.addEventListener('pointerup',()=>{if(!document.documentElement.classList.contains('phone'))window.inputAt=now();},true);
    new MutationObserver(()=>{
     if(!window.rollAt&&document.querySelector('#dice .die-stage[aria-label="Đang tung"]'))window.rollAt=now();
    }).observe(document,{subtree:true,attributes:true,attributeFilter:['aria-label']});
@@ -38,14 +39,14 @@ async function check(phoneRolls){
  const [a,b]=pages;
  // The observer must see this turn even when all further room reads are blocked.
  await b.route('**/api/room**',route=>route.abort());
- if(phoneRolls)await a.locator('#action').tap();
+ if(phoneRolls)await a.locator('#rollTray').tap();
  else await a.locator('#action').click();
  await Promise.all(pages.map(page=>page.waitForFunction(()=>window.rollAt>0,null,{timeout:5000})));
- const released=await a.evaluate(()=>window.releasedAt);
+ const input=await a.evaluate(()=>window.inputAt);
  const seen=await b.evaluate(()=>window.rollAt);
- assert.ok(Number.isFinite(seen-released)&&seen>=released);
+ assert.ok(Number.isFinite(seen-input)&&seen>=input);
  assert.deepEqual(errors,[]);
- console.log(phoneRolls?'Touch → desktop':'Mouse → phone',Math.round(seen-released),'ms to observer DOM');
+ console.log(phoneRolls?'Touch → desktop':'Mouse → phone',Math.round(seen-input),'ms to observer DOM');
  await Promise.all(pages.map(page=>page.context().close()));
 }
 try{await check(true);await check(false);}finally{await browser.close();}

@@ -24,6 +24,45 @@ try {
   assert.equal(favicon.status(), 200, 'Favicon should be served successfully');
   assert.match(await favicon.text(), /data:image\/webp;base64,/, 'Favicon should contain the supplied horse image');
 
+  assert.ok(await page.locator('#powerArea').isVisible());
+  assert.ok(await page.locator('#playersPanel').isVisible());
+  assert.ok(await page.locator('#playersButton').isHidden());
+  const phone = await browser.newPage({ isMobile:true, hasTouch:true, viewport:{width:390,height:720} });
+  phone.on('pageerror', error => errors.push(error.message));
+  await phone.goto('http://127.0.0.1:5173/');
+  await phone.locator('#rollTray:enabled').waitFor({ state:'visible' });
+  for (const [width,height] of [[320,480],[360,640],[375,667],[390,664],[430,780],[844,390],[390,720]]) {
+    await phone.setViewportSize({width,height});
+    await phone.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const clipped = await phone.evaluate(()=>{
+      const ids=['sound','playersButton','onlineButton','new','board','round','rulesButton',
+        'turnLabel','turnName','dice','hint','action','turnCard'];
+      return ids.filter(id=>{
+        const r=document.getElementById(id).getBoundingClientRect();
+        return r.width<1||r.height<1||r.top<0||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1;
+      });
+    });
+    assert.deepEqual(clipped,[], 'Controls outside '+width+'×'+height+': '+clipped.join(', '));
+    assert.ok(await phone.locator('#powerArea').isHidden());
+    assert.ok(await phone.locator('#playersPanel').isHidden());
+    assert.ok(await phone.locator('.legend').isVisible());
+    assert.equal(await phone.locator('#action').textContent(),'Tung');
+    const board=await phone.locator('#board').boundingBox();
+    assert.ok(Math.abs(board.width-board.height)<1);
+    if(height>=640&&width<480)assert.ok(Math.abs(board.width-(width-28))<1);
+  }
+  await phone.locator('#playersButton').tap();
+  assert.equal(await phone.locator('#playersDialog .player-card').count(),4);
+  await phone.locator('#closePlayers').tap();
+  await phone.locator('#playersDialog').waitFor({state:'hidden'});
+  await phone.locator('#playersButton').tap();
+  await phone.touchscreen.tap(4,4);
+  await phone.locator('#playersDialog').waitFor({state:'hidden'});
+  await phone.locator('#rollTray').tap();
+  await phone.locator('#dice [aria-label="Đang tung"]').first().waitFor({state:'visible',timeout:3000});
+  await phone.close();
+  console.log('Phone layouts, player dialog and direct roll passed.');
+
   assert.deepEqual(errors, [], 'Page should not emit JavaScript errors');
   console.log('Headless smoke test passed: title, branding, game board, favicon, and browser console.');
 } finally {
