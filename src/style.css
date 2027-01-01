@@ -81,6 +81,14 @@ main {
 }
 .outline:hover:not(:disabled) { background: #fffaf0; border-color: #b79165; box-shadow: 0 2px 4px #60402017; }
 .icon-btn { padding: 10px 12px; min-width: 42px; }
+.motion-toggle { display:inline-flex; align-items:center; gap:8px; font-size:14px; padding:8px 12px; white-space:nowrap; }
+.motion-toggle::after {
+ content:""; width:32px; height:18px; border-radius:12px;
+ background:radial-gradient(circle at 9px 50%,white 6px,transparent 7px),#89766a;
+}
+.motion-toggle[aria-pressed=true]::after { background:radial-gradient(circle at 23px 50%,white 6px,transparent 7px),#227651; }
+#phoneMotionButton,.phone #motionButton { display:none; }
+.phone #phoneMotionButton { display:inline-flex; margin-block:8px; }
 .online-btn { background: var(--accent); }
 .online-btn:hover:not(:disabled) { background: var(--accent-light); }
 .primary {
@@ -589,13 +597,11 @@ button.move-target { pointer-events:auto; cursor:pointer; }
  radial-gradient(ellipse at 50% 47%,#388c66,#1d6c4c 65%,#14533c);
  box-shadow:0 0 0 3px #3d1e12,0 3px 1px #a96f3c,inset 0 6px 18px #0a271fa6,inset 0 -2px 6px #e6d69f26;
 }
-@media (prefers-reduced-motion: no-preference) {
- .dice.awaiting .die-stage { animation:dice-await .26s linear infinite; }
- .dice.awaiting .die-stage:nth-child(2) { animation-delay:-.13s; }
- @keyframes dice-await {
-  25% { transform:translateY(-9px) rotate(-14deg); }
-  75% { transform:translateY(-3px) rotate(14deg); }
- }
+.dice.awaiting .die-stage { animation:dice-await .26s linear infinite; }
+.dice.awaiting .die-stage:nth-child(2) { animation-delay:-.13s; }
+@keyframes dice-await {
+ 25% { transform:translateY(-9px) rotate(-14deg); }
+ 75% { transform:translateY(-3px) rotate(14deg); }
 }
 .die-stage { width:var(--die); height:var(--die); position:relative; flex:none; }
 .die-stage::before { content:''; position:absolute; inset:50% -6% -16%; border-radius:50%; background:#0e211ad4; filter:blur(7px); }
@@ -767,6 +773,8 @@ input::placeholder { color: #a18a70; }
 
 /* Responsive: keep every square visible without changing the game grid. */
 @media (max-width: 850px) {
+  .head-actions .outline { padding-inline:9px; font-size:13px; }
+  .head-actions .motion-toggle { gap:5px; }
   body { background-attachment: scroll; }
   .top, main { max-width: 680px; }
   .top { padding: 15px; }
@@ -870,12 +878,12 @@ input::placeholder { color: #a18a70; }
  #players .player-lane span { width:clamp(18px,7.4cqi,22px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  .launch-pad,.launch-trail,.launch-hit::after,.lane.arrived::before,.lane.arrived::after,
-  .milestone, .kick-trail, .kick-burst, .motion-shock, .capture-star, .capture-home { display:none; }
-  .capture-pop { transform:translate(-50%,-50%); }
+html[data-effects=off] *, html[data-effects=off] *::before, html[data-effects=off] *::after {
+ animation:none !important; transition:none !important;
 }
+html[data-effects=off] :is(.launch-pad,.launch-trail,.milestone,.kick-trail,.kick-burst,.motion-shock,.capture-star,.capture-home),
+html[data-effects=off] .launch-hit::after,html[data-effects=off] .lane.arrived::before,html[data-effects=off] .lane.arrived::after { display:none; }
+html[data-effects=off] .capture-pop { transform:translate(-50%,-50%); }
 /* Phone controls. The desktop tray, player panel and charge button retain
    their original layout and behavior. */
 .dice-tray { display:contents; }

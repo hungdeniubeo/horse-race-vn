@@ -1,3 +1,4 @@
+import {reducedMotion as reduced} from './motion-setting.js';
 import {flightPlan,flightFrames,flightRibbon,KICK_BOUNCE_MS,KICK_RECOIL_MS,KICK_SHAKE_MS} from './kick-motion.js';
 import {makeHorseArt,wakeHorseBoard} from './horse-art.js';
 import {hopTimeline,hopPose,restYaw,motionTransform,TRACK_WIDTH,YARD_WIDTH} from './hop-motion.js';
@@ -9,7 +10,6 @@ import {CAPTURE_RETREAT_MS,CAPTURE_IMPACT_MS,waitUntil} from './timing.js';
 const pct=n=>((n+.5)/15*100)+'%';
 const styleFrame=(frame,turns)=>{const [r,c]=viewPosition(frame.position,turns);return {left:pct(c),top:pct(r),width:(frame.zone==='yard'?YARD_WIDTH:TRACK_WIDTH)+'%'};};
 const transform=motionTransform;
-const reduced=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function setFrame(el,frame,turns){Object.assign(el.style,styleFrame(frame,turns));el.classList.toggle('yardpiece',frame.zone==='yard');}
 function ghost(board,piece,turns){
  const el=document.createElement('div');el.className='horse motion-ghost';el.setAttribute('aria-hidden','true');

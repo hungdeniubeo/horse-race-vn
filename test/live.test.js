@@ -169,3 +169,71 @@ test('feed reconnects with latest cursor, does not leak token, drops old seats a
  feed.stop();await wait(0);
  assert.equal(feed.connected,false);assert.equal(feed.retry,null);
 });
+
+test('warm turns need one Redis trip, read fresh on conflict and never share mutable game state',async()=>{
+ const store=new RedisStore('https://redis.test','secret');
+ let saved;
+ const calls=[];
+ store.command=async(op,...args)=>{
+  calls.push(op);
+  if(op==='SET'){saved=args[1];return 'OK';}
+  if(op==='GET')return saved;
+  assert.equal(op,'EVAL');
+  const [lua,,,expected,data,,host]=args;
+  assert.match(lua,/current\.hostId ~= ARGV\[4\]/);
+  const prior=JSON.parse(saved);
+  if(prior.version!==expected||host&&host!==prior.hostId)return 0;
+  saved=data;return 1;
+ };
+ const service=makeRoomService(store,{rng:()=>0});
+ const post=(action,body={},code,token)=>service({method:'POST',code,token,body:{action,...body}});
+ const a=await post('create',{name:'A',color:0});
+ const {code}=a.room;
+ const b=await post('join',{name:'B',color:1},code);
+ const {room}=await post('start',{},code,a.token);
+ calls.length=0;
+ await assert.rejects(post('roll',{version:room.version},code,b.token),{status:403});
+ const rolled=await post('roll',{version:room.version},code,a.token);
+ assert.deepEqual(calls,['EVAL']);
+ calls.length=0;
+ const copy=await store.get(code,rolled.room.version);
+ copy.game.turn=1;
+ assert.equal((await store.get(code,rolled.room.version)).game.turn,0);
+ // A second function instance has just committed a profile change.
+ const newer=JSON.parse(saved);
+ newer.version++;newer.players[1].name='Updated';
+ saved=JSON.stringify(newer);
+ await assert.rejects(post('move',{version:rolled.room.version,horse:0},code,a.token),{status:409});
+ assert.deepEqual(calls,['EVAL','GET']);
+ assert.deepEqual(JSON.parse(saved),newer);
+ calls.length=0;
+ const moved=await post('move',{version:newer.version,horse:0},code,a.token);
+ assert.deepEqual(calls,['EVAL']);
+ assert.equal(moved.room.players[1].name,'Updated');
+ calls.length=0;
+ await service({code,token:a.token});
+ assert.deepEqual(calls,['GET']);
+});
+
+test('Redis snapshots expire, miss other versions, and cannot replace a new room with the same code',async t=>{
+ const db=new RedisStore('https://redis.test','secret');
+ const old={code:'ABCDEF',status:'playing',hostId:'old',version:5};
+ let now=1,reads=0,current=old;
+ t.mock.method(Date,'now',()=>now);
+ db.command=async(op,...args)=>{
+  if(op==='GET'){reads++;return JSON.stringify(current);}
+  assert.equal(op,'EVAL');
+  assert.equal(args[6],'old');
+  return args[6]===current.hostId?1:0;
+ };
+ await db.get(old.code);
+ await db.get(old.code,5);
+ assert.equal(reads,1);
+ await db.get(old.code,4);
+ now+=16000;
+ await db.get(old.code,5);
+ assert.equal(reads,3);
+ current={...old,hostId:'new'};
+ assert.equal(await db.update({...old,version:6},5),false);
+ assert.equal((await db.get(old.code,5)).hostId,'new');
+});

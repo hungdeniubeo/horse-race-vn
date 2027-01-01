@@ -11,6 +11,10 @@
 - **Vào lại ván đang chơi** — Trên cùng tab, chọn **Chơi online** rồi **Vào lại phòng**. Bạn cũng có thể mở lại link phòng trên trình duyệt còn lưu phiên chơi. Khi bạn quay lại tab hoặc có mạng trở lại, game lấy trạng thái mới nhất từ máy chủ và bỏ qua các hiệu ứng đã lỡ.
 - **Thử hiệu ứng** — Mở **Xem luật chơi** rồi chọn **Thử ra quân, đá ngựa và lên chuồng**. Bàn thử chạy riêng, không làm thay đổi ván đang chơi.
 
+### Hiệu ứng chuyển động
+
+Trên máy tính, bật **Hiệu ứng** cạnh nút loa để xem xúc xắc lăn, ngựa di chuyển và viền sáng khi đổi lượt. Trên điện thoại, mở **Xem luật chơi** để tìm cùng công tắc. Lần đầu, game dùng cài đặt giảm chuyển động của hệ thống. Sau khi bạn chọn, trình duyệt lưu lựa chọn cho các lần chơi sau. Cài đặt này chỉ thay đổi cách hiển thị trên máy bạn.
+
 ### Khi đến lượt bạn
 
 1. Xem tên và màu người chơi ở phía trên xúc xắc. Nếu tên dài bị rút gọn bằng dấu **…**, rê chuột lên tên để xem đầy đủ.
@@ -98,6 +102,7 @@ Máy chủ local mặc định lưu phòng online trong bộ nhớ. Dừng máy 
 
 Khi tung xúc xắc hoặc chọn ngựa, trình duyệt gửi thao tác đến `/api/room`. Máy chủ kiểm tra lượt, lưu kết quả và phát bản cập nhật qua Redis Pub/Sub. Mỗi người đang mở phòng nhận kết quả qua `/api/live` (SSE). Máy chủ local dùng bộ nhớ nếu chưa cấu hình Redis. Lúc chờ kết quả, xúc xắc trên máy người tung rung nhẹ. Máy chủ quyết định mặt xúc xắc và nước đi.
 
+- Với lệnh lăn, đi ngựa hoặc chuyển lượt có đúng phiên bản phòng, máy chủ có thể dùng bản sao đã xác nhận trong 15 giây gần nhất để bỏ qua một lần đọc Redis. Mỗi tiến trình giữ tối đa 64 phòng. Redis kiểm tra phiên bản và mã chủ phòng trước khi ghi và phát cập nhật. Khi xảy ra xung đột, máy chủ đọc lại từ Redis. Truy vấn trạng thái phòng luôn đọc trực tiếp.
 - Khi kết nối ổn định, trình duyệt kiểm tra lại phiên bản phòng sau 4 giây không có cập nhật. Khi mất luồng, máy đang chờ người khác đi sẽ kiểm tra khoảng mỗi 180 ms trong lúc thử kết nối lại.
 - Khi đưa tab về nền, game đóng luồng. Khi trở lại hoặc có mạng, game lấy trạng thái hiện tại và bỏ qua hiệu ứng đã lỡ. Game không tự gửi lại lượt tung.
 - Khi triển khai, đặt cả hai API gần cơ sở dữ liệu và người chơi nếu có thể. Kiểm tra `/api/live` trong Network khi đã vào phòng. Phản hồi phải có kiểu `text/event-stream` và nhận dữ liệu liên tục. Nếu có proxy phía trước, tắt bộ đệm cho đường dẫn này.

@@ -27,6 +27,28 @@ try {
   assert.ok(await page.locator('#powerArea').isVisible());
   assert.ok(await page.locator('#playersPanel').isVisible());
   assert.ok(await page.locator('#playersButton').isHidden());
+  // A browser reporting reduced motion used to silently suppress both
+  // the Web Animations turn cue and the requestAnimationFrame dice toss.
+  const motion=page.locator('#motionButton');
+  assert.equal(await motion.getAttribute('aria-pressed'),'true');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('#motionButton[aria-pressed="false"]').waitFor();
+  const glow=()=>page.locator('.yard.on-turn').evaluate(el=>getComputedStyle(el,'::before').animationName);
+  assert.equal(await glow(),'none');
+  await motion.click();
+  await page.reload({waitUntil:'networkidle'});
+  assert.equal(await motion.getAttribute('aria-pressed'),'true');
+  assert.equal(await glow(),'brass-glow');
+  assert.ok(await page.evaluate(async()=>{
+    const {turnEffect}=await import('/src/animation.js');
+    const card=document.getElementById('turnCard');
+    turnEffect(card);
+    return card.getAnimations().length>0;
+  }));
+  await page.locator('#action').click();
+  await page.waitForFunction(()=>document.querySelector('#dice .die-stage')?.style.transform.length>0,null,{timeout:4000});
+  await page.close();
+
   const phone = await browser.newPage({ isMobile:true, hasTouch:true, viewport:{width:390,height:720} });
   phone.on('pageerror', error => errors.push(error.message));
   await phone.goto('http://127.0.0.1:5173/');
@@ -62,6 +84,10 @@ try {
     assert.ok(Math.abs(board.width-board.height)<1);
     if(height>=640&&width<480)assert.ok(Math.abs(board.width-(width-28))<1);
   }
+  assert.ok(await phone.locator('#motionButton').isHidden());
+  await phone.locator('#rulesButton').tap();
+  assert.ok(await phone.locator('#phoneMotionButton').isVisible());
+  await phone.locator('#closeRules').tap();
   await phone.locator('#playersButton').tap();
   assert.equal(await phone.locator('#playersDialog .player-card').count(),4);
   await phone.locator('#closePlayers').tap();

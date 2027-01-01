@@ -1,3 +1,4 @@
+import {reducedMotion} from './motion-setting.js';
 import {GLScene,roundedCube,rx,ry,rz,mul} from './webgl.js';
 // Only the final face is shown at rest. The rolling mesh uses the same numbering.
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
@@ -60,7 +61,7 @@ export class DiceDisplay {
  }
  roll(values,force=.45,late=0){
   this.setup(values.length);this.cancel();this.animated=true;const serial=this.serial;
-  const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const reduced=reducedMotion();
   if(!reduced)this.prepare();
   // Absorb up to one observer poll of network delay while keeping the roll readable.
   const duration=reduced?70:Math.max(420,710+force*270-Math.min(320,Math.max(0,late))),start=performance.now();

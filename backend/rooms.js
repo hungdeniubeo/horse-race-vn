@@ -31,7 +31,7 @@ export function publicRoom(room,token,summary=false,after=null){
 function codeOf(value){const code=String(value||'').trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code))fail(400,'Mã phòng không hợp lệ.');return code;}
 function presetOf(value){if(value!=='vietnam'&&value!=='quick')fail(400,'Chọn kiểu luật hợp lệ.');return value;}
 export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
-  async function load(code){const room=await store.get(code);if(!room)fail(404,'Không tìm thấy phòng hoặc phòng đã hết hạn.');const upgraded=upgradeBoardState(room.game);if(upgraded!==room.game){room.game=upgraded;room.events=[];}return room;}
+  async function load(code,turnVersion){const room=await store.get(code,turnVersion);if(!room)fail(404,'Không tìm thấy phòng hoặc phòng đã hết hạn.');const upgraded=upgradeBoardState(room.game);if(upgraded!==room.game){room.game=upgraded;room.events=[];}return room;}
   return async function service({method='GET',code,token,body={},version,after}){
     if(method==='GET'){
       const room=await load(codeOf(code));
@@ -50,8 +50,11 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
       fail(503,'Không tạo được phòng, thử lại.');
     }
     const roomCode=codeOf(code||body.code);
+    // Only a versioned game action can use a local snapshot. On a write
+    // conflict, retry from Redis without a hint. Reads always stay fresh.
+    const turn=['roll','move','pass'].includes(action);
     for(let tries=0;tries<6;tries++){
-      const room=await load(roomCode),expected=room.version,previousId=room.eventId;
+      const room=await load(roomCode,turn&&tries===0?body.version:undefined),expected=room.version,previousId=room.eventId;
       let p=playerOf(room,token),issuedToken;
       if(action==='join'){
         ensureLobby(room);
@@ -81,7 +84,7 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
         }else if(action==='rematch'){
           if(room.status!=='finished'||p.id!==room.hostId)fail(403,'Chỉ chủ phòng được mở ván mới sau khi kết thúc.');
           room.status='lobby';room.game=null;event(room,'lobby');
-        }else if(['roll','move','pass'].includes(action)){
+        }else if(turn){
           if(room.status!=='playing')fail(409,'Ván đấu chưa bắt đầu hoặc đã kết thúc.');
           const game=room.game;
           if(game.players[game.turn].memberId!==p.id)fail(403,'Chưa đến lượt bạn.');
