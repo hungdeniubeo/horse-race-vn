@@ -26,9 +26,8 @@ export function setupChat(current,client,phone,connected,openInfo){
   const lobby=current()?.status==='lobby';
   const target=lobby?$('lobbyChat'):phone()?$('boardFoot'):$('side');
   if(dock.parentElement!==target){
-   if(lobby)target.append(dock);
-   else if(phone())target.insertBefore(dock,$('rulesButton'));
-   else target.insertBefore(dock,$('playersPanel').parentElement===target?$('playersPanel'):null);
+   if(!lobby&&phone())target.insertBefore(dock,$('rulesButton'));
+   else target.append(dock);
   }
   dock.classList.toggle('lobby-chat',lobby);
   dock.classList.toggle('quick-chat',!lobby&&phone());

@@ -56,6 +56,7 @@ export function setupAudience(current,post,info){
  let timer;
  return room=>{
   const visible=!!room?.game&&room.status!=='lobby';
+  document.documentElement.classList.toggle('at-table',visible);
   $('audienceBar').hidden=!visible;
   $('audienceCount').hidden=!room;
   $('chatButton').hidden=!room;

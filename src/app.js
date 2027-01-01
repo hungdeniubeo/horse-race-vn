@@ -389,10 +389,15 @@ function render(){
     make('span','rank-tag',name,'Hạng '+pl.rank);
    }
    const steps=pl.horses.filter(h=>h.zone==='home').map(h=>h.step).sort((a,b)=>a-b);
-   make('small','home-count',info,steps.length+'/'+state.rules.horses+' trong chuồng');
+   const count=steps.length+'/'+state.rules.horses;
+   const homeCount=make('small','home-count',info,count);
+   make('span','count-label',homeCount,' trong chuồng');
+   homeCount.title=count+' trong chuồng';
    if(!over&&!pl.rank&&pl.insuranceState!=='done'){
     const paused=!insuranceEligible(pl);
-    make('small','player-insurance',info,'Bảo hiểm '+pl.releaseMisses+'/'+MERCY_MISSES+(paused?' · Tạm dừng':''));
+    const insurance=make('small','player-insurance',info,'Bảo hiểm '+pl.releaseMisses+'/'+MERCY_MISSES);
+    if(paused)make('span','insurance-paused',insurance,' · Tạm dừng');
+    insurance.title=insurance.textContent;
    }
    const lane=make('div','player-lane',row);
    lane.setAttribute('role','img');

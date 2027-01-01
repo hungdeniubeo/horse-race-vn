@@ -8,6 +8,29 @@ const page=async phone=>{
  p.on('pageerror',e=>{console.error(e);errors.push(e.message);});p.setDefaultTimeout(6500);return p;
 };
 async function shot(p,name){if(process.env.SHOTS)await p.screenshot({path:'../'+name+'.png'});}
+async function checkDesktop(p,count){
+ await p.waitForSelector('#players .player-card:nth-child('+count+')');
+ for(const [width,height] of [[1024,640],[1280,720],[1366,768],[1520,916],[1920,1080]]){
+  await p.setViewportSize({width,height});
+  const layout=await p.evaluate(()=>{
+   const rect=id=>document.getElementById(id).getBoundingClientRect();
+   const cards=Array.from(document.querySelectorAll('#players .player-card'));
+   const clipped=['board','dice','playersPanel','chatDock','chatInput','chatSend'].filter(id=>{
+    const r=rect(id);return !r.width||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1;
+   });
+   return {
+    clipped,
+    rows:new Set(cards.map(card=>card.getBoundingClientRect().top)).size,
+    fits:cards.every(card=>card.scrollWidth<=card.clientWidth+1),
+    ordered:rect('turnCard').bottom<rect('playersPanel').top&&rect('playersPanel').bottom<rect('chatDock').top,
+    readable:rect('messages').height>=44,
+    duplicate:rect('openHistory').width>0
+   };
+  });
+  assert.deepEqual(layout,{clipped:[],rows:Math.ceil(count/2),fits:true,ordered:true,readable:true,duplicate:false},width+'x'+height+' '+JSON.stringify(layout));
+ }
+ await p.setViewportSize({width:1366,height:900});
+}
 try{
  const a=await page(false),b=await page(true),v=await page(true);
  await a.goto(origin);
@@ -23,6 +46,7 @@ try{
  assert.equal(await a.locator('#chatInput').isVisible(),true);
  await shot(a,'lobby');await a.click('#startRoom');
  await a.waitForSelector('#chatInput');
+ await checkDesktop(a,2);
  await v.goto(url);await v.waitForSelector('#joinRoom:enabled');await shot(v,'watch');
  assert.equal(await v.locator('#joinRoom').textContent(),'Vào xem');
  await v.fill('#onlineName','Thỏ');await v.click('#joinRoom');
@@ -56,6 +80,26 @@ try{
  }
  assert.equal(await a.locator('#chatButton').isVisible(),false);
  await a.click('#action');await v.waitForSelector('#dice [aria-label="Đang tung"]');
+ // A separate full table with long names, an active chat and a fresh restore.
+ const full=await page(false);
+ const post=async(action,code,token,body)=>{
+  const res=await full.request.post(origin+'/api/room'+(code?'?code='+code:''),{
+   headers:token?{Authorization:'Bearer '+token}:{},data:{action,...body}
+  });
+  assert.ok(res.ok());return res.json();
+ };
+ const host=await post('create',null,null,{name:'H'.repeat(40),color:0});
+ const table=host.room.code;
+ for(let color=1;color<=3;color++)await post('join',table,null,{name:'Người chơi '+color+' 🐴'.repeat(20),color});
+ await post('start',table,host.token,{});
+ await post('chat',table,host.token,{text:'🐴'.repeat(240)});
+ await full.addInitScript(({table,token})=>sessionStorage.setItem('horse-room:'+table,token),{table,token:host.token});
+ await full.goto(origin+'/?room='+table);
+ await full.waitForSelector('#messages > div');
+ await checkDesktop(full,4);
+ await full.click('#logTab');await full.waitForSelector('#turnHistory');
+ await full.click('#talkTab');await full.waitForSelector('#messages');
+ await full.close();
  // A saved four-player match one click before third place.
  const finish=await page(true);
  await finish.goto(origin);
