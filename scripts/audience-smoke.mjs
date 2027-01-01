@@ -9,9 +9,12 @@ const page=async phone=>{
 };
 async function shot(p,name){if(process.env.SHOTS)await p.screenshot({path:'../'+name+'.png'});}
 async function checkDesktop(p,count){
- await p.waitForSelector('#players .player-card:nth-child('+count+')');
+ // Chat is visible in the lobby too. Wait for the game snapshot before measuring.
+ await p.waitForSelector('html.at-table #side > #chatDock #chatInput');
+ await p.waitForSelector('#players .player-card:nth-child('+count+'):last-child');
  for(const [width,height] of [[1024,640],[1280,720],[1366,768],[1520,916],[1920,1080]]){
   await p.setViewportSize({width,height});
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const layout=await p.evaluate(()=>{
    const rect=id=>document.getElementById(id).getBoundingClientRect();
    const cards=Array.from(document.querySelectorAll('#players .player-card'));
@@ -27,7 +30,8 @@ async function checkDesktop(p,count){
     duplicate:rect('openHistory').width>0
    };
   });
-  assert.deepEqual(layout,{clipped:[],rows:Math.ceil(count/2),fits:true,ordered:true,readable:true,duplicate:false},width+'x'+height+' '+JSON.stringify(layout));
+  assert.deepEqual(layout,{clipped:[],rows:Math.ceil(count/2),fits:true,ordered:true,readable:true,duplicate:false},
+   count+' seats at '+width+'x'+height+' '+JSON.stringify(layout));
  }
  await p.setViewportSize({width:1366,height:900});
 }
@@ -127,4 +131,10 @@ try{
  assert.ok(await finish.locator('#resultDialog').isHidden());
  assert.deepEqual(errors,[]);
  console.log('PC, phone, spectator, chat, reaction, restore, 5 layouts and live roll passed.');
+}catch(error){
+ if(process.env.GITHUB_ACTIONS){
+  const message=String(error.message).split('\n')[0].slice(0,320);
+  console.error('::error file=scripts/audience-smoke.mjs::'+message.replaceAll('%','%25'));
+ }
+ throw error;
 }finally{await browser.close();}
