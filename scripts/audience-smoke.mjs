@@ -125,9 +125,20 @@ try{
  assert.equal(await finish.locator('#resultDialog .score-note').count(),0);
  assert.equal(await finish.locator('#resultTable .score-stats span').count(),12);
  assert.equal(await finish.locator('#resultTable .score-activity svg').count(),12);
- for(const [width,height] of [[320,480],[375,680],[390,720],[430,850],[1366,768]]){
+ await finish.evaluate(()=>document.fonts.ready.then(()=>true));
+ assert.equal(await finish.evaluate(()=>[...document.fonts].filter(f=>f.family==='Manrope'&&f.status==='loaded').length),2);
+ for(const [width,height] of [[320,480],[375,680],[390,720],[430,850],[510,780],[511,780],[1366,768]]){
   await finish.setViewportSize({width,height});
-  assert.ok(await finish.locator('#resultDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  const aligned=await finish.locator('#resultDialog').evaluate(el=>{
+   const rows=[...el.querySelectorAll('.score-row')];
+   const bounds=(row,selector)=>row.querySelector(selector).getBoundingClientRect();
+   const left=bounds(el,'#resultExit'),right=bounds(el,'#resultAgain');
+   return el.scrollWidth<=el.clientWidth+1&&Math.abs(left.width-right.width)<1&&left.y===right.y&&
+    rows.every(row=>bounds(row,'.score-player').right<=row.getBoundingClientRect().right&&
+     ['.place-number','.score-player','.score-activity','.score-stats'].every(selector=>
+      Math.abs(bounds(row,selector).x-bounds(rows[0],selector).x)<1));
+  });
+  assert.ok(aligned,'Misaligned results at '+width+'x'+height);
  }
  await finish.click('#resultDetails summary');
  assert.match(await finish.locator('#resultLog').textContent(),/Về hạng 3/);

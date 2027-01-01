@@ -66,15 +66,15 @@
 </main>
 <dialog id="resultDialog" aria-labelledby="champion">
  <div class="victory">
-  <button class="close" id="resultClose" aria-label="Đóng bảng xếp hạng">×</button>
+  <button class="close" id="resultClose" aria-label="Đóng bảng xếp hạng"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 4l12 12M4 16 16 4"/></svg></button>
   <div class="trophy" id="resultCrest" aria-hidden="true"></div>
-  <div class="victory-kicker">✦ Nhà vô địch ✦</div>
+  <div class="victory-kicker">Nhà vô địch</div>
   <h2 id="champion" dir="auto"></h2>
   <div id="resultRound"></div>
  </div>
  <div class="scores">
   <div id="resultTable"></div>
-  <details id="resultDetails"><summary>Lịch sử lượt đi</summary><div id="resultLog" class="messages"></div></details>
+  <details id="resultDetails"><summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v5h5M3.5 9a9 9 0 1 1 .25 6M12 7v5l3.5 2"/></svg>Lịch sử lượt đi</summary><div id="resultLog" class="messages"></div></details>
   <div id="resultStatus" role="status"></div>
   <div class="score-actions"><button class="outline" id="resultExit">Thoát phòng</button><button class="primary" id="resultAgain">Chơi tiếp</button></div>
  </div>
@@ -149,4 +149,5 @@
  </form>
 </dialog>
 <script type="module" src="./src/app.js"></script>
+<link rel="stylesheet" href="./src/manrope.css" fetchpriority="low">
 </body></html>
