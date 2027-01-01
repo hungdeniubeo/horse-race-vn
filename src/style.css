@@ -1031,3 +1031,11 @@ input::placeholder { color: #a18a70; }
 #leaveConfirm .leave-confirm-danger:hover { background:#853126; }
 #leaveConfirm button:focus-visible { outline:3px solid #b78b55; outline-offset:3px; }
 @media(max-width:480px){ #leaveConfirm { padding:20px; } #leaveConfirm h2 { font-size:20px; } }
+
+.kick-demo .top,.kick-demo main{max-width:760px;min-width:0;width:100%}
+.kick-demo .board-foot{grid-template-columns:repeat(2,minmax(0,1fr))}
+.demo-group{grid-column:1/-1;margin:12px 0 0;font-size:15px}
+.demo-rank{position:absolute;z-index:70;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:5px;padding:18px 30px;border:2px solid var(--medal);border-radius:20px;background:#202027;color:var(--medal);box-shadow:0 0 32px var(--medal);pointer-events:none;animation:demo-rank-in .4s ease-out;--medal:#ffd451}
+.demo-rank[data-rank="2"]{--medal:#dce5f0}.demo-rank[data-rank="3"]{--medal:#d99a65}.demo-rank[data-rank="4"]{--medal:#c1c7cf}
+.demo-rank span{font-size:clamp(30px,7vw,58px)}.demo-rank strong{font-size:clamp(24px,5vw,42px)}.demo-rank small{color:white;white-space:nowrap}
+@keyframes demo-rank-in{from{opacity:0;transform:translate(-50%,-50%) scale(.65)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}

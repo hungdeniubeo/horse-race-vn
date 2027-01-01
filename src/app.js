@@ -13,7 +13,7 @@ import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
 import {homeShortcut,previewGroups,previewRoute,routeDots,arrowPlacement,approachAngle,destinationArt} from './move-preview.js';
 import {playMotion,turnEffect,winEffect,kickCue} from './animation.js';
 import {makeHorseArt,attachHorseBoard,restYaw} from './horse-art.js';
-import {kickExample,milestoneExample} from './kick-demo.js';
+import {kickExample,milestoneExample,moveExample} from './kick-demo.js';
 import {showMarker} from './marker.js';
 const params=new URL(location.href).searchParams;
 const demo=params.get('demo')==='kick'&&!params.has('room');
@@ -69,12 +69,13 @@ function moveLabel(move){
  return label+(move.capture.length?' · Đá '+move.capture.length:'');
 }
 function chooseMove(choice){
- if(!canAct())return;
+ if(!canAct()&&!(demo&&!busy))return;
  const move=matchMove(movesForTurn(),choice);
  if(!move)return;
  previewEvents?.abort();
  selectedHorse=null;
  const {horse,kind,progress,step}=move;
+ if(demo){demoPlayChoice(move);return;}
  unlockSound();if(room)send('move',{horse,kind,progress,step});else localMove(move);
 }
 function selectHorse(index){
@@ -96,7 +97,7 @@ function renderPreviews(valid){
  previewEvents?.abort();
  const board=$('board');
  board.querySelectorAll('.move-preview').forEach(el=>el.remove());
- if(!canAct()||state.phase!=='move'){
+ if((!canAct()&&!(demo&&!busy))||state.phase!=='move'){
   selectedHorse=null;$('moveChoices').hidden=true;return;
  }
  previewEvents=new AbortController();
@@ -198,7 +199,7 @@ function renderPreviews(valid){
  update();
 }
 function renderHorses(){
- const board=$('board'),turns=turnsForView();const valid=movesForTurn(),human=canAct();
+ const board=$('board'),turns=turnsForView();const valid=movesForTurn(),human=canAct()||(demo&&!busy);
  const activeKeys=new Set(),overrides=motionOverrides(currentJob?[currentJob,...animationQueue]:animationQueue);
  const hidden=new Set(currentJob?.type==='move'?motionPieces(currentJob.motion).map(p=>pieceKey(p.player,p.horse)):[]);
  state.players.forEach(p=>p.horses.forEach((h,i)=>{
@@ -340,7 +341,7 @@ function render(){
    if(over&&!lastWin)winEffect($('board'));lastWin=over;
  }
  const noDialog=!$('setup').open&&!$('rulesDialog').open&&!$('onlineDialog').open;
- if(!over&&!busy&&!pending&&!refreshNeeded&&state.phase==='pass'&&noDialog&&(!room||myTurn())){
+ if(!demo&&!over&&!busy&&!pending&&!refreshNeeded&&state.phase==='pass'&&noDialog&&(!room||myTurn())){
    // Only a legacy in-progress turn or a very long automatic reroll chain
    // reaches this state. Continue without requiring user input.
    timer=setTimeout(()=>{if(room)send('pass',{force:.36});else resolveLocal(.36);},PACE.resumePass);
@@ -753,44 +754,46 @@ async function restore(){
   }
  }
 }
+let demoPlayChoice=()=>{};
 function setupKickDemo(){
  document.body.classList.add('kick-demo');
  document.querySelector('.board-head').append($('round'));
- $('round').textContent='Đôi 2';
- document.querySelector('h1').textContent='Bàn chơi thử';
- $('new').hidden=true;
- $('onlineButton').textContent='Vào chơi';
- $('onlineButton').onclick=()=>location.assign('./');
- const controls=document.querySelector('.board-foot');
- controls.replaceChildren();
- const single=make('button','outline',controls,'Đá một quân');
- const double=make('button','primary',controls,'Đá đôi');
- const release=make('button','outline',controls,'Ra quân');
- const home=make('button','outline',controls,'Lên bậc 6');
- const strike=make('button','outline launch-example',controls,'Ra quân đá ngay');
- const buttons=[single,double,release,home,strike];
- const caption=make('p','demo-caption',controls,'Chọn đi 2 hoặc 4 ô để xem ngựa đỏ ra đòn.');
- caption.setAttribute('role','status');
- state=kickExample(false).before;
- buildBoard();renderHorses();
- const play=async (both,kind='kick')=>{
-  if(busy)return;
-  unlockSound();busy=true;buttons.forEach(button=>button.disabled=true);
-  $('round').textContent=kind==='kick'?'Đôi 2':'Đôi 6';
-  const {before,after,motion}=kind==='kick'?kickExample(both):milestoneExample(kind==='home',kind==='strike');
-  const controller=new AbortController();
-  state=before;currentJob={type:'move',motion};renderHorses();
-  caption.textContent=kind==='strike'?'Đỏ ra quân, đá vàng về chuồng!':kind==='release'?'Đỏ ra quân!':kind==='home'?'Đỏ tung đôi, từ bậc 5 lên bậc 6!':both?'Đỏ đi 4 ô, đá xanh dương rồi đá vàng!':'Đỏ đi 2 ô, đá xanh dương!';
-  try{
-   await playMotion($('board'),motion,controller.signal,turnsForView(),{startAt:Date.now()+420});
-  }finally{
-   state=after;currentJob=null;renderHorses();
-   busy=false;buttons.forEach(button=>button.disabled=false);
-  }
+ document.querySelector('h1').textContent='Demo hiệu ứng';
+ $('new').hidden=true;$('onlineButton').textContent='Vào chơi';$('onlineButton').onclick=()=>location.assign('./');
+ const controls=document.querySelector('.board-foot');controls.replaceChildren();
+ const caption=make('p','demo-caption',controls,'Chọn hiệu ứng để chạy thử.');caption.setAttribute('role','status');
+ const buttons=[];
+ const rankEffect=rank=>{
+  const el=make('div','demo-rank', $('board'));el.dataset.rank=rank;
+  make('span','',el,['🏆','🥈','🥉','🏁'][rank-1]);make('strong','',el,'TOP '+rank);
+  make('small','',el,rank===4?'Hoàn thành ván đấu':'Chúc mừng về hạng '+rank);
+  if(rank===1)winEffect($('board'));
+  setTimeout(()=>el.remove(),1800);
  };
- single.onclick=()=>play(false);double.onclick=()=>play(true);
- release.onclick=()=>play(false,'release');
- strike.onclick=()=>play(false,'strike');home.onclick=()=>play(false,'home');
+ const load=before=>{state=before;selectedHorse=null;buildBoard();renderHorses();diceDisplay.show(state.dice,state.rules.dice);$('round').textContent=state.dice.join(' + ')||'Demo';};
+ const run=async(label,fn)=>{
+  if(busy)return;unlockSound();busy=true;buttons.forEach(b=>b.disabled=true);caption.textContent=label;
+  try{await fn();}catch(e){caption.textContent='Không thể chạy demo: '+e.message;}
+  finally{busy=false;buttons.forEach(b=>b.disabled=false);renderHorses();}
+ };
+ const motion=async(example,rank)=>{
+  load(example.before);currentJob={type:'move',motion:example.motion};renderHorses();
+  try{await playMotion($('board'),example.motion,new AbortController().signal,turnsForView(),{startAt:Date.now()+420});}
+  finally{state=example.after;currentJob=null;renderHorses();}
+  if(rank)rankEffect(rank);
+ };
+ demoPlayChoice=move=>run(moveLabel(move),()=>{const before=state,after=applyMove(before,move);return motion({before,after,motion:describeMove(before,move,after)});});
+ const group=(title,items)=>{make('h3','demo-group',controls,title);for(const [label,fn] of items){const b=make('button','outline',controls,label);buttons.push(b);b.onclick=()=>run(label,fn);}};
+ group('Nước đi',[
+ ['Chọn ngựa / ô đích',async()=>load(moveExample('track').before)],
+ ['Đi 5 ô',()=>motion(moveExample('track'))],['Đến cửa chuồng',()=>motion(moveExample('gate'))],['Vào chuồng',()=>motion(moveExample('entry'))],['Lên bậc 6',()=>motion(milestoneExample(true))]]);
+ group('Ra quân & tấn công',[
+ ['Ra quân',()=>motion(milestoneExample(false))],['Ra quân đá ngay',()=>motion(milestoneExample(false,true))],['Đá một quân',()=>motion(kickExample(false))],['Đá đôi',()=>motion(kickExample(true))]]);
+ const roll=async(dice)=>{load(moveExample('track').before);diceSound();await diceDisplay.roll(dice,.5,0);$('round').textContent=dice.join(' + ');};
+ group('Xúc xắc & lượt chơi',[
+ ['Tung thường',()=>roll([2,3])],['Tung đôi',()=>roll([6,6])],['Tung 1–6',()=>roll([1,6])],['Chuyển lượt',async()=>{turnEffect(controls);caption.textContent='Đến lượt người chơi tiếp theo';}],['Không có nước đi',async()=>{await roll([2,3]);caption.textContent='Không có nước đi · chuyển lượt';}],['Tung tiếp',async()=>{await roll([2,2]);await roll([3,4]);}]]);
+ group('Xếp hạng',Array.from({length:4},(_,i)=>['Top '+(i+1),()=>i===3?(load(moveExample('rank',3).after),rankEffect(4)):motion(moveExample('rank',i+1),i+1)]));
+ load(moveExample('track').before);
 }
 if(demo)setupKickDemo();
 else{
