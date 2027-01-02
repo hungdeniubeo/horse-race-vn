@@ -104,23 +104,41 @@ try{
  await full.click('#logTab');await full.waitForSelector('#turnHistory');
  await full.click('#talkTab');await full.waitForSelector('#messages');
  await full.close();
- // A saved four-player match one click before third place.
+ // Rehearse each finish in the real four-seat game. The next player
+ // must be able to roll through the medal, before it disappears.
  const finish=await page(true);
  await finish.goto(origin);
- await finish.evaluate(()=>{
-  const key='horse-race-vn-v1',save=JSON.parse(localStorage.getItem(key)),s=save.state;
-  s.players[1].name='Gấu'.repeat(13);
-  for(let i=1;i<=2;i++){
-   s.players[i].rank=i;s.players[i].horses=[3,4,5,6].map(step=>({zone:'home',step}));
+ const original=await finish.evaluate(()=>localStorage.getItem('horse-race-vn-v1'));
+ for(const rank of [1,2,3]){
+  await finish.evaluate(({rank,original})=>{
+   const save=JSON.parse(original),s=save.state;
+   s.players.forEach(p=>p.bot=false);
+   s.players[1].name='Gấu'.repeat(13);
+   for(let i=1;i<rank;i++){
+    s.players[i].rank=i;s.players[i].horses=[3,4,5,6].map(step=>({zone:'home',step}));
+   }
+   s.players[0].horses=[2,4,5,6].map(step=>({zone:'home',step}));
+   s.winner=rank>1?1:null;s.phase='move';s.dice=[2,2];
+   localStorage.setItem('horse-race-vn-v1',JSON.stringify(save));
+  },{rank,original});
+  await finish.reload();await finish.click('#action');
+  await finish.waitForSelector('#board .podium[data-rank="'+rank+'"] .race-crest');
+  assert.equal(await finish.locator('.finish-line').textContent(),['Bạn về nhất!','Bạn về nhì!','Bạn về ba!'][rank-1]);
+  assert.ok(await finish.locator('#resultDialog').isHidden());
+  const style=await finish.locator('.podium').evaluate(el=>{
+   const cs=getComputedStyle(el);
+   return [cs.pointerEvents,cs.backgroundImage,cs.backgroundColor,cs.animationDuration];
+  });
+  assert.deepEqual(style,['none','none','rgba(0, 0, 0, 0)','1.8s']);
+  if(rank<3){
+   await finish.tap('#rollTray');
+   await finish.waitForSelector('#dice [aria-label="Đang tung"]');
+   assert.ok(await finish.locator('.podium').isVisible());
+   assert.ok(await finish.locator('#resultDialog').isHidden());
   }
-  s.players[0].horses=[2,4,5,6].map(step=>({zone:'home',step}));
-  s.winner=1;s.phase='move';s.dice=[2,2];
-  localStorage.setItem(key,JSON.stringify(save));
- });
- await finish.reload();await finish.click('#action');
- await finish.waitForSelector('.rank-celebration[data-rank="3"] .race-crest');
- assert.equal(await finish.locator('.rank-celebration .finish-line').textContent(),'Bạn về ba!');
+ }
  await finish.waitForSelector('#resultDialog');
+ assert.equal(await finish.locator('.rank-celebration').count(),0);
  assert.equal(await finish.locator('#resultTable .score-row').count(),4);
  assert.equal(await finish.locator('#resultDialog .score-note').count(),0);
  assert.equal(await finish.locator('#resultTable .score-stats span').count(),12);
@@ -158,9 +176,12 @@ try{
  }
  await finish.fill('.demo-player-name','Thỏ nâu');
  await finish.click('.demo-medal[data-rank="3"]');
- await finish.waitForSelector('dialog.podium .race-crest');
+ await finish.waitForSelector('.podium .race-crest');
  assert.equal(await finish.locator('.finish-line').textContent(),'Thỏ nâu về ba!');
- await finish.click('.preview-close');
+ assert.ok(await finish.locator('#resultDialog').isHidden());
+ await finish.waitForSelector('#resultDialog');
+ assert.equal(await finish.locator('.score-row[data-rank="3"] .score-player b').textContent(),'Thỏ nâu');
+ await finish.click('#resultClose');
  await finish.click('.demo-actions .primary');
  await finish.waitForSelector('#resultDialog');
  assert.equal(await finish.locator('#champion').textContent(),'Thỏ nâu');
@@ -172,7 +193,7 @@ try{
  assert.match(await finish.locator('.demo-caption').textContent(),/tiến 5 ô/);
  for(const rank of [1,2,3]){
   await finish.goto(origin+'/?demo=kick&preview=top'+rank);
-  await finish.waitForSelector('dialog.podium .race-crest');
+  await finish.waitForSelector('.podium .race-crest');
   assert.equal(await finish.locator('.rank-title').textContent(),'TOP '+rank);
   assert.equal(await finish.locator('.finish-line').textContent(),['Bạn về nhất!','Bạn về nhì!','Bạn về ba!'][rank-1]);
   await finish.evaluate(()=>Promise.all(document.querySelector('.rank-card').getAnimations({subtree:true})
@@ -185,7 +206,8 @@ try{
    }));
    assert.deepEqual(outside,[],rank+' at '+width+'x'+height+' '+outside.join(','));
   }
-  await finish.click('.preview-close');await finish.waitForSelector('dialog.podium',{state:'detached'});
+  await finish.waitForSelector('.podium',{state:'detached',timeout:2500});
+  assert.equal(await finish.locator('#resultDialog').isVisible(),rank===3);
  }
  assert.deepEqual(errors,[]);
  console.log('PC, phone, spectator, chat, reaction, restore, 5 layouts and live roll passed.');

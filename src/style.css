@@ -1112,12 +1112,12 @@ input::placeholder { color: #a18a70; }
  .demo-heading label { font-size:11px; }
 }
 
-.rank-celebration{--metal:#ffd66c;--light:#fff6c7;--deep:#805015;position:fixed;inset:0;z-index:9999;pointer-events:none;display:grid;place-items:center;overflow:hidden;isolation:isolate;animation:rank-life 3.2s both}
+.rank-celebration{--metal:#ffd66c;--light:#fff6c7;--deep:#805015;position:fixed;inset:0;z-index:9999;pointer-events:none;display:grid;place-items:center;overflow:hidden;isolation:isolate;animation:rank-life both}
 .rank-celebration[data-rank="2"]{--metal:#c7e3ff;--light:#f6fbff;--deep:#41618b}
 .rank-celebration[data-rank="3"]{--metal:#e9a36d;--light:#ffe4c4;--deep:#874524}
 .rank-celebration[data-rank="4"]{--metal:#c8c9cf;--light:#fff;--deep:#545b66}
 .rank-rays{position:absolute;width:min(100vw,700px);aspect-ratio:1;background:repeating-conic-gradient(from 0deg,transparent 0deg 15deg,var(--metal) 20deg,transparent 30deg);mask-image:radial-gradient(black,transparent 67%);opacity:.4;animation:rank-spin 12s linear infinite}
-.rank-card{position:relative;width:min(86vw,390px);padding:24px 20px 22px;display:grid;justify-items:center;gap:5px;text-align:center;border:2px solid var(--metal);border-radius:28px;background:radial-gradient(ellipse at top,var(--deep),#17151d 75%);color:var(--light);box-shadow:0 0 0 5px #ffffff20,0 0 55px var(--metal),0 20px 60px #0007;animation:rank-pop .55s cubic-bezier(.18,.85,.3,1.3) both}
+.rank-card{position:relative;width:min(86vw,390px);padding:24px 20px 22px;display:grid;justify-items:center;gap:5px;text-align:center;border:2px solid var(--metal);border-radius:28px;background:radial-gradient(ellipse at top,var(--deep),#17151d 75%);color:var(--light);box-shadow:0 0 0 5px #ffffff20,0 0 55px var(--metal),0 20px 60px #0007;animation:rank-pop .32s cubic-bezier(.18,.85,.3,1.3) both}
 .rank-medal{font-size:clamp(54px,12vw,88px);line-height:1.15;filter:drop-shadow(0 0 15px var(--metal));animation:rank-float 1.4s ease-in-out infinite alternate}
 .rank-kicker,.rank-footer{font-size:12px;letter-spacing:.17em;font-weight:850;color:var(--metal)}
 .rank-name{font-size:clamp(21px,5.5vw,32px);font-weight:900;max-width:100%;overflow-wrap:anywhere;line-height:1.15}
@@ -1136,9 +1136,9 @@ input::placeholder { color: #a18a70; }
 
 /* The card and its crest scale as a unit, including on landscape phones. */
 .podium {
- --w:min(86vw,380px,70dvh); --metal:#ffc655; --light:#fff5c8; --edge:#b97513;
+ --w:min(54vw,248px,43dvh); --metal:#ffc655; --light:#fff5c8; --edge:#b97513;
  --stars:#fff0b3; --glow:#ffbb4244;
- background:radial-gradient(ellipse at center,#1b2c50eb,#050b1fe8);
+ background:transparent;
 }
 .podium[data-rank="2"] {
  --metal:#bddaff; --light:#f6fcff; --edge:#7799c8;
@@ -1148,24 +1148,20 @@ input::placeholder { color: #a18a70; }
  --metal:#ed965e; --light:#ffdcbe; --edge:#a74721;
  --stars:#ffbf93; --glow:#ef804c52;
 }
-.podium .rank-rays {
- width:calc(2.5 * var(--w)); top:calc(50% - var(--w) * 1.53);
- opacity:.24; background:repeating-conic-gradient(from 2deg,#d6e6ff77 0deg 7deg,transparent 8deg 16deg);
- animation-duration:38s;
-}
+.board > .podium { position:absolute; padding:0; }
 .podium .rank-card {
  z-index:1; width:var(--w); margin-top:calc(var(--w) * .32);
  font-size:calc(var(--w) / 20); padding:5.95em 1.25em 1.65em;
  gap:0; border-radius:1.45em; border:1.5px solid var(--metal);
  background:radial-gradient(ellipse at 50% -10%,#304975 0%,#1e3054 40%,#121e38 75%,#0b142a 100%);
- box-shadow:inset 0 1px 3px #fff3,0 0 0 4px #0c162985,0 16px 54px #020712b0,0 0 65px var(--glow);
+ box-shadow:inset 0 1px 3px #fff3,0 0 0 2px #0c162985,0 7px 20px #02071255,0 0 14px var(--glow);
 }
 .podium .rank-card::before {
  content:""; position:absolute; inset:.54em; border:1px solid var(--metal); opacity:.32; border-radius:1em;
 }
 .podium-crest {
  width:11.6em; position:absolute; top:-6.8em; left:calc(50% - 5.8em);
- filter:drop-shadow(0 .26em .24em #0008); animation:crest-arrival .65s ease-out both;
+ filter:drop-shadow(0 .26em .24em #0008); animation:crest-arrival .38s ease-out both;
 }
 .race-crest { display:block; width:100%; height:auto; overflow:visible; }
 .podium .rank-title {
@@ -1180,14 +1176,14 @@ input::placeholder { color: #a18a70; }
  margin-top:.36em; white-space:nowrap; color:#fffaf0; font-weight:900; letter-spacing:-.025em;
  font-size:1.55em; line-height:1.32; text-shadow:0 3px 6px #02061999;
 }
-.podium .rank-name { display:block; min-width:0; white-space:nowrap; font:inherit; text-overflow:ellipsis; }
+.podium .rank-name { display:block; min-width:0; overflow:hidden; white-space:nowrap; font:inherit; text-overflow:ellipsis; }
 .podium-divider { position:relative; width:.48em; height:.48em; margin:1em auto .58em; }
 .podium-divider::before { content:""; position:absolute; inset:0; transform:rotate(45deg); background:var(--metal); }
 .podium-divider::after {
  content:""; position:absolute; left:50%; top:50%; width:10em; height:1.5px; transform:translateX(-50%);
  background:linear-gradient(to right,transparent,var(--metal) 41%,transparent 41% 59%,var(--metal) 59%,transparent);
 }
-.podium .rank-footer { margin:0; color:var(--light); font-size:.97em; letter-spacing:.005em; line-height:1.45; font-weight:720; }
+.podium .rank-footer { margin:0; color:var(--light); font-size:1.1em; letter-spacing:.005em; line-height:1.45; font-weight:720; }
 .podium-star {
  position:absolute; background:var(--stars); width:1.25em; aspect-ratio:1;
  clip-path:polygon(50% 0,60% 39%,100% 50%,60% 59%,50% 100%,40% 59%,0 50%,40% 39%);
@@ -1197,22 +1193,8 @@ input::placeholder { color: #a18a70; }
 .podium-star:nth-last-child(3){ right:14%; top:-18%; width:1.6em; animation-delay:-.6s; }
 .podium-star:nth-last-child(2){ right:7%; top:48%; width:1em; animation-delay:-.85s; }
 .podium-star:last-child{ left:8%; top:82%; width:.73em; animation-delay:-.3s; }
-.podium .rank-particle:nth-child(4n){ background:#e47b75; }
-.podium .rank-particle:nth-child(7n){ background:#91b7e7; }
 @keyframes crest-arrival { from{opacity:0;transform:translateY(-1.6em) scale(.88)} to{opacity:1;transform:none} }
 @keyframes star-light { from{opacity:.55;transform:scale(.68)} to{opacity:1;transform:scale(1.09)} }
-dialog.podium {
- width:100%; height:100dvh; max-width:none; max-height:none; margin:0; padding:0;
- border:0; border-radius:0; animation:none; pointer-events:auto;
-}
-dialog.podium::backdrop { background:#060c1c; }
-dialog.podium .rank-particle { animation-iteration-count:infinite; }
-.preview-close {
- position:absolute; z-index:2; top:max(10px,env(safe-area-inset-top)); right:14px;
- width:42px; height:42px; line-height:1; font-size:22px; color:var(--light);
- background:#ffffff12; border:1px solid #ffffff55; border-radius:50%;
-}
-
 /* Online room — gilt rim, saddle-brown header and felt status badge. */
 #onlineDialog {
  --rim:#cc9352; --edge:#e5ceab;
