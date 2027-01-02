@@ -747,7 +747,9 @@ input::placeholder { color: #a18a70; }
 .seat { display: grid; grid-template-columns: 10px minmax(0, 1fr) 100px; align-items: center; gap: 8px; }
 .seat i { width: 10px; height: 10px; border-radius: 50%; }
 #ruleText { font-size: 14px; line-height: 1.7; }
-#ruleText ul { padding-left: 21px; }
+#ruleText h3 { font-size:15px; font-weight:750; line-height:1.45; margin:16px 0 4px; }
+#ruleText ul { margin:0; padding-left:21px; }
+#ruleText li:first-child { margin-top:4px; }
 #ruleText li { margin: 7px 0; }
 .muted { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 10px 0; }
 .room-code { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px; margin-top: 13px; border: 1px solid var(--line); border-radius: 13px; background: var(--accent); }

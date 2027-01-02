@@ -87,6 +87,10 @@ try {
     if(height>=640&&width<480)assert.ok(Math.abs(board.width-(width-28))<1);
   }
   await phone.locator('#rulesButton').tap();
+  assert.deepEqual(await phone.locator('#ruleText h3').allTextContents(),
+    ['Ra quân','Đi quân','Đá ngựa','Lên chuồng','Về đích','Bảo hiểm ra quân']);
+  assert.equal(await phone.locator('#ruleText li').count(),18);
+  assert.match(await phone.locator('#ruleText').innerText(),/tung 2 \+ 3 thì lên bậc 2/);
   assert.equal(await phone.locator(switches).count(),0);
   await phone.locator('#closeRules').tap();
   await phone.locator('#playersButton').tap();
