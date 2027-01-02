@@ -1,3 +1,4 @@
+import {drawSticker,stickerFor,rememberSticker} from './stickers.js';
 import {setupIcons} from './chat-icons.js';
 import {historyLines} from './history.js';
 import {notifyRoom} from './room-ui.js';
@@ -7,7 +8,7 @@ const $=id=>document.getElementById(id);
 export function setupChat(current,client,phone,connected,openInfo){
  const dock=$('chatDock'),input=$('chatInput'),list=$('messages'),log=$('turnHistory');
  let identity='',items=[],unread=0,interval,reading=false,previousLog='',outbox=Promise.resolve();
- const picker=setupIcons(input,phone,reactTo);
+ const picker=setupIcons(input,phone,reactTo,send);
  const bottom=()=>{list.scrollTop=list.scrollHeight;};
  function toggleLabel(){
   const expanded=dock.classList.contains('expanded');
@@ -102,7 +103,9 @@ export function setupChat(current,client,phone,connected,openInfo){
    author.textContent=m.actor===r.me?'Bạn':m.name;
    author.title=m.name;author.style.setProperty('--sender',COLORS[m.color]?.hex||'#8558a3');
    if(m.color===null)author.className='watcher';
-   text.textContent=m.text;text.dir='auto';
+   const sticker=stickerFor(m.text);
+   if(sticker)drawSticker(text,sticker);
+   else{text.textContent=m.text;text.dir='auto';}
    const body=document.createElement('div');body.className='message-body';
    body.append(author,text);row.append(body);picker.attach(row,m,r.me);
    list.insertBefore(row,list.children[index]||null);
@@ -114,7 +117,7 @@ export function setupChat(current,client,phone,connected,openInfo){
    if(m.reaction)notifyRoom(m.actor===r.me?'Bạn':m.name,m.text);
    else if(m.actor!==r.me&&(!visible||!atEnd)){
     counter(unread+1);
-    if(!document.hidden)notifyRoom(m.name+' · '+m.text);
+    if(!document.hidden)notifyRoom(m.name+' · '+(stickerFor(m.text)?.label||m.text));
    }
   }
  }
@@ -164,10 +167,14 @@ export function setupChat(current,client,phone,connected,openInfo){
    if(id!==identity)return;
    try{
     const messages=await client.request(reaction?'react':'chat',reaction?{emoji:text}:{text});
-    if(id===identity)receive(messages);
+    if(id===identity){
+     const sticker=stickerFor(text);
+     if(sticker)rememberSticker(sticker);
+     receive(messages);
+    }
    }catch(e){
     if(id!==identity)return;
-    if(!reaction&&!input.value)input.value=text;
+    if(!reaction&&!stickerFor(text)&&!input.value)input.value=text;
     notifyRoom('Chưa gửi được tin. '+e.message);
    }
   });

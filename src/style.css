@@ -1363,13 +1363,13 @@ input::placeholder { color: #a18a70; }
 .message-like:not([data-mine=""]) { color:#943728; border-color:#dc9667; background:#ffebd4; }
 .message-like[aria-expanded=true],#chatSmile[aria-expanded=true] { background:#ffe8ac; border-color:#cf9944; }
 #chatSmile { width:36px; height:36px; }
-#chatIcons,#messageReactions {
+#messageReactions {
  position:absolute; z-index:2; inset:auto 0 0; display:grid; align-content:start;
  max-height:calc(100% - 39px); padding:4px; background:#fff8e9;
  overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
  box-shadow:0 -3px 12px #73401516; border-top:1px solid #efdbba; scrollbar-width:thin;
 }
-#chatIcons { grid-template-columns:repeat(7,minmax(0,1fr)); }
+#emojiGrid { grid-template-columns:repeat(7,minmax(0,1fr)); }
 #messageReactions { grid-template-columns:repeat(6,minmax(0,1fr)); }
 :is(#chatIcons,#messageReactions) button {
  display:grid; justify-items:center; align-content:center; gap:3px;
@@ -1386,7 +1386,7 @@ input::placeholder { color: #a18a70; }
  .at-table:not(.phone) #messageReactions { padding-block:1px; }
  .at-table:not(.phone) #messageReactions button { font-size:19px; gap:0; padding:0; }
  .at-table:not(.phone) #chatDock .chat-tabs { min-height:32px; }
- .at-table:not(.phone) :is(#chatIcons,#messageReactions) { max-height:calc(100% - 32px); }
+ .at-table:not(.phone) #messageReactions { max-height:calc(100% - 32px); }
 }
 .messages { height:clamp(115px,17dvh,200px); overflow:auto; overscroll-behavior:contain; padding:8px 13px; font-size:14px; line-height:1.45; scrollbar-width:thin; scrollbar-color:#d5b993 transparent; }
 .messages:empty::before { content:"Gửi lời chào đến cả phòng nhé!"; font-size:13px; color:#826445; }
@@ -1436,7 +1436,7 @@ input::placeholder { color: #a18a70; }
 .phone #chatDock.typing .messages { height:clamp(65px,calc(var(--visible-height,100dvh) - 110px),190px); }
 .phone #chatDock .chat-tabs { min-height:42px; }
 .phone #chatDock.quick-chat.compact .chat-tabs { display:none; }
-.phone #chatDock.quick-chat.compact :is(#messageReactions,#chatIcons) { max-height:100%; }
+.phone #chatDock.quick-chat.compact #messageReactions { max-height:100%; }
 .phone #chatDock.quick-chat.compact #messageReactions button { padding:0; font-size:19px; }
 .phone #chatDock.quick-chat.compact #messageReactions small { line-height:12px; }
 .phone #chatDock .chat-tabs button { font-size:13px; padding:10px 7px; }
@@ -1444,7 +1444,7 @@ input::placeholder { color: #a18a70; }
 .phone #chatDock .message-like { min-width:36px; min-height:34px; }
 .phone #chatDock :is(#chatSmile,#chatSend) { width:42px; height:42px; }
 .phone #chatForm { gap:5px; padding:6px; }
-.phone #chatIcons,.phone #messageReactions { max-height:calc(100% - 42px); }
+.phone #messageReactions { max-height:calc(100% - 42px); }
 .phone #chatIcons button { min-height:42px; }
 @media(orientation:landscape) {
  .phone #chatDock.quick-chat:not(.typing) { width:clamp(284px,43vw,390px); }
@@ -1725,3 +1725,58 @@ html.online:not(.phone) :is(#chatButton,#chatClose),
  .at-table:not(.phone) #chatDock .messages { font-size:13px; padding-block:3px; }
  .at-table:not(.phone) #chatDock .messages>div { padding-block:2px; }
 }
+
+/* Artwork is loaded only when stickers are shown. Each tile occupies 1/4
+   of the shared atlas on each axis. */
+.chat-sticker {
+ display:block; width:100%; aspect-ratio:1; background:url("./stickers-v1.svg") no-repeat;
+ background-size:400% 400%; pointer-events:none;
+}
+.message-body .chat-sticker { display:inline-block; width:84px; vertical-align:middle; }
+.message-body:has(.chat-sticker) b { vertical-align:middle; max-width:calc(100% - 92px); }
+#chatIcons {
+ position:fixed; inset:auto; margin:0; z-index:100; box-sizing:border-box;
+ display:flex; flex-direction:column; overflow:hidden; padding:0; border-radius:16px;
+ font:600 14px/1.4 Manrope,system-ui,sans-serif; color:#693e23; background:#fffaf1;
+ border:1px solid #c69c64; box-shadow:0 10px 30px #51250538,0 2px 6px #45200015;
+ touch-action:pan-y; user-select:none;
+}
+#chatIcons svg { display:block; fill:none; stroke:currentColor; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round; }
+#chatIcons .picker-tabs { flex:none; display:flex; gap:5px; padding:3px 7px 0; border-bottom:1px solid #efdcc0; background:#fff3da; }
+#chatIcons .picker-tabs button {
+ flex:1; border-radius:8px 8px 0 0; padding:0; color:#836449;
+ font:800 14px/1.4 Manrope,system-ui,sans-serif; border-bottom:3px solid transparent;
+}
+#chatIcons .picker-tabs button[aria-pressed=true] { color:#6f3514; border-color:#be7922; }
+#chatIcons #pickerClose { flex:none; width:40px; border:0; border-radius:10px; }
+#stickerPanel { min-height:0; flex:1; display:flex; flex-direction:column; }
+.sticker-search {
+ flex:none; display:flex; align-items:center; gap:6px; background:white; color:#9b724d;
+ border-radius:18px; border:1px solid #e5cda9; margin:8px 10px 3px; padding:0 10px;
+}
+.sticker-search:focus-within { border-color:#b47828; box-shadow:0 0 0 2px #f9d6867d; }
+#chatDock #stickerSearch {
+ flex:1; background:none; border:0; outline:0; box-shadow:none; min-height:0; height:34px; padding:0;
+ min-width:0; color:#512e18; font-weight:500; font-size:16px; user-select:text; -webkit-user-select:text;
+}
+#stickerGrid,#emojiGrid {
+ flex:1; min-height:0; display:grid; align-content:start; overflow-y:auto; overscroll-behavior:contain;
+ scrollbar-width:thin; scrollbar-color:#d7b688 transparent; padding:5px; gap:2px;
+}
+#stickerGrid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#chatIcons #stickerGrid button { display:block; padding:2px; width:100%; aspect-ratio:1; }
+#stickerStatus:empty { display:none; }
+#stickerStatus { text-align:center; color:#876447; padding:16px 4px; font-size:13px; }
+#stickerPacks {
+ display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); border-top:1px solid #ead5b6;
+ padding:4px 6px; background:#fff3de; flex:none; gap:3px;
+}
+#chatIcons #stickerPacks button { padding:0; }
+#chatIcons #stickerPacks .chat-sticker { width:34px; }
+#chatIcons #stickerPacks [aria-pressed=true] { color:#713500; background:#ffdfa0; box-shadow:inset 0 0 0 1px #e2b262; }
+#chatIcons button:focus-visible { outline-offset:-2px; }
+#chatIcons.short .sticker-search { margin-block:3px 0; }
+#chatIcons.short #stickerPacks { padding-block:1px; }
+#chatIcons.short #stickerGrid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+#chatIcons.short:has(#stickerStatus:not(:empty)) #stickerGrid { display:none; }
+#chatIcons.short #stickerStatus:not(:empty) { flex:1; padding:4px; }

@@ -1,15 +1,20 @@
+import {setupStickerPicker} from './sticker-picker.js';
 import {messageReactions} from './audience.js';
 import {notifyRoom} from './room-ui.js';
 
 const choices='😂 🤣 🥰 😍 🥹 😭 😅 😘 😎 🤪 🤭 😏 😆 🤔 😮 🫣 😱 🥲 😤 😡 🤯 👍 👎 👏 🙌 🤝 🙏 💪 ❤️ 💔 💯 🔥 ✨ 🎉 🏆 🐴 🏇 🎲 🥇 🥈 🥉 🍀'.split(' ');
 const heart='<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17"><path d="M12 21 3.6 12.4C-1 7.2 5.6.1 11 5.4l1 1 1-1c5.4-5.3 12 1.8 7.4 7Z"/></svg>';
 const $=id=>document.getElementById(id);
-export function setupIcons(input,phone,react){
+export function setupIcons(input,phone,react,send){
  const smile=$('chatSmile'),icons=$('chatIcons'),menu=$('messageReactions');
  let target=null;
  function close(){
   target?.setAttribute('aria-expanded','false');target=null;
   smile.setAttribute('aria-expanded','false');
+  if(icons.hidden===false){
+   $('stickerSearch').blur();
+   icons.hidePopover?.();
+  }
   icons.hidden=menu.hidden=true;
  }
  function button(parent,emoji,label,action){
@@ -18,7 +23,8 @@ export function setupIcons(input,phone,react){
   b.onpointerdown=e=>e.preventDefault();
   b.onclick=action;parent.append(b);return b;
  }
- for(const emoji of choices)button(icons,emoji,emoji,()=>{
+ const show=setupStickerPicker(icons,button,send,close);
+ for(const emoji of choices)button($('emojiGrid'),emoji,emoji,()=>{
   const start=input.selectionStart,end=input.selectionEnd;
   if(input.value.length+emoji.length-(end-start)>input.maxLength){
    notifyRoom('Tin nhắn đã đủ dài.');return;
@@ -31,7 +37,7 @@ export function setupIcons(input,phone,react){
  smile.onpointerdown=e=>e.preventDefault();
  smile.onclick=()=>{
   const open=icons.hidden;close();
-  if(open){icons.hidden=false;icons.scrollTop=0;smile.setAttribute('aria-expanded','true');}
+  if(open){input.blur();show();smile.setAttribute('aria-expanded','true');}
  };
  const buttons=messageReactions.map(([emoji,label])=>{
   const b=button(menu,emoji,label,()=>{

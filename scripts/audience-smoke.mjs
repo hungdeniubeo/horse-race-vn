@@ -71,7 +71,7 @@ try{
  assert.ok((await b.inputValue('#lobbyName')).trim().length>0);
  assert.equal(await b.locator('#chatInput').isVisible(),false);
  await b.click('#lobbyChatButton');await b.waitForSelector('#chatInput');
- await b.tap('#chatSmile');await b.tap('#chatIcons button');
+ await b.tap('#chatSmile');await b.tap('#emojiTab');await b.tap('#emojiGrid button');
  assert.equal(await b.inputValue('#chatInput'),'😂');
  await b.fill('#chatInput','');
  await b.click('#lobbyChatButton');assert.equal(await b.locator('#chatInput').isVisible(),false);
@@ -108,7 +108,7 @@ try{
  await a.waitForFunction(()=>document.querySelector('#messages > div:last-child .message-like').textContent==='👍 1');
  await v.fill('#chatInput','A B');
  await v.locator('#chatInput').evaluate(input=>input.setSelectionRange(1,2));
- await v.tap('#chatSmile');await v.tap('#chatIcons button');await v.tap('#chatIcons button');
+ await v.tap('#chatSmile');await v.tap('#emojiTab');await v.tap('#emojiGrid button');await v.tap('#emojiGrid button');
  assert.equal(await v.inputValue('#chatInput'),'A😂😂B');
  await v.tap('#chatSmile');
  await v.focus('#chatInput');
@@ -132,6 +132,24 @@ try{
  await v.click('#emojiButton');
  await v.reload();await v.waitForSelector('#chatButton');
  await v.click('#chatButton');await v.waitForFunction(()=>document.querySelectorAll('#messages>div').length===5);
+ // Send from the phone viewer and the PC player, then check restore.
+ await v.fill('#chatInput','Tin nhắn nháp');
+ await v.tap('#chatSmile');await centered(v,'#pickerClose');
+ await v.fill('#stickerSearch','haha');
+ assert.equal(await v.locator('#stickerGrid button').count(),2);
+ await v.tap('#stickerGrid button');
+ await a.waitForSelector('#messages .chat-sticker[aria-label="Hổ Mập · Cười xỉu"]');
+ assert.equal(await v.inputValue('#chatInput'),'Tin nhắn nháp');
+ await a.click('#chatSmile');
+ await a.click('#stickerPacks [aria-label="Ngựa Đua"]');
+ assert.equal(await a.locator('#stickerGrid button').count(),4);
+ await a.click('#stickerGrid button');
+ await v.waitForSelector('#messages .chat-sticker[aria-label="Ngựa Đua · Vô địch"]');
+ await v.reload();await v.tap('#chatButton');
+ await v.waitForFunction(()=>document.querySelectorAll('#messages .chat-sticker').length===2);
+ await v.tap('#chatSmile');await v.tap('#stickerPacks [aria-label="Gần đây"]');
+ assert.equal(await v.locator('#stickerGrid button').count(),1);
+ await v.tap('#pickerClose');
  await v.click('#chatClose');
  for(const [width,height] of [[320,480],[360,640],[390,664],[430,780],[844,390]]){
   await v.setViewportSize({width,height});
@@ -145,6 +163,8 @@ try{
    return r.width&&r.height&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.top>=0;
   }));
   assert.ok(fits,'Chat outside viewport at '+width);
+  assert.ok(await v.locator('#stickerGrid').evaluate(el=>el.clientHeight>48&&el.scrollWidth<=el.clientWidth+1));
+  await v.tap('#pickerClose');
   await v.tap('#chatClose');
  }
  assert.equal(await a.locator('#chatButton').isVisible(),false);
