@@ -1,4 +1,4 @@
-import {setupStickerPicker} from './sticker-picker.js';
+import {setupStickerPicker,iconButton as button} from './sticker-picker.js';
 import {messageReactions} from './audience.js';
 import {notifyRoom} from './room-ui.js';
 
@@ -17,13 +17,7 @@ export function setupIcons(input,phone,react,send){
   }
   icons.hidden=menu.hidden=true;
  }
- function button(parent,emoji,label,action){
-  const b=document.createElement('button');
-  b.type='button';b.textContent=emoji;b.setAttribute('aria-label',label);b.title=label;
-  b.onpointerdown=e=>e.preventDefault();
-  b.onclick=action;parent.append(b);return b;
- }
- const show=setupStickerPicker(icons,button,send,close);
+ const show=setupStickerPicker(icons,send,close);
  for(const emoji of choices)button($('emojiGrid'),emoji,emoji,()=>{
   const start=input.selectionStart,end=input.selectionEnd;
   if(input.value.length+emoji.length-(end-start)>input.maxLength){

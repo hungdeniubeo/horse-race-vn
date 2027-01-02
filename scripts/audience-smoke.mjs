@@ -26,10 +26,16 @@ async function checkPodiumCenter(p){
  assert.ok(offsets.every(n=>n<1),'Podium off board center: '+offsets.join(','));
 }
 async function checkStickers(p){
+ await p.click('#stickerNav [aria-label="Bộ sticker"]');
+ assert.equal(await p.locator('#stickerPacks button').count(),12);
+ assert.ok(await p.locator('#stickerPacks').evaluate(el=>el.clientHeight>48&&el.scrollWidth<=el.clientWidth+1));
+ await p.click('#stickerPacks [aria-label="Corgi"]');
+ await p.click('#stickerNav [aria-label="Bộ sau"]');
+ assert.equal(await p.locator('#stickerNav span').textContent(),'Capybara');
  const boxes=await p.locator('#stickerGrid button').evaluateAll(nodes=>nodes.map(el=>{
   const {top,bottom,left,right}=el.getBoundingClientRect();return {top,bottom,left,right};
  }));
- assert.equal(boxes.length,16);
+ assert.equal(boxes.length,20);
  for(const [i,b] of boxes.entries()){
   for(const prev of boxes.slice(0,i)){
    assert.ok(prev.bottom<=b.top||prev.right<=b.left,'Overlapping sticker '+i);
@@ -186,21 +192,28 @@ try{
  await v.fill('#chatInput','Tin nhắn nháp');
  await v.tap('#chatSmile');await centered(v,'#pickerClose');
  await v.fill('#stickerSearch','haha');
- assert.equal(await v.locator('#stickerGrid button').count(),2);
+ assert.ok(await v.locator('#stickerGrid button').count()>=12);
  await v.tap('#stickerGrid button');
  await a.waitForSelector('#messages .chat-sticker[aria-label="Hổ Mập · Cười xỉu"]');
  assert.equal(await v.inputValue('#chatInput'),'Tin nhắn nháp');
  await a.click('#chatSmile');await checkStickers(a);
+ await a.click('#stickerNav [aria-label="Bộ sticker"]');
  await a.click('#stickerPacks [aria-label="Ngựa Đua"]');
- assert.equal(await a.locator('#stickerGrid button').count(),4);
+ assert.equal(await a.locator('#stickerGrid button').count(),20);
  await a.click('#stickerGrid button');
  await v.waitForSelector('#messages .chat-sticker[aria-label="Ngựa Đua · Vô địch"]');
  await a.waitForSelector('#players .player-card .chat-bubble .chat-sticker[aria-label="Ngựa Đua · Vô địch"]');
  await b.waitForSelector('#boardFoot .chat-bubble .chat-sticker[aria-label="Ngựa Đua · Vô địch"]');
  await v.reload();await v.tap('#chatButton');
  await v.waitForFunction(()=>document.querySelectorAll('#messages .chat-sticker').length===2);
- await v.tap('#chatSmile');await v.tap('#stickerPacks [aria-label="Gần đây"]');
+ await v.tap('#chatSmile');await v.tap('#stickerNav [aria-label="Gần đây"]');
  assert.equal(await v.locator('#stickerGrid button').count(),1);
+ await v.tap('#stickerNav [aria-label="Bộ sticker"]');
+ await v.tap('#stickerPacks [aria-label="Capybara"]');
+ await v.tap('#stickerGrid [aria-label="Gửi Capybara · Lật bàn"]');
+ await a.waitForSelector('#messages .chat-sticker[aria-label="Capybara · Lật bàn"]');
+ await v.tap('#chatSmile');
+ assert.equal(await v.locator('#stickerNav span').textContent(),'Capybara');
  await v.tap('#pickerClose');
  await v.click('#chatClose');
  for(const [width,height] of [[320,480],[360,640],[390,664],[430,780],[844,390]]){
@@ -364,6 +377,14 @@ try{
   }
   await finish.waitForSelector('.podium',{state:'detached',timeout:2500});
   assert.equal(await finish.locator('#resultDialog').isVisible(),rank===3);
+ }
+ await finish.goto(origin+'/?demo=kick&preview=stickers');
+ await finish.waitForSelector('.sticker-hero');
+ for(const [width,height] of [[320,480],[390,720],[844,390],[1366,768]]){
+  await finish.setViewportSize({width,height});
+  await checkStickers(finish);
+  await finish.click('#stickerGrid [aria-label="Xem Capybara · Lật bàn"]');
+  assert.equal(await finish.locator('.sticker-hero p').textContent(),'Capybara · Lật bàn');
  }
  assert.deepEqual(errors,[]);
  console.log('PC, phone, spectator, chat, reaction, restore, 5 layouts and live roll passed.');

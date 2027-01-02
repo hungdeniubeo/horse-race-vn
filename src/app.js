@@ -1,6 +1,7 @@
 import {crest,drawPodium} from './podium.js';
 import {drawResults,updateResults} from './results.js';
 import {fitName,nickname} from './names.js';
+import {setupStickerGallery} from './sticker-picker.js';
 import {setupChat} from './chat.js';
 import {watching,waitingPosition} from './audience.js';
 import {setupAudience,notifyRoom,reportRoom} from './room-ui.js';
@@ -71,6 +72,7 @@ function celebrateRank(player,onDismiss){
 }
 const params=new URL(location.href).searchParams;
 const demo=params.get('demo')==='kick'&&!params.has('room');
+const stickerDemo=demo&&params.get('preview')==='stickers';
 const phone=window.matchMedia(phoneQuery);
 const onPhone=()=>!demo&&phone.matches;
 $('brandArt').append(makeHorseArt(1));
@@ -771,7 +773,7 @@ async function postAudience(action,body){
   if(id===epoch&&!refreshNeeded)accept(next);
  }catch(e){if(id===epoch&&action!=='presence')notifyRoom(e.message);}
 }
-const chat=setupChat(()=>room?.game?room:null,client,()=>onPhone(),()=>feed.connected);
+const chat=stickerDemo?null:setupChat(()=>room?.game?room:null,client,()=>onPhone(),()=>feed.connected);
 const updateAudience=setupAudience(()=>room,postAudience,openInfo);
 function changeQueue(){
  if(!watching(room)||pending||refreshNeeded)return;
@@ -1147,6 +1149,8 @@ function setupKickDemo(){
   button.insertAdjacentHTML('afterbegin',crest(rank,'sample-'+rank));
  }
  action(actions,'Bảng xếp hạng',previewResults,'primary').setAttribute('aria-haspopup','dialog');
+ const gallery=make('a','demo-sticker-link',controls,'Xem bộ sticker ↗');
+ gallery.href='?demo=kick&preview=stickers';
  const preview=params.get('preview');
  const panel=preview==='sound'?sounds:preview==='dice'?rolls:null;
  (groups.find(g=>g.panel===panel)||groups[0]).tab.click();
@@ -1158,7 +1162,8 @@ function setupKickDemo(){
   rankEffect(Number(preview.at(-1)),'Bạn');
  }
 }
-if(demo)setupKickDemo();
+if(stickerDemo)setupStickerGallery();
+else if(demo)setupKickDemo();
 else{
  setupPhone($,phone,()=>{finishCharge(false);chat.layout();if(room)drawLobby();render();});
  buildBoard();render();restore();

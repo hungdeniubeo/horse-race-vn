@@ -1737,12 +1737,7 @@ html.online:not(.phone) :is(#chatButton,#chatClose) { display:none; }
  .at-table:not(.phone) #chatDock .messages>div { padding-block:2px; }
 }
 
-/* Artwork is loaded only when stickers are shown. Each tile occupies 1/4
-   of the shared atlas on each axis. */
-.chat-sticker {
- display:block; width:100%; aspect-ratio:1; background:url("./stickers-v1.svg") no-repeat;
- background-size:400% 400%; pointer-events:none;
-}
+.chat-sticker { display:block; width:100%; aspect-ratio:1; background-repeat:no-repeat; pointer-events:none; }
 .message-body .chat-sticker { display:inline-block; width:84px; vertical-align:middle; }
 .message-body:has(.chat-sticker) b { vertical-align:middle; max-width:calc(100% - 92px); }
 #chatIcons {
@@ -1766,7 +1761,7 @@ html.online:not(.phone) :is(#chatButton,#chatClose) { display:none; }
  border-radius:18px; border:1px solid #e5cda9; margin:8px 10px 3px; padding:0 10px;
 }
 .sticker-search:focus-within { border-color:#b47828; box-shadow:0 0 0 2px #f9d6867d; }
-#chatDock #stickerSearch {
+#chatIcons #stickerSearch {
  flex:1; background:none; border:0; outline:0; box-shadow:none; min-height:0; height:34px; padding:0;
  min-width:0; color:#512e18; font-weight:500; font-size:16px; user-select:text; -webkit-user-select:text;
 }
@@ -1778,19 +1773,53 @@ html.online:not(.phone) :is(#chatButton,#chatClose) { display:none; }
 #chatIcons #stickerGrid button { display:block; flex:none; padding:2px; width:var(--tile-width); aspect-ratio:1; }
 #stickerStatus:empty { display:none; }
 #stickerStatus { text-align:center; color:#876447; padding:16px 4px; font-size:13px; }
-#stickerPacks {
- display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); border-top:1px solid #ead5b6;
- padding:4px 6px; background:#fff3de; flex:none; gap:3px;
+#stickerNav {
+ display:flex; align-items:center; gap:3px; flex:none; padding:2px 7px 4px;
+ border-bottom:1px solid #efdec5;
 }
-#chatIcons #stickerPacks button { padding:0; }
-#chatIcons #stickerPacks .chat-sticker { width:34px; }
-#chatIcons #stickerPacks [aria-pressed=true] { color:#713500; background:#ffdfa0; box-shadow:inset 0 0 0 1px #e2b262; }
+#stickerNav span { flex:1; text-align:center; color:#653c23; font:800 13px/1.3 Manrope,system-ui,sans-serif; }
+#chatIcons #stickerNav button { flex:none; width:40px; padding:0; color:#92653e; }
+#chatIcons #stickerNav [aria-pressed=true] { background:#ffe4ad; color:#653715; box-shadow:inset 0 0 0 1px #e8c184; }
+#stickerPacks {
+ overflow-y:auto; overscroll-behavior:contain; min-height:0; flex:1;
+ display:grid; align-content:start; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px 2px;
+ padding:6px 4px; scrollbar-width:thin; scrollbar-color:#d7b688 transparent;
+}
+#chatIcons #stickerPacks button {
+ min-width:0; grid-template-columns:minmax(0,1fr); padding:2px 0 5px; gap:1px; color:#6b4429;
+ font:800 clamp(10px,3vw,11px)/1.35 Manrope,system-ui,sans-serif;
+}
+#chatIcons #stickerPacks .chat-sticker { width:min(100%,56px); }
+#chatIcons #stickerPacks span:last-child { white-space:nowrap; }
 #chatIcons button:focus-visible { outline-offset:-2px; }
 #chatIcons.short .sticker-search { margin-block:3px 0; }
-#chatIcons.short #stickerPacks { padding-block:1px; }
 #chatIcons.short #stickerGrid { --tile-width:calc((100% - 8px)/5); }
 #chatIcons.short:has(#stickerStatus:not(:empty)) #stickerGrid { display:none; }
 #chatIcons.short #stickerStatus:not(:empty) { flex:1; padding:4px; }
+#chatIcons.short #stickerNav { padding-block:0; }
+#chatIcons.short #stickerPacks .chat-sticker { width:44px; }
+.demo-sticker-link,.gallery-mode main>a { text-align:center; font-weight:750; font-size:14px; color:#754124; text-underline-offset:3px; }
+.gallery-mode .top,.gallery-mode main { max-width:562px; }
+.gallery-mode main { display:flex; flex-direction:column; align-items:stretch; gap:12px; padding-bottom:16px; }
+.gallery-mode #chatIcons { position:static; height:clamp(290px,100dvh - 268px,665px); width:100%; }
+.sticker-hero {
+ display:flex; align-items:center; gap:12px; padding:6px 12px; color:#fff5df;
+ background:linear-gradient(120deg,#63311d,#9c512d); border:1px solid #a35d29; border-radius:18px;
+ box-shadow:inset 0 0 0 3px #76381c,inset 0 0 0 4px #edbb6d,0 3px 5px #461c1022;
+}
+.sticker-hero .chat-sticker { flex:none; width:clamp(80px,25vw,120px); }
+.sticker-hero h1 { color:#ffdc91; font:800 clamp(16px,4.5vw,23px)/1.3 Manrope,system-ui,sans-serif; margin:0 0 6px; }
+.sticker-hero p { margin:0; font:700 14px/1.45 Manrope,system-ui,sans-serif; }
+.gallery-mode #chatIcons #stickerPacks .chat-sticker { width:min(100%,88px); }
+.gallery-mode #chatIcons #stickerPacks button { font-size:clamp(10px,3vw,13px); }
+.gallery-mode #stickerPacks { gap:9px 3px; padding:10px 6px; }
+.gallery-mode #stickerNav button { width:44px; min-height:44px; }
+.gallery-mode #stickerNav span { font-size:15px; }
+@media(max-width:480px) {
+ .gallery-mode #chatIcons { height:clamp(248px,100dvh - 232px,570px); }
+ .gallery-mode .top { padding-block:9px; }
+ .gallery-mode main { gap:9px; }
+}
 
 /* Speech sits below the sender's name, in the space already used by the
    lane counters. On phones the same preview sits in the board footer. */
