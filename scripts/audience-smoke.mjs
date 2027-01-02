@@ -268,6 +268,7 @@ try{
  await centered(finish,'#resultClose');
  assert.equal(await finish.locator('.rank-celebration').count(),0);
  assert.equal(await finish.locator('#resultTable .score-row').count(),4);
+ assert.ok(await finish.locator('#resultTable .score-row[data-rank="4"]').isVisible());
  assert.equal(await finish.locator('#resultDialog .score-note').count(),0);
  assert.equal(await finish.locator('#resultTable .score-stats span').count(),12);
  assert.equal(await finish.locator('#resultTable .score-activity svg').count(),12);
@@ -291,6 +292,8 @@ try{
  await finish.click('#resultAgain');await finish.waitForSelector('#action:enabled');
  assert.ok(await finish.locator('#resultDialog').isHidden());
  await finish.goto(origin+'/?demo=kick');
+ assert.equal(await finish.getByRole('button',{name:'Top 4',exact:true}).count(),0);
+ assert.equal(await finish.locator('.demo-actions button').count(),1);
  for(const [width,height] of [[320,480],[390,720],[844,390],[1366,768]]){
   await finish.setViewportSize({width,height});
   const ready=await finish.evaluate(()=>{

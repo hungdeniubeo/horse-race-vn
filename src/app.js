@@ -53,29 +53,16 @@ $('resultAgain').onclick=()=>{
  stopAnimations();state=newGame(seats,preset);buildBoard();render();
 };
 function celebrateRank(player,onDismiss){
- const rank=player.rank;if(rank<1||rank>4)return;
+ const rank=player.rank;if(![1,2,3].includes(rank))return;
  clearRank();
  podiumSound(rank);
  // A board decoration, never a dialog. The next player can already roll.
- const wrap=make('div','rank-celebration',demo&&rank===4?document.body:$('board'));
+ const wrap=make('div','rank-celebration podium',$('board'));
  wrap.dataset.rank=rank;
  wrap.setAttribute('role','status');
  wrap.style.animationDuration=RANK_DURATION+'ms';
- if(rank<=3)wrap.classList.add('podium');
- else make('div','rank-rays',wrap).setAttribute('aria-hidden','true');
  const card=make('div','rank-card',wrap);
- if(rank<=3)drawPodium(card,rank,fitName(player.name));
- else{
-  const medal=make('div','rank-medal',card,'🏁');medal.setAttribute('aria-hidden','true');
-  make('div','rank-kicker',card,'CHÚC MỪNG');
-  const name=make('div','rank-name',card,fitName(player.name));name.dir='auto';
-  make('div','rank-subtitle',card,'đã đạt');
-  make('strong','rank-title',card,'TOP '+rank);
-  make('div','rank-footer',card,'HOÀN THÀNH VÁN ĐẤU');
- }
- if(rank===4){
-  for(let i=0;i<24;i++){const p=make('i','rank-particle',wrap);p.setAttribute('aria-hidden','true');p.style.setProperty('--x',((i*37)%100)+'%');p.style.setProperty('--drift',((i*53)%180-90)+'px');p.style.setProperty('--delay',(i%12*65)+'ms');p.style.setProperty('--spin',(i%2?540:-540)+'deg');p.style.setProperty('--size',(5+i%7)+'px');}
- }
+ drawPodium(card,rank,fitName(player.name));
  rankTimer=setTimeout(()=>{
   clearRank();
   if(demo)onDismiss?.();
@@ -1109,7 +1096,6 @@ function setupKickDemo(){
   button.dataset.rank=rank;
   button.insertAdjacentHTML('afterbegin',crest(rank,'sample-'+rank));
  }
- action(actions,'Top 4',()=>{load(moveExample('rank',3).after);rankEffect(4);});
  action(actions,'Bảng xếp hạng',previewResults,'primary').setAttribute('aria-haspopup','dialog');
  groups[0].tab.click();
  load(moveExample('track').before);
