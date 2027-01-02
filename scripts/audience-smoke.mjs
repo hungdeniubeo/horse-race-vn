@@ -27,7 +27,7 @@ async function checkPodiumCenter(p){
 }
 async function checkStickers(p){
  await p.click('#stickerNav [aria-label="Bộ sticker"]');
- assert.equal(await p.locator('#stickerPacks button').count(),12);
+ assert.equal(await p.locator('#stickerPacks button').count(),16);
  assert.ok(await p.locator('#stickerPacks').evaluate(el=>el.clientHeight>48&&el.scrollWidth<=el.clientWidth+1));
  await p.click('#stickerPacks [aria-label="Corgi"]');
  await p.click('#stickerNav [aria-label="Bộ sau"]');
@@ -214,7 +214,10 @@ try{
  await a.waitForSelector('#messages .chat-sticker[aria-label="Capybara · Lật bàn"]');
  await v.tap('#chatSmile');
  assert.equal(await v.locator('#stickerNav span').textContent(),'Capybara');
- await v.tap('#pickerClose');
+ await v.tap('#stickerNav [aria-label="Bộ sticker"]');
+ await v.tap('#stickerPacks [aria-label="Rùa Tốc Độ"]');
+ await v.tap('#stickerGrid [aria-label="Gửi Rùa Tốc Độ · Quá ngầu"]');
+ await a.waitForSelector('#messages .chat-sticker[aria-label="Rùa Tốc Độ · Quá ngầu"]');
  await v.click('#chatClose');
  for(const [width,height] of [[320,480],[360,640],[390,664],[430,780],[844,390]]){
   await v.setViewportSize({width,height});
@@ -383,8 +386,16 @@ try{
  for(const [width,height] of [[320,480],[390,720],[844,390],[1366,768]]){
   await finish.setViewportSize({width,height});
   await checkStickers(finish);
+  assert.equal(await finish.locator('.sticker-hero p').textContent(),'Capybara · Tắm khoáng');
   await finish.click('#stickerGrid [aria-label="Xem Capybara · Lật bàn"]');
   assert.equal(await finish.locator('.sticker-hero p').textContent(),'Capybara · Lật bàn');
+ }
+ for(const [id,label] of [['dice','Xí Ngầu'],['dragon','Rồng Lộc'],['ghost','Ma Nhí'],['turtle','Rùa Tốc Độ']]){
+  await finish.goto(origin+'/?demo=kick&preview=stickers&pack='+id);
+  await finish.waitForSelector('#stickerGrid button');
+  assert.equal(await finish.locator('#stickerNav span').textContent(),label);
+  assert.equal(await finish.locator('#stickerGrid button').count(),20);
+  assert.ok((await finish.locator('.sticker-hero p').textContent()).startsWith(label+' · '));
  }
  assert.deepEqual(errors,[]);
  console.log('PC, phone, spectator, chat, reaction, restore, 5 layouts and live roll passed.');

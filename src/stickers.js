@@ -72,7 +72,31 @@ const catalog=[
   'Ôm tim','Bỏ ống heo','Trà sữa','Đầu bếp',
   'Ăn mì','Năn nỉ','Nóng máu','Liếc nhẹ',
   'Hết hồn','Khóc ròng','Bó tay','Đầu hàng',
-  'Chơi tới','Huy chương','Chào nha','Ngủ ngon']]
+  'Chơi tới','Huy chương','Chào nha','Ngủ ngon']],
+ ['dice','Xí Ngầu','xi ngau dice xuc xac',[
+  'Quá đỉnh','Xin ra đôi','Đôi sáu','Lại ra một',
+  'Cười xỉu','Khóc ròng','Hết hồn','Nghi lắm',
+  'Chặn đường','Bị đá về bãi','Choáng váng','Đầu hàng',
+  'Tăng tốc','Về đích','Nâng cúp','Lên ngôi',
+  'Lêu lêu','Ôm tim','Chờ dài cổ','Ngủ ngon']],
+ ['dragon','Rồng Lộc','rong con dragon than tai',[
+  'Lì xì','Phun lửa','Soi xúc xắc','Cầu may',
+  'Cười lăn','Khóc thác đổ','Hết hồn','Nổi nóng',
+  'Khoe cơ','Cưỡi mây','Có âm mưu','Run bần bật',
+  'Ăn dưa','Mê quá','Cỏ may mắn','Pháo mừng',
+  'Đánh trống','Huy chương','Năn nỉ','Ngủ ngon']],
+ ['ghost','Ma Nhí','ghost ma con',[
+  'Hù nè','Núp sau xúc xắc','Quá ngầu','Run bần bật',
+  'Cười xỉu','Khóc ròng','Hết hồn','Bay màu',
+  'Xin tha','Núp trong hộp','Cười thầm','Thẻ đỏ',
+  'Đội mồ sống dậy','Đóng băng','Nổi nóng','Yểm bùa',
+  'Tặng hoa','Hôn gió','Đầu hàng','Ngủ ngon']],
+ ['turtle','Rùa Tốc Độ','rua dua turtle rua con',[
+  'Tăng tốc','Lật ngửa','Trượt ván','Về đích',
+  'Cười lăn','Khóc ròng','Hết hồn','Dỗi rồi',
+  'Ngủ giữa đường','Tới lượt rồi','Rụt cổ','Đuối quá',
+  'Trà sữa','Thả tim','Năn nỉ','Soi nước đi',
+  'Tung xúc xắc','Bật tên lửa','Nâng cúp','Quá ngầu']]
 ];
 const aliases=[
  [/Cười/,'haha ha ha vui lol hihi khà khà'],
@@ -90,6 +114,13 @@ const aliases=[
  [/ngầu|chào|Chào/,'kính chào hi yeah'],
  [/Ngủ/,'buồn ngủ mệt zzz'],
  [/Đầu hàng|Bó tay/,'chịu thua thôi'],
+ [/Đôi sáu/,'66 đôi 6 ra đôi sáu xuất chuồng'],
+ [/Lại ra một/,'xui đen 1 nhất'],
+ [/Chặn đường/,'cản kẹt chặn ngựa chắn lối'],
+ [/Bị đá|Đá về|Bay màu/,'đá về chuồng bị đá về bãi kick'],
+ [/Chờ dài cổ|Tới lượt rồi|Lâu quá/,'chờ lâu quá đến tới lượt nhanh lên đi'],
+ [/Thẻ đỏ|Yểm bùa|Hù nè/,'trêu cà khịa chơi xấu'],
+ [/Lì xì|Pháo mừng|Cỏ may mắn/,'tết chúc may mắn lấy hên'],
  [/Hoảng|Run bần|mồ hôi/,'sợ lo hồi hộp']
 ];
 const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d').trim();
@@ -107,12 +138,13 @@ export function findStickers(query){
 // Only the small cover sheet is needed for browsing. The selected pack is
 // fetched once, including when a sticker arrives in a bubble or old message.
 export function drawSticker(el,s,cover=false){
- const slot=cover?s.cover:s.slot,rows=cover?3:5;
+ const slot=cover?s.cover:s.slot,rows=cover?Math.ceil(packs.length/4):5;
  el.className='chat-sticker';
  el.setAttribute('role','img');
  el.setAttribute('aria-label',s.label);
  el.title=s.label;
- el.style.backgroundImage='url("'+new URL('./stickers-'+(cover?'covers':s.id)+'-v2.svg',import.meta.url).href+'")';
+ const file=cover?'stickers-covers-v3.svg':'stickers-'+s.id+'-v2.svg';
+ el.style.backgroundImage='url("'+new URL('./'+file,import.meta.url).href+'")';
  el.style.backgroundSize='400% '+rows*100+'%';
  el.style.backgroundPosition=(slot%4*100/3)+'% '+(Math.floor(slot/4)*100/(rows-1))+'%';
 }

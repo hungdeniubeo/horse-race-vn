@@ -23,6 +23,7 @@ export function setupStickerPicker(panel,send,close){
  }
  function choose(id){
   search.blur();search.value='';selected=id;render();
+  if(demo&&packs.includes(id))send(stickers.find(s=>s.pack===id).token);
  }
  const home=iconButton(nav,'','Bộ sticker',()=>choose('all'));
  home.innerHTML=svg('<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>');
@@ -74,7 +75,14 @@ export function setupStickerPicker(panel,send,close){
  search.onkeydown=e=>{
   if(e.key==='Enter'){e.preventDefault();search.blur();}
  };
- if(demo){recent.hidden=true;render();return;}
+ if(demo){
+  recent.hidden=true;
+  const id=new URLSearchParams(location.search).get('pack');
+  const first=stickers.find(s=>s.id===id);
+  if(first)choose(first.pack);
+  else{render();send(stickers[0].token);}
+  return;
+ }
  // Keep the picker attached to the composer as the keyboard opens and closes.
  function position(){
   if(panel.hidden)return;
@@ -128,6 +136,5 @@ export function setupStickerGallery(){
   const s=stickerFor(token);
   drawSticker(image,s);name.textContent=s.label;
  };
- preview(stickers[0].token);
  setupStickerPicker(panel,preview,()=>{});
 }
