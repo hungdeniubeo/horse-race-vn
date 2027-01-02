@@ -16,6 +16,15 @@ async function centered(p,selector){
  });
  assert.ok(offsets.every(n=>n<1),selector+' is off center: '+offsets.join(','));
 }
+async function checkPodiumCenter(p){
+ const offsets=await p.locator('#board > .podium').evaluate(el=>{
+  const rect=selector=>el.parentElement.querySelector(selector).getBoundingClientRect();
+  const center=rect('.center'),card=rect('.rank-card'),crest=rect('.podium-crest');
+  return [Math.abs(card.x+card.width/2-center.x-center.width/2),
+   Math.abs((crest.top+card.bottom)/2-center.y-center.height/2)];
+ });
+ assert.ok(offsets.every(n=>n<1),'Podium off board center: '+offsets.join(','));
+}
 async function checkStickers(p){
  const boxes=await p.locator('#stickerGrid button').evaluateAll(nodes=>nodes.map(el=>{
   const {top,bottom,left,right}=el.getBoundingClientRect();return {top,bottom,left,right};
@@ -246,6 +255,8 @@ try{
    return [cs.pointerEvents,cs.backgroundImage,cs.backgroundColor,cs.animationDuration];
   });
   assert.deepEqual(style,['none','none','rgba(0, 0, 0, 0)','1.8s']);
+  await finish.locator('.podium-crest').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+  await checkPodiumCenter(finish);
   if(rank<3){
    await finish.tap('#rollTray');
    await finish.waitForSelector('#dice [aria-label="Đang tung"]');
@@ -317,6 +328,8 @@ try{
    .filter(animation=>animation.effect.getTiming().iterations===1).map(animation=>animation.finished)));
   for(const [width,height] of [[320,480],[390,720],[844,390],[1366,768]]){
    await finish.setViewportSize({width,height});
+   await finish.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   await checkPodiumCenter(finish);
    const outside=await finish.evaluate(()=>['.podium-crest','.rank-title','.finish-line','.rank-card'].filter(selector=>{
     const r=document.querySelector(selector).getBoundingClientRect();
     return !r.width||r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1;

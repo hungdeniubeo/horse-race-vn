@@ -57,7 +57,7 @@ function celebrateRank(player,onDismiss){
  clearRank();
  podiumSound(rank);
  // A board decoration, never a dialog. The next player can already roll.
- const wrap=make('div','rank-celebration',demo?document.body:$('board'));
+ const wrap=make('div','rank-celebration',demo&&rank===4?document.body:$('board'));
  wrap.dataset.rank=rank;
  wrap.setAttribute('role','status');
  wrap.style.animationDuration=RANK_DURATION+'ms';
@@ -1032,8 +1032,12 @@ function setupKickDemo(){
   const stage=document.querySelector('.play-area'),box=stage.getBoundingClientRect();
   if(box.top<0||box.bottom>innerHeight)stage.scrollIntoView({block:'start'});
  };
+ // The gallery is above the board on phones. Keep the medal in sight on rotation.
+ window.addEventListener('resize',()=>{
+  if($('board').querySelector('.podium'))showStage();
+ });
  const motion=async(example,rank)=>{
-  if(!rank)showStage();
+  showStage();
   load(example.before);currentJob={type:'move',motion:example.motion};renderHorses();
   try{await playMotion($('board'),example.motion,new AbortController().signal,turnsForView(),{startAt:Date.now()+420});}
   finally{state=example.after;currentJob=null;renderHorses();}
@@ -1111,7 +1115,10 @@ function setupKickDemo(){
  load(moveExample('track').before);
  const preview=params.get('preview');
  if(preview==='results')previewResults();
- else if(/^top[123]$/.test(preview))rankEffect(Number(preview.at(-1)),'Bạn');
+ else if(/^top[123]$/.test(preview)){
+  showStage();
+  rankEffect(Number(preview.at(-1)),'Bạn');
+ }
 }
 if(demo)setupKickDemo();
 else{
