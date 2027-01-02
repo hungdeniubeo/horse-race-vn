@@ -13,6 +13,18 @@ export class MemoryStore {
     for(const push of this.listeners.get(code)||[])push({kind:'message',code,entry});
     return [entry];
   }
+  async reactTo(code,channelId,id,actor,emoji){
+    const items=this.messages.get(code);
+    if(items?.id!==channelId)return null;
+    const index=items.history.findIndex(m=>m.id===id);
+    if(index<0)return null;
+    const original=items.history[index],votes={...original.votes};
+    if(emoji)votes[actor]=emoji;else delete votes[actor];
+    const entry={...original,votes,revision:(original.revision||0)+1};
+    items.history[index]=entry;
+    for(const push of this.listeners.get(code)||[])push({kind:'message',code,entry});
+    return entry;
+  }
   async listen(code,signal,ready,push){
     const group=this.listeners.get(code)||new Set();
     this.listeners.set(code,group);group.add(push);
@@ -116,6 +128,29 @@ export class RedisStore {
     const sent=await this.command('EVAL',script,1,list,JSON.stringify(entry),TTL,topic,frame);
     if(Number(sent)===2)await this.command('PUBLISH',topic,frame).catch(()=>{});
     return [entry];
+  }
+  async reactTo(code,channelId,id,actor,emoji){
+    // The list shifts on LPUSH. Find and update the entry in one atomic operation.
+    const script=`for i,row in ipairs(redis.call('LRANGE',KEYS[1],0,99)) do
+      if string.find(row,ARGV[1],1,true) then
+        local msg=cjson.decode(row)
+        if msg.id==ARGV[1] then
+          msg.votes=msg.votes or {}
+          if ARGV[3]=='' then msg.votes[ARGV[2]]=nil else msg.votes[ARGV[2]]=ARGV[3] end
+          msg.revision=(msg.revision or 0)+1
+          local updated=cjson.encode(msg)
+          redis.call('LSET',KEYS[1],i-1,updated)
+          return updated
+        end
+      end
+    end
+    return false`;
+    const result=await this.command('EVAL',script,1,'horse-chat:'+code+':'+channelId,id,actor,emoji);
+    if(!result)return null;
+    const entry=JSON.parse(result);
+    const frame=Buffer.from(JSON.stringify({kind:'message',code,entry})).toString('base64url');
+    await this.command('PUBLISH',channel(code),frame).catch(()=>{});
+    return entry;
   }
   async listen(code,signal,ready,push){
     const topic=channel(code);

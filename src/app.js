@@ -571,7 +571,12 @@ $('action').onclick=()=>{
 // and mobile browsers returning from the background).
 document.addEventListener('pointerdown',unlockSound,{capture:true});
 document.addEventListener('keydown',unlockSound,{capture:true});
-$('sound').textContent=soundEnabled()?'🔊':'🔇';$('sound').onclick=()=>{$('sound').textContent=toggleSound()?'🔊':'🔇';};
+function showSound(enabled){
+ $('sound').setAttribute('aria-pressed',String(enabled));
+ $('sound').title=enabled?'Tắt âm thanh':'Bật âm thanh';
+}
+showSound(soundEnabled());
+$('sound').onclick=()=>showSound(toggleSound());
 function seats(){
  const count=Number($('count').value),area=$('seatSettings');area.replaceChildren();
  localSeats(count).forEach(({color,name:defaultName,bot},i)=>{

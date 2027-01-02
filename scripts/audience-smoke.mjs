@@ -8,6 +8,25 @@ const page=async phone=>{
  p.on('pageerror',e=>{console.error(e);errors.push(e.message);});p.setDefaultTimeout(6500);return p;
 };
 async function shot(p,name){if(process.env.SHOTS)await p.screenshot({path:'../'+name+'.png'});}
+async function centered(p,selector){
+ await p.waitForSelector(selector);
+ const offsets=await p.locator(selector).evaluate(button=>{
+  const box=button.getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect();
+  return [Math.abs(box.x+box.width/2-icon.x-icon.width/2),Math.abs(box.y+box.height/2-icon.y-icon.height/2)];
+ });
+ assert.ok(offsets.every(n=>n<1),selector+' is off center: '+offsets.join(','));
+}
+async function checkDialogs(p,phone){
+ await p.goto(origin);
+ await centered(p,'#sound');
+ for(const [trigger,close] of [['new','closeSetup'],['rulesButton','closeRules'],['onlineButton','onlineClose'],...(phone?[['playersButton','closePlayers']]:[])]){
+  await p.click('#'+trigger);
+  await centered(p,'#'+close);
+  assert.ok(await p.locator('dialog[open]').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Wide dialog: '+close);
+  await p.click('#'+close);
+  await p.waitForSelector('dialog[open]',{state:'detached'});
+ }
+}
 async function checkDesktop(p,count){
  // Chat is visible in the lobby too. Wait for the game snapshot before measuring.
  await p.waitForSelector('html.at-table #side > #chatDock #chatInput');
@@ -37,7 +56,13 @@ async function checkDesktop(p,count){
 }
 try{
  const a=await page(false),b=await page(true),v=await page(true);
- await a.goto(origin);
+ await checkDialogs(a,false);
+ await checkDialogs(b,true);
+ await b.setViewportSize({width:320,height:480});
+ await checkDialogs(b,true);
+ await b.setViewportSize({width:844,height:390});
+ await checkDialogs(b,true);
+ await b.setViewportSize({width:390,height:720});
  await a.click('#onlineButton');await a.fill('#onlineName','Hùng');await a.click('#createRoom');
  await a.waitForSelector('#roomCode');const code=await a.locator('#roomCode').textContent();
  const url=origin+'/?room='+code;
@@ -46,6 +71,9 @@ try{
  assert.ok((await b.inputValue('#lobbyName')).trim().length>0);
  assert.equal(await b.locator('#chatInput').isVisible(),false);
  await b.click('#lobbyChatButton');await b.waitForSelector('#chatInput');
+ await b.tap('#chatSmile');await b.tap('#chatIcons button');
+ assert.equal(await b.inputValue('#chatInput'),'😂');
+ await b.fill('#chatInput','');
  await b.click('#lobbyChatButton');assert.equal(await b.locator('#chatInput').isVisible(),false);
  assert.equal(await a.locator('#chatInput').isVisible(),true);
  await shot(a,'lobby');await a.click('#startRoom');
@@ -68,7 +96,36 @@ try{
  assert.equal(await a.locator('#messages span').last().textContent(),'<b>Thử chat liên tục</b>');
  await a.fill('#chatInput','Chào Thỏ 🐰');await a.press('#chatInput','Enter');
  await v.waitForFunction(()=>document.querySelectorAll('#messages>div').length===4);
+ await centered(v,'#chatClose');await centered(v,'#chatSmile');await centered(v,'#chatSend');
+ await v.tap('#messages > div:last-child .message-like');
+ await v.getByRole('button',{name:'Haha',exact:true}).tap();
+ await a.waitForFunction(()=>document.querySelector('#messages > div:last-child .message-like').textContent==='😂 1');
+ await a.click('#messages > div:last-child .message-like');
+ await a.getByRole('button',{name:'Thích',exact:true}).click();
+ await v.waitForFunction(()=>document.querySelector('#messages > div:last-child .message-like').textContent.endsWith(' 2'));
+ await v.tap('#messages > div:last-child .message-like');
+ await v.getByRole('button',{name:'Haha',exact:true}).tap();
+ await a.waitForFunction(()=>document.querySelector('#messages > div:last-child .message-like').textContent==='👍 1');
+ await v.fill('#chatInput','A B');
+ await v.locator('#chatInput').evaluate(input=>input.setSelectionRange(1,2));
+ await v.tap('#chatSmile');await v.tap('#chatIcons button');await v.tap('#chatIcons button');
+ assert.equal(await v.inputValue('#chatInput'),'A😂😂B');
+ await v.tap('#chatSmile');
+ await v.focus('#chatInput');
+ await v.evaluate(()=>{
+  Object.defineProperty(window.visualViewport,'height',{configurable:true,value:310});
+  window.visualViewport.dispatchEvent(new Event('resize'));
+ });
+ assert.ok(await v.locator('#chatDock').evaluate(el=>{
+  const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=311;
+ }));
+ await v.evaluate(()=>{
+  delete window.visualViewport.height;
+  window.visualViewport.dispatchEvent(new Event('resize'));
+ });
  await shot(v,'chat');await shot(a,'pc');
+ await v.click('#chatClose');await v.tap('#chatButton');
+ assert.equal(await v.inputValue('#chatInput'),'A😂😂B');
  await v.click('#chatClose');
  await v.click('#emojiButton');await v.locator('#emojiPicker button').first().click();
  await a.waitForFunction(()=>document.querySelectorAll('#messages>div').length===5);
@@ -81,6 +138,14 @@ try{
   await v.waitForFunction(()=>document.querySelector('#new').getBoundingClientRect().right<=innerWidth+1);
   const clipped=await v.evaluate(()=>['chatButton','sound','playersButton','audienceCount','board','dice','action','turnCard'].filter(id=>{const b=document.getElementById(id).getBoundingClientRect();return b.left<0||b.right>innerWidth+1||b.bottom>innerHeight+1||!b.width;}));
   assert.deepEqual(clipped,[],width+' '+clipped);
+  await v.tap('#chatButton');await v.waitForSelector('#chatDock');
+  await v.tap('#chatSmile');
+  const fits=await v.evaluate(()=>['chatDock','chatClose','chatSmile','chatInput','chatIcons','chatSend'].every(id=>{
+   const el=document.getElementById(id),r=el.getBoundingClientRect();
+   return r.width&&r.height&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.top>=0;
+  }));
+  assert.ok(fits,'Chat outside viewport at '+width);
+  await v.tap('#chatClose');
  }
  assert.equal(await a.locator('#chatButton').isVisible(),false);
  await a.click('#action');await v.waitForSelector('#dice [aria-label="Đang tung"]');
@@ -138,6 +203,7 @@ try{
   }
  }
  await finish.waitForSelector('#resultDialog');
+ await centered(finish,'#resultClose');
  assert.equal(await finish.locator('.rank-celebration').count(),0);
  assert.equal(await finish.locator('#resultTable .score-row').count(),4);
  assert.equal(await finish.locator('#resultDialog .score-note').count(),0);

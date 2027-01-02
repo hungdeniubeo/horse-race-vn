@@ -1,7 +1,7 @@
 import {fitName,nickname} from '../src/names.js';
 import {randomBytes,randomInt} from 'node:crypto';
 import {newGame,legalMoves,resolveRolls,applyMove,resolveMove,upgradeBoardState} from '../src/engine.js';
-import {viewerLimit} from '../src/audience.js';
+import {viewerLimit,messageReactions} from '../src/audience.js';
 import {DEFAULT_COLOR,availableColor} from '../src/view.js';
 import {describeMove} from '../src/motion.js';
 import {CAPTURE_LEAD_MS} from '../src/timing.js';
@@ -106,10 +106,18 @@ export function makeRoomService(store,{rng=()=>randomInt(6)/6}={}){
         if(p||v)return {room:publicRoom(room,token)};
         if(room.viewers.length>=viewerLimit)fail(409,'Khu vực xem đã đầy. Vui lòng thử lại sau.');
         v={...seat(nameOf(body.name,room)),seen:Date.now()};room.viewers.push(v);issuedToken=v.token;
-      }else if(['react','chat','messages'].includes(action)){
+      }else if(['react','chat','messages','messageReaction'].includes(action)){
         const member=p||v;
         if(!member)fail(401,'Hãy vào phòng trước khi trò chuyện.');
         if(action==='messages')return {messages:await store.chat(roomCode,room.chatKey)};
+        if(action==='messageReaction'){
+          const {id,emoji}=body;
+          if(typeof id!=='string'||!/^[a-f0-9]{24}$/.test(id)||
+             (emoji!==''&&!messageReactions.some(([icon])=>icon===emoji)))fail(400,'Cảm xúc không hợp lệ.');
+          const entry=await store.reactTo(roomCode,room.chatKey,id,member.id,emoji);
+          if(!entry)fail(404,'Tin nhắn không còn trong lịch sử.');
+          return {messages:[entry]};
+        }
         const reaction=action==='react',input=reaction?body.emoji:body.text;
         if(typeof input!=='string'||!input.trim()||input.length>(reaction?40:500))fail(400,'Nội dung không hợp lệ.');
         const entry={id:randomBytes(12).toString('hex'),at:Date.now(),actor:member.id,name:member.name,

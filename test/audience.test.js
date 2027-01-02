@@ -189,3 +189,26 @@ test('abandoned viewers disappear from an idle table without invalidating a roll
  assert.ok(fresh.room.version>room.version);
  await post('roll',host.token,{version:room.version});
 });
+
+test('members can change or remove a chat reaction without adding a message or advancing play',async t=>{
+ const {db,code,watch,host,start,post,get}=await setup();
+ await start();
+ const v=await watch('Gấu'),before=await get(v.token);
+ const {messages:[msg]}=await post('chat',host.token,{text:'Hay quá 🐴'});
+ const react=(token,emoji,id=msg.id)=>post('messageReaction',token,{id,emoji,actor:host.room.me});
+ await assert.rejects(react(null,'😂'),{status:401});
+ await assert.rejects(react(v.token,'<b>'),{status:400});
+ await assert.rejects(react(v.token,'😂','0'.repeat(24)),{status:404});
+ const stream=dataLines(await makeLiveHandler(db)(new Request('http://local/api/live?code='+code,{headers:{Authorization:'Bearer '+host.token}})));
+ t.after(()=>stream.return());await stream.next();
+ await Promise.all([react(v.token,'😂'),react(host.token,'❤️')]);
+ await stream.next();
+ const {entry}=JSON.parse((await stream.next()).value);
+ assert.equal(entry.id,msg.id);assert.equal(entry.revision,2);
+ assert.deepEqual(entry.votes,{[v.room.me]:'😂',[host.room.me]:'❤️'});
+ await react(v.token,'👍');await react(host.token,'');
+ const {messages}=await post('messages',v.token);
+ assert.equal(messages.length,1);assert.equal(messages[0].text,msg.text);
+ assert.deepEqual(messages[0].votes,{[v.room.me]:'👍'});
+ assert.equal((await get(host.token)).version,before.version);
+});
