@@ -16,6 +16,7 @@ function play(source,chain,start,duration,signal){
  end.connect(context.destination);
  source.onended=()=>{voices.delete(stop);signal?.removeEventListener('abort',stop);source.disconnect();for(const node of chain)node.disconnect();};
  source.start(start);source.stop(start+duration);
+ return stop;
 }
 function envelope(start,duration,volume,attack=.004){
  const gain=context.createGain();
@@ -66,12 +67,103 @@ function bell(t,freq,length,volume,signal){
 }
 
 // ---- Game sounds ----
-// Dice tumbling: irregular knocks, then one solid landing.
-export function diceSound(){
- if(soundStatus()!=='ready')return;
- const t=context.currentTime+.004;
- [[0,720,.13],[.052,930,.10],[.098,640,.12],[.17,820,.10],[.25,470,.22]]
-  .forEach(([delay,pitch,volume])=>knock(t+delay,pitch,volume));
+// Short, non-harmonic resonances of resin edges and the felt-lined tray.
+// Cache only the individual hits. A roll uses one source, including both dice.
+// The highest mode is below 5 kHz. Web Audio resamples to the output device.
+const diceRate=24000;
+let diceKit,seed=57231;
+function variation(){
+ seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+ return seed/4294967296;
+}
+function makeDiceKit(rate){
+ function sample(seconds,modes,grain){
+  const data=new Float32Array(Math.ceil(rate*seconds));
+  const fast=1-Math.exp(-2*Math.PI*5600/rate),slow=1-Math.exp(-2*Math.PI*800/rate);
+  const decay=Math.exp(-1/(rate*.005));
+  let low=0,high=0,peak=0;
+  for(let i=0;i<data.length;i++){
+   high+=(variation()*2-1-high)*fast;
+   low+=(high-low)*slow;
+   data[i]=(high-low)*grain;
+   grain*=decay;
+  }
+  // Damped resonators. Keep expensive operations outside the sample loop.
+  for(const [hz,level,seconds] of modes){
+   const w=2*Math.PI*hz/rate,r=Math.exp(-1/(seconds*rate)),a=2*r*Math.cos(w);
+   let x=0,y=-level*Math.sin(w)/r;
+   for(let i=0;i<data.length;i++){
+    data[i]+=x;
+    const next=a*x-r*r*y;
+    y=x;x=next;
+   }
+  }
+  for(let i=0;i<data.length;i++){
+   data[i]*=Math.min(1,i/(rate*.00028));
+   peak=Math.max(peak,Math.abs(data[i]));
+  }
+  for(let i=0;i<data.length;i++)data[i]/=peak;
+  return data;
+ }
+ return {
+  tray:sample(.1,[[202,.48,.016],[337,.45,.011],[544,.33,.009],[808,.23,.007],[1250,.25,.005]],1.3),
+  edge:sample(.052,[[1020,.34,.005],[1830,.42,.005],[2930,.38,.004],[4210,.24,.003]],1.65),
+  corner:sample(.045,[[783,.33,.006],[1451,.46,.005],[2410,.39,.004],[3650,.32,.004]],1.55)
+ };
+}
+function prepareDiceKit(){diceKit??=makeDiceKit(diceRate);}
+if(enabled)globalThis.requestIdleCallback?.(prepareDiceKit);
+
+export function diceSound(duration=830,force=.45,count=2){
+ if(soundStatus()!=='ready'||!context.createBufferSource||!context.createBuffer)return;
+ prepareDiceKit();
+ const rate=diceRate;
+ const frames=Math.ceil(rate*duration/1000),buffer=context.createBuffer(2,frames,rate);
+ const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
+ const strength=.85+.36*force;
+ function mix(data,phase,level,speed,pan){
+  const start=Math.round(phase*frames),gain=level*strength;
+  for(let i=start,p=0;i<frames&&p<data.length-1;i++,p+=speed){
+   const j=Math.floor(p),v=(data[j]+(data[j+1]-data[j])*(p-j))*gain;
+   left[i]+=v*(1-pan);right[i]+=v*(1+pan);
+  }
+ }
+ // A short brush as the dice leave the hand, then the clatter of hard edges.
+ let air=0;
+ const length=Math.round(frames*.54);
+ for(let i=0;i<length;i++){
+  air+=(variation()*2-1-air)*.21;
+  left[i]=right[i]=air*.047*strength*Math.sin(Math.PI*i/length);
+ }
+ for(let die=0;die<count;die++){
+  const pan=count===1?0:(die ? .16 : -.16);
+  const pitch=(die?1.06:.94)+.08*(variation()-.5);
+  function hit(phase,body,click){
+   const speed=pitch*(.92+.16*variation());
+   const edge=variation()<.5?diceKit.edge:diceKit.corner;
+   mix(diceKit.tray,phase,body,speed,pan);
+   mix(edge,phase,click,speed,pan);
+   mix(edge,phase+.009+variation()*.012,click*.32,speed*.81,pan);
+  }
+  hit(.006+die*.034,.08,.18);
+  hit(.087+die*.052+variation()*.041,.04,.13);
+  hit(.21+die*.058+variation()*.045,.02,.1);
+  if(die===0)hit(.357+variation()*.063,.02,.074);
+  // Match tossPose's landings and the second die's slightly later flight.
+  hit(.58+die*.035,.32,.27);
+  hit(.645+die*.047+variation()*.027,.075,.145);
+  if(die===0)hit(.74+variation()*.02,.041,.072);
+  hit(.81+die*.02,.18,.18);
+  hit(.92+die*.027+variation()*.012,.083,.088);
+ }
+ // Taper the last contact even on a shortened observer animation.
+ const fade=Math.ceil(rate*.008);
+ for(let i=0;i<fade;i++){
+  left[frames-1-i]*=i/fade;right[frames-1-i]*=i/fade;
+ }
+ const source=context.createBufferSource();
+ source.buffer=buffer;
+ return play(source,[],context.currentTime,frames/rate);
 }
 
 export function captureSound(combo=false,signal){

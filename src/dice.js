@@ -1,3 +1,4 @@
+import {diceSound} from './effects.js';
 import {GLScene,roundedCube,rx,ry,rz,mul} from './webgl.js';
 // Only the final face is shown at rest. The rolling mesh uses the same numbering.
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
@@ -62,7 +63,9 @@ export class DiceDisplay {
   this.setup(values.length);this.cancel();this.animated=true;const serial=this.serial;
   this.prepare();
   // Absorb up to one observer poll of network delay while keeping the roll readable.
-  const duration=Math.max(420,710+force*270-Math.min(320,Math.max(0,late))),start=performance.now();
+  const duration=Math.max(420,710+force*270-Math.min(320,Math.max(0,late)));
+  this.stopSound=diceSound(duration,force,values.length);
+  const start=performance.now();
   const previous=this.items.map((_,i)=>this.values[i]||(i?5:6));
   let facesReady=false;
   this.items.forEach(({stage})=>stage.setAttribute('aria-label','Đang tung'));
@@ -101,7 +104,7 @@ export class DiceDisplay {
     });
     if(done){
      this.el.classList.toggle('rolling',false);
-     this.clearFlight();this.animated=false;this.finish=null;this.show(values,values.length);resolve();
+     this.clearFlight();this.stopSound=null;this.animated=false;this.finish=null;this.show(values,values.length);resolve();
     }else this.frame=requestAnimationFrame(next);
    };
    this.frame=requestAnimationFrame(next);
@@ -113,6 +116,7 @@ export class DiceDisplay {
   for(const {face} of this.items)if(face.style)face.style.opacity='';
  }
  cancel(){
+  this.stopSound?.();this.stopSound=null;
   this.clearFlight();
   this.serial++;this.animated=false;cancelAnimationFrame(this.frame);
   this.el.classList.toggle('rolling',false);

@@ -14,7 +14,7 @@ import {isCapture,presentationPlan} from './presentation.js';
 import {phoneQuery,setupPhone,bindRollPress} from './phone.js';
 import {RoomFeed} from './live.js';
 import {OnlineClient,roomUpdate} from './online.js';
-import {unlockSound,soundEnabled,toggleSound,diceSound,podiumSound,homeSound} from './effects.js';
+import {unlockSound,soundEnabled,toggleSound,podiumSound,homeSound} from './effects.js';
 import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
 import {homeShortcut,previewGroups,previewRoute,routeDots,arrowPlacement,approachAngle,destinationArt} from './move-preview.js';
 import {playMotion,turnEffect,kickCue} from './animation.js';
@@ -475,7 +475,7 @@ async function runAnimation(){
      if(moving)job.startAt=start;
    }
    if(job.type==='roll'){
-     diceSound();const playback=diceDisplay.roll(job.dice,job.force,job.at?client.serverNow()-job.at:0);render();await playback;
+     const playback=diceDisplay.roll(job.dice,job.force,job.at?client.serverNow()-job.at:0);render();await playback;
      if(generation!==animationId)return;
      if(job.outcome&&job.outcome!=='move'){job.revealed=true;render();await new Promise(resolve=>setTimeout(resolve,revealDelay(job.outcome,!!room)));}
    }else{render();await playMotion($('board'),job.motion,animationAbort.signal,turnsForView(),{id:job.id,startAt:job.startAt,now:()=>client.serverNow()});}
@@ -1062,7 +1062,7 @@ function setupKickDemo(){
  ['Đi 5 ô',()=>motion(moveExample('track'))],['Đến cửa chuồng',()=>motion(moveExample('gate'))],['Vào chuồng',()=>motion(moveExample('entry'))],['Lên bậc 6',()=>motion(milestoneExample(true))]]);
  group('Đá ngựa',[
  ['Ra quân',()=>motion(milestoneExample(false))],['Ra quân đá ngay',()=>motion(milestoneExample(false,true))],['Đá một quân',()=>motion(kickExample(false))],['Đá đôi',()=>motion(kickExample(true))]]);
- const roll=async(dice)=>{load(moveExample('track').before);$('dice').scrollIntoView({block:'nearest'});diceSound();await diceDisplay.roll(dice,.5,0);$('round').textContent=dice.join(' + ');};
+ const roll=async(dice)=>{load(moveExample('track').before);$('dice').scrollIntoView({block:'nearest'});await diceDisplay.roll(dice,.5,0);$('round').textContent=dice.join(' + ');};
  const rolls=group('Xúc xắc',[
  ['Tung thường',()=>roll([2,3])],['Tung đôi',()=>roll([6,6])],['Tung 1–6',()=>roll([1,6])],['Chuyển lượt',async()=>{turnEffect(controls);caption.textContent='Đến lượt người chơi tiếp theo';}],['Không có nước đi',async()=>{await roll([2,3]);caption.textContent='Không có nước đi · chuyển lượt';}],['Tung tiếp',async()=>{await roll([1,6]);caption.textContent='Kẹt nước · Gieo lại…';await new Promise(r=>setTimeout(r,revealDelay('reroll',true)));await roll([3,4]);}]]);
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -1075,7 +1075,7 @@ function setupKickDemo(){
   await pause(PACE.insuranceLanded);
   caption.textContent='Gieo xúc xắc';
   $('dice').scrollIntoView({block:'nearest'});
-  diceSound();await diceDisplay.roll(example.dice,.5,0);
+  await diceDisplay.roll(example.dice,.5,0);
   await pause(revealDelay('auto',true));
   caption.textContent='2 + 3 · Ngựa vừa ra tiến 5 ô';
   await motion(example.move);
