@@ -54,16 +54,23 @@ async function checkDesktop(p,count){
    const clipped=['board','dice','playersPanel','chatDock','chatInput','chatSend'].filter(id=>{
     const r=rect(id);return !r.width||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1;
    });
+   const rows=new Set(cards.map(card=>card.getBoundingClientRect().top)).size;
+   const badgeFits=cards.every(card=>{
+    const meter=card.querySelector('.player-insurance'),badge=card.querySelector('.turn-tag,.rank-tag');
+    return !meter||!badge||meter.getBoundingClientRect().right<=badge.getBoundingClientRect().left;
+   });
    return {
     clipped,
-    rows:new Set(cards.map(card=>card.getBoundingClientRect().top)).size,
+    compact:rows===(cards.length===4&&rect('players').width<428?2:1)&&rect('playersPanel').height<=rows*70+36,
+    badgeFits,
+    controls:rect('turnCard').bottom-rect('action').bottom<=18&&rect('action').height>=40,
     fits:cards.every(card=>card.scrollWidth<=card.clientWidth+1),
     ordered:rect('turnCard').bottom<rect('playersPanel').top&&rect('playersPanel').bottom<rect('chatDock').top,
-    readable:rect('messages').height>=(innerHeight>=720?76:48),
+    readable:rect('messages').height>=(innerHeight>=720?132:92),
     duplicate:rect('openHistory').width>0
    };
   });
-  assert.deepEqual(layout,{clipped:[],rows:Math.ceil(count/2),fits:true,ordered:true,readable:true,duplicate:false},
+  assert.deepEqual(layout,{clipped:[],compact:true,badgeFits:true,controls:true,fits:true,ordered:true,readable:true,duplicate:false},
    count+' seats at '+width+'x'+height+' '+JSON.stringify(layout));
  }
  await p.setViewportSize({width:1366,height:900});
@@ -188,26 +195,28 @@ try{
  }
  assert.equal(await a.locator('#chatButton').isVisible(),false);
  await a.click('#action');await v.waitForSelector('#dice [aria-label="Đang tung"]');
- // A separate full table with long names, an active chat and a fresh restore.
- const full=await page(false);
- const post=async(action,code,token,body)=>{
-  const res=await full.request.post(origin+'/api/room'+(code?'?code='+code:''),{
-   headers:token?{Authorization:'Bearer '+token}:{},data:{action,...body}
-  });
-  assert.ok(res.ok());return res.json();
- };
- const host=await post('create',null,null,{name:'H'.repeat(40),color:0});
- const table=host.room.code;
- for(let color=1;color<=3;color++)await post('join',table,null,{name:'Người chơi '+color+' 🐴'.repeat(20),color});
- await post('start',table,host.token,{});
- await post('chat',table,host.token,{text:'🐴'.repeat(240)});
- await full.addInitScript(({table,token})=>sessionStorage.setItem('horse-room:'+table,token),{table,token:host.token});
- await full.goto(origin+'/?room='+table);
- await full.waitForSelector('#messages > div');
- await checkDesktop(full,4);
- await full.click('#logTab');await full.waitForSelector('#turnHistory');
- await full.click('#talkTab');await full.waitForSelector('#messages');
- await full.close();
+ // Restore three and four seats with long names and a populated chat.
+ for(const count of [3,4]){
+  const full=await page(false);
+  const post=async(action,code,token,body)=>{
+   const res=await full.request.post(origin+'/api/room'+(code?'?code='+code:''),{
+    headers:token?{Authorization:'Bearer '+token}:{},data:{action,...body}
+   });
+   assert.ok(res.ok());return res.json();
+  };
+  const host=await post('create',null,null,{name:'H'.repeat(40),color:0});
+  const table=host.room.code;
+  for(let color=1;color<count;color++)await post('join',table,null,{name:'Người chơi '+color+' 🐴'.repeat(20),color});
+  await post('start',table,host.token,{});
+  await post('chat',table,host.token,{text:'🐴'.repeat(240)});
+  await full.addInitScript(({table,token})=>sessionStorage.setItem('horse-room:'+table,token),{table,token:host.token});
+  await full.goto(origin+'/?room='+table);
+  await full.waitForSelector('#messages > div');
+  await checkDesktop(full,count);
+  await full.click('#logTab');await full.waitForSelector('#turnHistory');
+  await full.click('#talkTab');await full.waitForSelector('#messages');
+  await full.close();
+ }
  // Rehearse each finish in the real four-seat game. The next player
  // must be able to roll through the medal, before it disappears.
  const finish=await page(true);

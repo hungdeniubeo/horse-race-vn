@@ -414,7 +414,9 @@ function render(){
    homeCount.title=count+' trong chuồng';
    if(!over&&!pl.rank&&pl.insuranceState!=='done'){
     const paused=!insuranceEligible(pl);
-    const insurance=make('small','player-insurance',info,'Bảo hiểm '+pl.releaseMisses+'/'+MERCY_MISSES);
+    const insurance=make('small','player-insurance',info);
+    make('span','insurance-label',insurance,'Bảo hiểm ');
+    make('span','',insurance,pl.releaseMisses+'/'+MERCY_MISSES);
     if(paused)make('span','insurance-paused',insurance,' · Tạm dừng');
     insurance.title=insurance.textContent;
    }

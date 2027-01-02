@@ -1625,8 +1625,6 @@ html.online:not(.phone) :is(#chatButton,#chatClose) { display:none; }
   --rail:clamp(340px,35vw,clamp(400px,48dvh,520px));
   --gutter:clamp(16px,2vw,32px);
   --board-cap:clamp(480px,100dvh - 130px,920px);
-  --rail-gap:clamp(8px,1.5dvh,16px);
-  --card-pad:clamp(6px,1dvh,11px);
  }
  .at-table:not(.phone) :is(.top,main) {
   max-width:calc(var(--board-cap) + var(--rail) + var(--gutter) + 52px);
@@ -1645,48 +1643,90 @@ html.online:not(.phone) :is(#chatButton,#chatClose) { display:none; }
  .at-table:not(.phone) .side {
   display:grid; grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto auto minmax(126px,1fr);
-  gap:var(--rail-gap); height:calc(var(--board-cap) + 48px);
+  gap:8px; height:calc(var(--board-cap) + 48px);
  }
- .at-table:not(.phone) .turn-card { padding:clamp(9px,1.6dvh,18px) clamp(14px,1.4vw,24px); }
- .at-table:not(.phone) .turn-title { margin-bottom:7px; }
+ .at-table:not(.phone) .turn-card { padding:7px 13px 10px; border-radius:18px; }
+ .at-table:not(.phone) .turn-title { grid-template-rows:16px 28px; margin-bottom:5px; }
+ .at-table:not(.phone) #turnName { font-size:clamp(20px,1.55vw,24px); line-height:28px; }
+ .at-table:not(.phone) #turnName[data-size=long] { font-size:18px; }
  .at-table:not(.phone) .dice {
+  /* Preserve the original face size and headroom for rotating dice. */
   height:clamp(100px,calc(25dvh - 74px),185px);
   --die:clamp(57px,calc(13dvh - 32px),99px);
-  margin:0 0 7px;
+  margin:0 0 8px;
  }
- .at-table:not(.phone) .turn-controls { --button-height:42px; min-height:99px; gap:3px; }
- .at-table:not(.phone) #action { padding-block:7px; }
- .at-table:not(.phone) #hint { font-size:13px; }
- .at-table:not(.phone) #playersPanel { padding:var(--card-pad) 10px; }
- .at-table:not(.phone) #playersPanel .section-title { margin:0 3px 7px; height:21px; }
- .at-table:not(.phone) #playersTitle { font-size:15px; }
+ /* Keep the roll button and feedback on the same line, even while waiting. */
+ .at-table:not(.phone) .turn-controls {
+  display:grid; grid-template-columns:minmax(0,1fr) 39%; grid-template-rows:repeat(3,auto);
+  align-content:center; align-items:center; gap:0 10px;
+  --button-height:40px; min-height:var(--button-height);
+ }
+ .at-table:not(.phone) .turn-controls > :not(#action) { grid-column:1; }
+ .at-table:not(.phone) #action {
+  grid-area:1/2/4/3; padding:5px; font-size:15px; line-height:1.2; overflow-wrap:anywhere;
+ }
+ .at-table:not(.phone) #hint { font-size:13px; line-height:1.3; }
+ .at-table:not(.phone) .turn-controls:has(#action[hidden]) { grid-template-columns:minmax(0,1fr); }
+ .at-table:not(.phone) .turn-controls:has(#action[hidden]) #hint { padding:2px 0; border:0; background:none; }
+ .at-table:not(.phone) #powerArea { padding:1px 0 3px; gap:7px; }
+ .at-table:not(.phone) .power-suffix { display:none; }
+ .at-table:not(.phone) #powerPercent { min-width:39px; padding:1px 3px; font-size:12px; }
+ .at-table:not(.phone) #mercyStatus { padding:1px 0; gap:4px; font-size:11px; line-height:14px; flex-wrap:wrap; }
+ .at-table:not(.phone) .insurance-pips { gap:2px; }
+ .at-table:not(.phone) .insurance-pips i { width:8px; height:5px; }
+ .at-table:not(.phone) #playersPanel { padding:5px 6px 6px; container:roster / inline-size; }
+ .at-table:not(.phone) #playersPanel .section-title { margin:0 4px 4px; height:18px; }
+ .at-table:not(.phone) #playersTitle { font-size:14px; }
  .at-table:not(.phone) #modeLabel { font-size:11px; }
- /* The history tab is always available directly below the roster. */
  .at-table:not(.phone) #openHistory { display:none; }
  .at-table:not(.phone) #showResult { min-height:30px; padding:3px; margin-top:5px; font-size:13px; }
- .at-table:not(.phone) #players { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+ /* A single strip for 2–4 seats. Use two balanced pairs only on narrow rails. */
+ .at-table:not(.phone) #players { grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:4px; }
+ @container roster (width < 428px) {
+  .at-table:not(.phone) #players:has(> :nth-child(4)) {
+   grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+ }
  .at-table:not(.phone) #players .player-card {
-  grid-template-columns:clamp(26px,7.7cqi,36px) minmax(0,1fr);
-  grid-template-rows:auto auto; gap:5px 6px;
-  padding:var(--card-pad) 7px;
-  border-radius:10px;
+  container:seat / inline-size; grid-template-columns:20px minmax(0,1fr) auto;
+  grid-template-rows:20px 16px 17px; gap:2px 3px;
+  padding:4px; border-radius:9px; min-width:0; white-space:nowrap;
  }
  .at-table:not(.phone) #players .player-card:not(.active) { background:#fffdf7; border-color:#eadabe; }
  .at-table:not(.phone) #players .avatar { grid-area:1/1; }
- .at-table:not(.phone) #players .player-info { display:block; grid-area:1/2; line-height:14px; white-space:nowrap; }
- .at-table:not(.phone) #players .player-heading { flex-wrap:nowrap; gap:4px; margin-bottom:2px; }
- .at-table:not(.phone) #players .player-heading strong { font-size:clamp(13px,3.45cqi,15px); line-height:18px; }
- .at-table:not(.phone) #players :is(.turn-tag,.rank-tag) { flex:none; margin-left:auto; font-size:10px; padding:1px 5px; }
- .at-table:not(.phone) #players .home-count { display:inline; margin:0; font-size:11px; font-weight:700; }
+ .at-table:not(.phone) #players :is(.player-info,.player-heading) { display:contents; }
+ .at-table:not(.phone) #players .player-heading strong {
+  grid-area:1/2/2/4; font-size:clamp(12px,10cqi,14px); line-height:18px;
+ }
+ .at-table:not(.phone) #players :is(.turn-tag,.rank-tag) {
+  grid-area:2/3; justify-self:end; padding:1px 3px; font-size:10px; line-height:14px;
+ }
+ .at-table:not(.phone) #players .home-count { grid-area:2/1; margin:0; font-size:11px; font-weight:700; text-align:center; }
  .at-table:not(.phone) #players .count-label { display:none; }
- .at-table:not(.phone) #players .player-insurance { display:inline; font-size:10.5px; font-weight:600; margin:0; }
- .at-table:not(.phone) #players .player-insurance::before { content:" · "; color:#b39772; }
- .at-table:not(.phone) #players .insurance-paused { font-size:0; }
- .at-table:not(.phone) #players .insurance-paused::after { content:" Ⅱ"; font-size:10px; }
- .at-table:not(.phone) #players .player-lane { grid-area:2/1/3/3; gap:3px; }
+ .at-table:not(.phone) #players .player-insurance {
+  grid-area:2/2; margin:0; display:flex; align-items:center; gap:2px; font-size:11px; font-weight:650;
+ }
+ .at-table:not(.phone) #players .insurance-label {
+  width:12px; height:12px; font-size:0; background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' d='M12 2 3.8 5v6q0 7 8.2 11 8.2-4 8.2-11V5ZM8.5 12l2 2 5-5'/%3E%3C/svg%3E") center/contain no-repeat;
+ }
+ .at-table:not(.phone) #players .insurance-paused { display:none; }
+ .at-table:not(.phone) #players .player-insurance:has(.insurance-paused) .insurance-label {
+  mask:none; background:linear-gradient(90deg,transparent 15%,currentColor 15% 40%,transparent 40% 60%,currentColor 60% 85%,transparent 85%);
+  height:9px;
+ }
+ @container seat (width < 112px) {
+  .at-table:not(.phone) #players .turn-tag { font-size:0; }
+  .at-table:not(.phone) #players .turn-tag::after { content:"Lượt"; font-size:10px; }
+ }
+ @container seat (width >= 166px) {
+  .at-table:not(.phone) #players .player-insurance:not(:has(.insurance-paused)) .insurance-label {
+   mask:none; background:none; font-size:11px; width:auto; height:auto;
+  }
+ }
+ .at-table:not(.phone) #players .player-lane { grid-area:3/1/4/4; gap:2px; }
  .at-table:not(.phone) #players .player-lane span {
-  flex:1; width:auto; aspect-ratio:auto; height:clamp(17px,2.5dvh,23px);
-  border-radius:5px; font-size:11px;
+  flex:1; width:auto; aspect-ratio:auto; height:17px; border-radius:4px; font-size:10.5px;
  }
  .at-table:not(.phone) #chatDock { display:flex; flex-direction:column; min-height:0; }
  .at-table:not(.phone) .chat-reader { flex:1; min-height:0; display:flex; flex-direction:column; }
@@ -1694,15 +1734,7 @@ html.online:not(.phone) :is(#chatButton,#chatClose) { display:none; }
  .at-table:not(.phone) :is(.chat-tabs,#chatForm) { flex:none; }
 }
 @media (min-width:760px) and (max-height:860px) {
- html.at-table:not(.phone) { --rail-gap:8px; --card-pad:5px; }
- .at-table:not(.phone) .turn-card { padding-block:8px; }
- .at-table:not(.phone) .turn-title { grid-template-rows:16px 28px; margin-bottom:5px; }
- .at-table:not(.phone) #turnName { font-size:21px; line-height:28px; }
- .at-table:not(.phone) .dice { height:clamp(80px,30dvh - 112px,142px); --die:clamp(45px,17dvh - 64px,78px); margin-bottom:5px; }
- .at-table:not(.phone) .turn-controls { min-height:clamp(76px,10.7dvh,90px); --button-height:36px; gap:2px; }
- .at-table:not(.phone) .mercy-status.meter { padding:0; }
- .at-table:not(.phone) #action { font-size:15px; }
- .at-table:not(.phone) #powerArea { padding:0; }
+ .at-table:not(.phone) .dice { height:clamp(80px,30dvh - 112px,142px); --die:clamp(45px,17dvh - 64px,78px); }
  .at-table:not(.phone) .chat-tabs { padding-top:0; }
  .at-table:not(.phone) .chat-tabs button { padding-block:5px; }
  .at-table:not(.phone) #chatForm { padding:4px 7px; }
@@ -1714,8 +1746,6 @@ html.online:not(.phone) :is(#chatButton,#chatClose) { display:none; }
  html.at-table:not(.phone) { --board-cap:clamp(480px,100dvh - 120px,580px); }
  .at-table:not(.phone) .top { padding-block:4px 6px; }
  .at-table:not(.phone) .brand-mark { flex-basis:42px; width:42px; height:42px; }
- .at-table:not(.phone) #playersPanel .section-title { height:18px; margin-bottom:4px; }
- .at-table:not(.phone) #players .player-card { row-gap:3px; }
  .at-table:not(.phone) #chatDock .messages { font-size:13px; padding-block:3px; }
  .at-table:not(.phone) #chatDock .messages>div { padding-block:2px; }
 }
