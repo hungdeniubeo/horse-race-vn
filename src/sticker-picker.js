@@ -68,7 +68,8 @@ export function setupStickerPicker(panel,button,send,close){
   panel.style.width=width+'px';
   panel.style.height=h+'px';
   panel.style.left=Math.max(8,Math.min(window.innerWidth-width-8,rect.left))+'px';
-  panel.style.top=(over?top:down?rect.bottom+4:rect.top-4-h)+'px';
+  const y=over?top:down?rect.bottom+4:rect.top-4-h;
+  panel.style.top=Math.max(top,Math.min(bottom-h,y))+'px';
   panel.classList.toggle('short',h<280);
  }
  window.addEventListener('resize',position);

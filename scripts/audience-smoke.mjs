@@ -16,6 +16,21 @@ async function centered(p,selector){
  });
  assert.ok(offsets.every(n=>n<1),selector+' is off center: '+offsets.join(','));
 }
+async function checkStickers(p){
+ const boxes=await p.locator('#stickerGrid button').evaluateAll(nodes=>nodes.map(el=>{
+  const {top,bottom,left,right}=el.getBoundingClientRect();return {top,bottom,left,right};
+ }));
+ assert.equal(boxes.length,16);
+ for(const [i,b] of boxes.entries()){
+  for(const prev of boxes.slice(0,i)){
+   assert.ok(prev.bottom<=b.top||prev.right<=b.left,'Overlapping sticker '+i);
+  }
+ }
+ assert.ok(await p.locator('.sticker-search').evaluate(el=>{
+  const [a,b]=[...el.children].map(x=>x.getBoundingClientRect());
+  return a.right<=b.left&&Math.abs(a.y+a.height/2-b.y-b.height/2)<1;
+ }),'Misaligned sticker search');
+}
 async function checkDialogs(p,phone){
  await p.goto(origin);
  await centered(p,'#sound');
@@ -71,7 +86,7 @@ try{
  assert.ok((await b.inputValue('#lobbyName')).trim().length>0);
  assert.equal(await b.locator('#chatInput').isVisible(),false);
  await b.click('#lobbyChatButton');await b.waitForSelector('#chatInput');
- await b.tap('#chatSmile');await b.tap('#emojiTab');await b.tap('#emojiGrid button');
+ await b.tap('#chatSmile');await checkStickers(b);await b.tap('#emojiTab');await b.tap('#emojiGrid button');
  assert.equal(await b.inputValue('#chatInput'),'😂');
  await b.fill('#chatInput','');
  await b.click('#lobbyChatButton');assert.equal(await b.locator('#chatInput').isVisible(),false);
@@ -140,7 +155,7 @@ try{
  await v.tap('#stickerGrid button');
  await a.waitForSelector('#messages .chat-sticker[aria-label="Hổ Mập · Cười xỉu"]');
  assert.equal(await v.inputValue('#chatInput'),'Tin nhắn nháp');
- await a.click('#chatSmile');
+ await a.click('#chatSmile');await checkStickers(a);
  await a.click('#stickerPacks [aria-label="Ngựa Đua"]');
  assert.equal(await a.locator('#stickerGrid button').count(),4);
  await a.click('#stickerGrid button');
@@ -163,6 +178,7 @@ try{
    return r.width&&r.height&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.top>=0;
   }));
   assert.ok(fits,'Chat outside viewport at '+width);
+  await checkStickers(v);
   assert.ok(await v.locator('#stickerGrid').evaluate(el=>el.clientHeight>48&&el.scrollWidth<=el.clientWidth+1));
   await v.tap('#pickerClose');
   await v.tap('#chatClose');

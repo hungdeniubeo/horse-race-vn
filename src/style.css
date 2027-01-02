@@ -1751,7 +1751,7 @@ html.online:not(.phone) :is(#chatButton,#chatClose),
 #chatIcons #pickerClose { flex:none; width:40px; border:0; border-radius:10px; }
 #stickerPanel { min-height:0; flex:1; display:flex; flex-direction:column; }
 .sticker-search {
- flex:none; display:flex; align-items:center; gap:6px; background:white; color:#9b724d;
+ flex:none; display:flex; flex-direction:row; align-items:center; gap:6px; background:white; color:#9b724d;
  border-radius:18px; border:1px solid #e5cda9; margin:8px 10px 3px; padding:0 10px;
 }
 .sticker-search:focus-within { border-color:#b47828; box-shadow:0 0 0 2px #f9d6867d; }
@@ -1763,8 +1763,8 @@ html.online:not(.phone) :is(#chatButton,#chatClose),
  flex:1; min-height:0; display:grid; align-content:start; overflow-y:auto; overscroll-behavior:contain;
  scrollbar-width:thin; scrollbar-color:#d7b688 transparent; padding:5px; gap:2px;
 }
-#stickerGrid { grid-template-columns:repeat(4,minmax(0,1fr)); }
-#chatIcons #stickerGrid button { display:block; padding:2px; width:100%; aspect-ratio:1; }
+#stickerGrid { display:flex; flex-wrap:wrap; align-items:flex-start; --tile-width:calc((100% - 6px)/4); }
+#chatIcons #stickerGrid button { display:block; flex:none; padding:2px; width:var(--tile-width); aspect-ratio:1; }
 #stickerStatus:empty { display:none; }
 #stickerStatus { text-align:center; color:#876447; padding:16px 4px; font-size:13px; }
 #stickerPacks {
@@ -1777,6 +1777,6 @@ html.online:not(.phone) :is(#chatButton,#chatClose),
 #chatIcons button:focus-visible { outline-offset:-2px; }
 #chatIcons.short .sticker-search { margin-block:3px 0; }
 #chatIcons.short #stickerPacks { padding-block:1px; }
-#chatIcons.short #stickerGrid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+#chatIcons.short #stickerGrid { --tile-width:calc((100% - 8px)/5); }
 #chatIcons.short:has(#stickerStatus:not(:empty)) #stickerGrid { display:none; }
 #chatIcons.short #stickerStatus:not(:empty) { flex:1; padding:4px; }
