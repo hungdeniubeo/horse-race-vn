@@ -580,15 +580,44 @@ function openSetup(){clearTimeout(timer);$('setup').showModal();$('preset').valu
 $('count').onchange=seats;$('new').onclick=()=>{if(room){askLeave('Rời chế độ online','Bạn có muốn trở về chơi trên máy không?');}else openSetup();};$('closeSetup').onclick=()=>$('setup').close();
 $('setup').addEventListener('close',render);
 $('setupForm').onsubmit=e=>{e.preventDefault();clearTimeout(timer);stopAnimations();preset=$('preset').value;const config=[...$('seatSettings').children].map(row=>({color:Number(row.dataset.color),name:fitName(row.querySelector('input').value)||nickname(),bot:row.querySelector('select').value==='bot',level:$('difficulty').value}));state=newGame(config,preset);buildBoard();$('setup').close();render();};
-$('rulesButton').onclick=()=>{clearTimeout(timer);const r=state.rules;const rules=[r.dice+' xúc xắc, '+r.horses+' ngựa mỗi người.',r.dice===2?'Hai viên được gieo độc lập, mỗi mặt có cơ hội như nhau. Ra đôi hoặc cặp 1 và 6 được ra quân (8/36, khoảng 22,22%). Lực tung chỉ thay đổi hiệu ứng.':'Ra quân khi tung 1 hoặc 6.',r.bonusOnRelease?'Không có nước đi: tự động tung tiếp nếu đủ điều kiện thêm lượt, nếu không thì chuyển lượt. Nếu chỉ còn nước lên chuồng thì bắt buộc đi, kể cả khi tung đôi.':'Không có lượt thêm.','Mỗi người có một lần bảo hiểm ra quân mỗi ván. Khi còn ngựa ở bãi và không có ngựa trên đường chạy, mỗi lần tung không có nước đi được cộng 1 điểm. Tự ra quân hoặc bị đá về bãi vẫn giữ nguyên số điểm.','Đủ 5/5, game tự đưa một ngựa ra trước lần tung tiếp theo và dùng hết bảo hiểm. Nếu có đối thủ ở ô xuất phát, ngựa đó bị đá về bãi. Chỉ ngựa vừa ra được đi. Nếu bị chặn, áp dụng luật thêm lượt như thường.','Đường chạy có 56 ô, tính cả bốn ô góc sát trung tâm.',
- ...(r.dice===2?['Đi theo tổng hai viên. Khi ra đôi, chọn một ngựa đi một hoặc hai chặng bằng số trên mỗi viên, nhưng không được dùng một chặng để dừng ở cửa chuồng. Đá ở chặng đầu thì dừng, trừ khi chặng hai cũng đá được. Ví dụ đôi 2, nếu ô +2 có đối thủ và ô +4 trống thì dừng ở +2. Nếu cả hai ô có đối thủ thì được chọn đá một hoặc cả hai.']:[]),
- r.blockPassing?'Không được vượt quân khác.':'Được vượt quân khác.',r.capture?'Dừng ở ô của đối thủ để đá ngựa về bãi.':'Không đá ngựa.',
- ...(r.dice===2?[
-  'Chỉ được dừng ở cửa nếu tổng hai viên vừa đủ. Không dùng riêng một viên, kể cả khi tung đôi. Nếu đi tiếp vào chuồng, lấy tổng hai viên trừ số ô tới cửa. Còn 3 ô, tung được 5 thì vào bậc 2.',
-  'Đứng ngay cửa thì tính tổng hai viên. Đôi 1 vào bậc 2. Tổng trên 6 (ví dụ 3 + 4) thì ngựa này đứng yên.',
-  'Từ bậc 1 đến bậc 5, ra đôi bất kỳ mới được lên đúng một bậc. Bậc kế tiếp phải trống. Bậc 6 là cao nhất.'
- ]:['Phải dừng đúng cửa chuồng. Từ cửa, lên bậc theo mặt xúc xắc. Trong chuồng, phải tung được số cao hơn bậc đang đứng.']),
- 'Về đích khi các ngựa đứng ở bậc '+r.targetSteps.join(', ')+'. Người về đích trước xếp hạng 1 và ngừng tung. Những người còn lại tiếp tục tranh hạng. Người cuối cùng tự nhận hạng cuối.'];$('ruleText').replaceChildren();const ul=make('ul','',$('ruleText'));rules.forEach(s=>make('li','',ul,s));$('rulesDialog').showModal();};
+$('rulesButton').onclick=()=>{
+ clearTimeout(timer);
+ const r=state.rules,two=r.dice===2;
+ const root=$('ruleText');
+ root.replaceChildren();
+ make('strong','',root,r.dice+' xúc xắc · '+r.horses+' ngựa mỗi người');
+ const ul=make('ul','',root);
+ const rule=(title,body)=>{
+  const li=make('li','',ul);
+  make('strong','',li,title);
+  make('br','',li);
+  make('span','',li,body);
+ };
+ rule('Mục tiêu','Đưa '+r.horses+' ngựa vào các bậc '+r.targetSteps.join(', ')+', mỗi bậc một ngựa. Ai hoàn thành trước về nhất.');
+ const roll=two?'Tung được đôi (hai viên cùng số) hoặc cặp 1 và 6 theo bất kỳ thứ tự nào':'Tung được 1 hoặc 6';
+ rule('Ra quân',roll+', bạn có thể ra quân hoặc đi một ngựa đang trên bàn.'+(r.bonusOnRelease?' Cả hai cách đều cho bạn thêm một lượt tung.':''));
+ rule('Lực tung','Lực tung chỉ thay đổi hiệu ứng. Các mặt đều có cơ hội xuất hiện như nhau.'+(two?' Hai viên được gieo độc lập, nên xác suất đủ điều kiện ra quân là 8/36 (khoảng 22,22%).':''));
+ rule('Di chuyển','Đường chạy có '+TRACK.length+' ô. Mỗi nước chỉ đi một ngựa theo '+(two?'tổng số chấm của hai viên.':'số chấm vừa tung.')+(r.blockPassing?' Không được vượt ngựa khác, kể cả ngựa cùng màu.':' Được vượt ngựa khác.'));
+ if(r.capture)rule('Đá ngựa','Dừng ở ô có ngựa đối thủ sẽ đá ngựa đó về bãi. Luật này áp dụng cả khi ra quân.'+(r.bonusOnCapture?' Bạn được tung thêm sau khi đá.':' Đá ngựa không làm tăng số lượt tung.'));
+ if(two){
+  rule('Khi ra đôi','Bạn có thể đi một hoặc hai chặng bằng nhau với cùng một ngựa. Ví dụ, ra đôi 2 thì đi 2 hoặc 4 ô.');
+  if(r.capture)rule('Đá đôi','Đá ở chặng đầu thì phải dừng, trừ khi chặng sau cũng đá được. Ví dụ, với đôi 2, nếu cả ô thứ 2 và ô thứ 4 đều có đối thủ, bạn được chọn đá một hoặc cả hai.');
+ }
+ rule('Kẹt nước','Có nước hợp lệ thì phải đi, kể cả khi chỉ còn nước lên chuồng.'+(r.bonusOnRelease?' Nếu kẹt, game tự tung lại khi bạn có lượt thêm. Nếu không, lượt chuyển sang người kế tiếp.':' Nếu kẹt, lượt chuyển sang người kế tiếp.'));
+ rule('Bảo hiểm ra quân','Mỗi người có một lần bảo hiểm mỗi ván. Khi còn ngựa ở bãi và không có ngựa trên đường chạy, mỗi lần kẹt nước được cộng 1 điểm. Bạn vẫn giữ điểm khi tự ra quân hoặc bị đá về bãi.');
+ rule('Đủ '+MERCY_MISSES+'/'+MERCY_MISSES+' điểm','Trước lần tung tiếp theo, game tự đưa một ngựa ra'+(r.capture?' và đá ngựa đối thủ nếu có ở ô xuất phát':'')+'. Sau khi tung, bạn chỉ được đi ngựa vừa ra. Nếu bị chặn, áp dụng luật kẹt nước. Bảo hiểm chỉ hết khi game đưa ngựa ra thành công.');
+ if(two){
+  rule('Đến cửa chuồng','Chỉ được dừng ở cửa khi tổng hai viên vừa đủ. Không được dùng riêng một viên, kể cả khi ra đôi.');
+  rule('Vào chuồng','Qua cửa còn dư bao nhiêu bước thì vào bậc đó. Ví dụ, cách cửa 3 ô, tung được 5 thì vào bậc 2. Nếu đang ở cửa, dùng tổng hai viên. Quá bậc 6 thì ngựa đó đứng yên.');
+  rule('Lên bậc','Trong chuồng, mỗi lần ra đôi bất kỳ chỉ được lên một bậc nếu bậc đó trống. Cặp 1 và 6 cho thêm lượt nhưng không giúp ngựa lên bậc.');
+ }else{
+  rule('Vào chuồng','Bạn phải dừng đúng cửa trước. Lần sau, tung được số nào thì vào bậc đó nếu đường trống.');
+  rule('Lên bậc','Số vừa tung phải lớn hơn bậc hiện tại. Ngựa lên đúng bậc đó nếu đường trống.');
+ }
+ rule('Xếp hạng','Người về đích dừng tung. Những người còn lại tiếp tục tranh hạng. Khi chỉ còn một người chưa về đích, người đó nhận hạng cuối và ván chơi kết thúc.');
+ $('rulesDialog').showModal();
+ $('rulesDialog').scrollTop=0;
+};
 $('closeRules').onclick=()=>$('rulesDialog').close();$('rulesDialog').addEventListener('close',render);
 
 // Online rooms
