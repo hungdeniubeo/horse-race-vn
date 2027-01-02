@@ -50,6 +50,8 @@ async function checkDesktop(p,count){
   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const layout=await p.evaluate(()=>{
    const rect=id=>document.getElementById(id).getBoundingClientRect();
+   const mid=r=>r.top+r.height/2;
+   const feedback=document.querySelector('.turn-feedback').getBoundingClientRect();
    const cards=Array.from(document.querySelectorAll('#players .player-card'));
    const clipped=['board','dice','playersPanel','chatDock','chatInput','chatSend'].filter(id=>{
     const r=rect(id);return !r.width||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1;
@@ -63,7 +65,8 @@ async function checkDesktop(p,count){
     clipped,
     compact:rows===(cards.length===4&&rect('players').width<428?2:1)&&rect('playersPanel').height<=rows*70+36,
     badgeFits,
-    controls:rect('turnCard').bottom-rect('action').bottom<=18&&rect('action').height>=40,
+    controls:rect('turnCard').bottom-rect('action').bottom<=18&&rect('action').height>=40&&
+     Math.abs(mid(feedback)-mid(rect('action')))<1,
     fits:cards.every(card=>card.scrollWidth<=card.clientWidth+1),
     ordered:rect('turnCard').bottom<rect('playersPanel').top&&rect('playersPanel').bottom<rect('chatDock').top,
     readable:rect('messages').height>=(innerHeight>=720?132:92),

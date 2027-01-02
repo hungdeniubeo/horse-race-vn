@@ -605,6 +605,7 @@ button.move-target { pointer-events:auto; cursor:pointer; }
 .die-pip.red { width:99%; background:#d32931; box-shadow:inset 0 2px 3px #921320a6,0 1px 0 #fff; }
 .dice-flight { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; opacity:0; }
 
+.turn-feedback { display:contents; }
 /* Reserve the same compact space for a roll and its movement feedback. */
 .turn-controls {
  display:flex; flex-direction:column; justify-content:center; gap:5px;
@@ -1657,18 +1658,18 @@ html.online:not(.phone) :is(#chatButton,#chatClose) { display:none; }
  }
  /* Keep the roll button and feedback on the same line, even while waiting. */
  .at-table:not(.phone) .turn-controls {
-  display:grid; grid-template-columns:minmax(0,1fr) 39%; grid-template-rows:repeat(3,auto);
+  display:grid; grid-template-columns:minmax(0,1fr) 39%;
   align-content:center; align-items:center; gap:0 10px;
   --button-height:40px; min-height:var(--button-height);
  }
- .at-table:not(.phone) .turn-controls > :not(#action) { grid-column:1; }
+ .at-table:not(.phone) .turn-feedback { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; }
  .at-table:not(.phone) #action {
-  grid-area:1/2/4/3; padding:5px; font-size:15px; line-height:1.2; overflow-wrap:anywhere;
+  padding:5px; font-size:15px; line-height:1.2; overflow-wrap:anywhere;
  }
  .at-table:not(.phone) #hint { font-size:13px; line-height:1.3; }
  .at-table:not(.phone) .turn-controls:has(#action[hidden]) { grid-template-columns:minmax(0,1fr); }
  .at-table:not(.phone) .turn-controls:has(#action[hidden]) #hint { padding:2px 0; border:0; background:none; }
- .at-table:not(.phone) #powerArea { padding:1px 0 3px; gap:7px; }
+ .at-table:not(.phone) #powerArea { padding:1px 0; gap:7px; }
  .at-table:not(.phone) .power-suffix { display:none; }
  .at-table:not(.phone) #powerPercent { min-width:39px; padding:1px 3px; font-size:12px; }
  .at-table:not(.phone) #mercyStatus { padding:1px 0; gap:4px; font-size:11px; line-height:14px; flex-wrap:wrap; }
