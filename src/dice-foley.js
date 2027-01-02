@@ -1,7 +1,7 @@
 // Original game Foley generated with Sound, trimmed and EQ'd for this tray.
 // Mono PCM16, little endian. Decode synchronously once, including on Safari.
 export const diceRate=24000;
-function unpack(encoded){
+export function unpack(encoded){
  const raw=atob(encoded),pcm=new Float32Array(raw.length/2);
  for(let i=0;i<pcm.length;i++){
   const sample=raw.charCodeAt(i*2)|(raw.charCodeAt(i*2+1)<<8);

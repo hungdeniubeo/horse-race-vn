@@ -1791,3 +1791,58 @@ html.online:not(.phone) :is(#chatButton,#chatClose) { display:none; }
 #chatIcons.short #stickerGrid { --tile-width:calc((100% - 8px)/5); }
 #chatIcons.short:has(#stickerStatus:not(:empty)) #stickerGrid { display:none; }
 #chatIcons.short #stickerStatus:not(:empty) { flex:1; padding:4px; }
+
+/* Speech sits below the sender's name, in the space already used by the
+   lane counters. On phones the same preview sits in the board footer. */
+.at-table :is(#boardFoot,#players .player-card) { position:relative; }
+.chat-bubble {
+ --edge:color-mix(in srgb,var(--sender) 55%,#e6c793);
+ position:absolute; z-index:4; pointer-events:none; user-select:none;
+ display:flex; align-items:center; justify-content:center; gap:6px;
+ padding:3px 7px; min-width:0; border:1px solid var(--edge); border-radius:11px;
+ background:linear-gradient(#fffefa,color-mix(in srgb,var(--sender) 7%,#fffbef));
+ color:#3c2519; box-shadow:inset 0 1px 0 white,0 2px 6px #54260022;
+ font:650 13px/1.2 Manrope,system-ui,sans-serif; white-space:normal;
+ animation:say 3s ease-out both;
+}
+.chat-bubble .bubble-text {
+ min-width:0; overflow:hidden; overflow-wrap:anywhere; display:-webkit-box;
+ -webkit-line-clamp:2; -webkit-box-orient:vertical;
+}
+.chat-bubble .chat-sticker { flex:none; width:40px; }
+#players .chat-bubble {
+ inset:26px 0 auto; margin-inline:auto; width:fit-content; max-width:100%; min-width:42px;
+ min-height:31px; text-align:center; padding:3px 5px;
+}
+#players .chat-bubble:has(.chat-sticker) { padding:1px 4px; }
+#players .chat-bubble .chat-sticker { width:34px; }
+#players .chat-bubble::before {
+ content:""; position:absolute; top:-4px; left:calc(50% - 4px); width:6px; height:6px;
+ border:solid var(--edge); border-width:1px 0 0 1px; background:#fffefa; transform:rotate(45deg);
+}
+#players .chat-bubble b { display:none; }
+#boardFoot .chat-bubble {
+ inset-inline:0 98px; top:50%; translate:0 -50%; min-height:32px;
+ justify-content:flex-start; padding:2px 8px; border-radius:12px;
+}
+#boardFoot .chat-bubble b {
+ flex:none; max-width:40%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+ color:color-mix(in srgb,var(--sender) 68%,#341506); font-size:12px; font-weight:850;
+}
+#boardFoot .chat-bubble b::before {
+ content:""; display:inline-block; width:7px; height:7px; margin-right:5px;
+ border-radius:50%; background:var(--sender); vertical-align:1px;
+}
+#boardFoot .viewer-bubble b::before {
+ width:12px; height:8px; border:1.5px solid var(--sender); border-radius:70% 25%;
+ background:radial-gradient(circle,var(--sender) 29%,transparent 33%); transform:rotate(22deg);
+}
+#boardFoot .chat-bubble .chat-sticker { width:32px; }
+#boardFoot:has(.chat-bubble) :is(.legend,.pill) { visibility:hidden; }
+.phone #boardFoot .chat-bubble { inset-inline-end:79px; min-height:29px; font-size:12px; }
+.phone #boardFoot .chat-bubble b { font-size:11px; }
+@keyframes say {
+ 0% { opacity:0; transform:translateY(3px) scale(.97); }
+ 5%,90% { opacity:1; transform:none; }
+ 100% { opacity:0; transform:translateY(-3px); }
+}

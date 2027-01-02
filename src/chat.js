@@ -1,3 +1,4 @@
+import {chatBubbles} from './chat-bubbles.js';
 import {drawSticker,stickerFor,rememberSticker} from './stickers.js';
 import {setupIcons} from './chat-icons.js';
 import {historyLines} from './history.js';
@@ -8,6 +9,8 @@ const $=id=>document.getElementById(id);
 export function setupChat(current,client,phone,connected){
  const dock=$('chatDock'),input=$('chatInput'),list=$('messages'),log=$('turnHistory');
  let identity='',items=[],unread=0,interval,reading=false,previousLog='',outbox=Promise.resolve();
+ const bubbles=chatBubbles(phone);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)bubbles.clear();});
  const picker=setupIcons(input,phone,reactTo,send);
  const bottom=()=>{list.scrollTop=list.scrollHeight;};
  function toggleLabel(){
@@ -27,6 +30,7 @@ export function setupChat(current,client,phone,connected){
   if(!history){counter(0);bottom();}
  }
  function layout(){
+  bubbles.clear();
   // Keep the phone sheet outside the board's touch-action:none container.
   const target=phone()?document.body:$('side');
   if(dock.parentElement!==target){picker.close();target.append(dock);}
@@ -37,6 +41,7 @@ export function setupChat(current,client,phone,connected){
   if(!dock.hidden)requestAnimationFrame(bottom);
  }
  function expand(history){
+  if(phone())bubbles.clear();
   if(!current())layout();
   $('talkTab').hidden=!current();$('chatForm').hidden=!current();
   dock.hidden=false;dock.classList.add('expanded');
@@ -107,9 +112,9 @@ export function setupChat(current,client,phone,connected){
   for(const m of fresh){
    if(m.revision)continue;
    if(m.reaction)notifyRoom(m.actor===r.me?'Bạn':m.name,m.text);
-   else if(m.actor!==r.me&&(!visible||!atEnd)){
-    counter(unread+1);
-    if(!document.hidden)notifyRoom(m.name+' · '+(stickerFor(m.text)?.label||m.text));
+   else{
+    if(m.actor!==r.me&&(!visible||!atEnd))counter(unread+1);
+    if(r.status==='playing')bubbles.show(m,r.me,client.serverNow());
    }
   }
  }
@@ -126,6 +131,7 @@ export function setupChat(current,client,phone,connected){
  let synced=false;
  function sync(reset=false){
   const room=current();
+  if(room?.status!=='playing')bubbles.clear();
   const id=room?room.code+':'+room.me:'';
   const changed=id!==identity;
   if(changed){
@@ -206,5 +212,5 @@ export function setupChat(current,client,phone,connected){
    const row=document.createElement('div');row.textContent=line;log.append(row);
   }
  }
- return {sync,layout,send,receive,read,history};
+ return {sync,layout,send,receive,read,history,restoreBubbles:bubbles.restore};
 }

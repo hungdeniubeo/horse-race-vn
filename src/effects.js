@@ -1,4 +1,5 @@
-import {diceRate,makeDiceKit} from './dice-foley.js';
+import {cueRate,samples} from './cue-samples.js';
+import {diceRate,makeDiceKit,unpack} from './dice-foley.js';
 let context,enabled=true;
 const voices=new Set();
 try{enabled=localStorage.getItem('horse-sound')!=='off';}catch{}
@@ -113,9 +114,68 @@ export function diceSound(duration=830,force=.45,count=2){
  return play(source,[],context.currentTime,frames/diceRate);
 }
 
+// A blocked bonus roll has a different ending from a lost turn. Play only
+// one cue, after the actual dice have settled, including for online observers.
+export function rollCue(dice,outcome){
+ if(outcome==='advance')return 'blocked';
+ if(outcome==='reroll')return 'retry';
+ const [a,b]=dice;
+ if(dice.length===1)return a===1||a===6?'bonus':null;
+ if(dice.length!==2)return null;
+ if(a===b)return a===6?'sixes':'pair';
+ return a===1&&b===6||a===6&&b===1?'bonus':null;
+}
+
+// Each row is [sample, offset in seconds, playback speed, peak gain].
+// Reuse the short clips across results, with one cached voice per effect.
+const cues={
+ pair:   [['coin',0,.84,.22],['chime',.085,1.15,.32]],
+ sixes:  [['pop',0,1.12,.17],['coin',.032,.81,.23],['chime',.104,1.19,.33],['chime',.203,1.49,.215]],
+ bonus:  [['drop',0,1.26,.17],['chime',.088,.91,.265]],
+ blocked:[['pop',0,.91,.145],['drop',.128,.92,.18]],
+ retry:  [['drop',0,1,.16],['pop',.105,1.12,.16],['coin',.186,.87,.15]],
+ combo:  [['strike',0,.81,.51],['strike',.067,1.12,.28],['coin',.102,.74,.23],['chime',.165,1.18,.27]]
+};
+const cueBuffers=new Map(),decoded=new Map();
+function cueBuffer(key){
+ if(cueBuffers.has(key))return cueBuffers.get(key);
+ const layers=cues[key].map(([name,delay,rate,gain])=>{
+  if(!decoded.has(name))decoded.set(name,unpack(samples[name]));
+  return {data:decoded.get(name),start:Math.round(delay*cueRate),rate,gain};
+ });
+ const size=Math.max(...layers.map(l=>l.start+Math.ceil(l.data.length/l.rate)));
+ const buffer=context.createBuffer(1,size,cueRate),out=buffer.getChannelData(0);
+ for(const {data,start,rate,gain} of layers){
+  for(let i=start,p=0;p<data.length-1&&i<size;i++,p+=rate){
+   const j=Math.floor(p);
+   out[i]+=gain*(data[j]+(data[j+1]-data[j])*(p-j));
+  }
+ }
+ cueBuffers.set(key,buffer);
+ return buffer;
+}
+function playCue(key,signal){
+ if(!key||soundStatus()!=='ready'||signal?.aborted||globalThis.document?.hidden||
+    !context.createBufferSource||!context.createBuffer)return false;
+ const source=context.createBufferSource();
+ source.buffer=cueBuffer(key);
+ play(source,[],context.currentTime,source.buffer.duration,signal);
+ return true;
+}
+export function rollResultSound(dice,outcome,signal){
+ return playCue(rollCue(dice,outcome),signal);
+}
+
 export function captureSound(combo=false,signal){
  if(soundStatus()!=='ready'||signal?.aborted)return false;
  const t=context.currentTime+.004;
+
+ // Replace the second impact, never layer two full-volume hits.
+ if(combo&&playCue('combo',signal)){
+  tone(176,56,t,.16,.19,'sine',signal,.006);
+  noise(t+.02,.21,.138,800,4400,.72,signal,.054);
+  return true;
+ }
 
  // Punch, crack, then a springy "boing" as the piece is knocked away.
  tone(190,48,t,.17,.34,'sine',signal,.003);

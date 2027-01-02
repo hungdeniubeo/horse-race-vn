@@ -131,8 +131,21 @@ try{
  }
  await a.waitForFunction(()=>document.querySelectorAll('#messages>div').length===3);
  assert.equal(await a.locator('#messages span').last().textContent(),'<b>Thử chat liên tục</b>');
+ await a.waitForSelector('#boardFoot .viewer-bubble');
+ assert.equal(await a.locator('.viewer-bubble .bubble-text').textContent(),'<b>Thử chat liên tục</b>');
+ assert.equal(await a.locator('.viewer-bubble .bubble-text b').count(),0);
  await a.fill('#chatInput','Chào Thỏ 🐰');await a.press('#chatInput','Enter');
  await v.waitForFunction(()=>document.querySelectorAll('#messages>div').length===4);
+ await b.waitForSelector('#boardFoot .chat-bubble:not(.viewer-bubble)');
+ assert.equal(await b.locator('#boardFoot .chat-bubble b').textContent(),'Hùng');
+ assert.equal(await b.locator('#boardFoot .bubble-text').textContent(),'Chào Thỏ 🐰');
+ assert.equal(await b.locator('#roomNotices').getByText(/Chào Thỏ/).count(),0);
+ assert.equal(await v.locator('.chat-bubble').count(),0);
+ assert.ok(await b.locator('.chat-bubble').evaluate(el=>{
+  const box=el.getBoundingClientRect();
+  return getComputedStyle(el).pointerEvents==='none'&&box.top>=document.querySelector('#board').getBoundingClientRect().bottom
+    &&box.bottom<=document.querySelector('#turnCard').getBoundingClientRect().top+1;
+ }));
  await centered(v,'#chatClose');await centered(v,'#chatSmile');await centered(v,'#chatSend');
  await v.tap('#messages > div:last-child .message-like');
  await v.getByRole('button',{name:'Haha',exact:true}).tap();
@@ -182,6 +195,8 @@ try{
  assert.equal(await a.locator('#stickerGrid button').count(),4);
  await a.click('#stickerGrid button');
  await v.waitForSelector('#messages .chat-sticker[aria-label="Ngựa Đua · Vô địch"]');
+ await a.waitForSelector('#players .player-card .chat-bubble .chat-sticker[aria-label="Ngựa Đua · Vô địch"]');
+ await b.waitForSelector('#boardFoot .chat-bubble .chat-sticker[aria-label="Ngựa Đua · Vô địch"]');
  await v.reload();await v.tap('#chatButton');
  await v.waitForFunction(()=>document.querySelectorAll('#messages .chat-sticker').length===2);
  await v.tap('#chatSmile');await v.tap('#stickerPacks [aria-label="Gần đây"]');
@@ -224,6 +239,7 @@ try{
   await full.addInitScript(({table,token})=>sessionStorage.setItem('horse-room:'+table,token),{table,token:host.token});
   await full.goto(origin+'/?room='+table);
   await full.waitForSelector('#messages > div');
+  assert.equal(await full.locator('.chat-bubble').count(),0);
   await checkDesktop(full,count);
   await full.click('#logTab');await full.waitForSelector('#turnHistory');
   await full.click('#talkTab');await full.waitForSelector('#messages');
@@ -322,6 +338,13 @@ try{
  await finish.waitForSelector('.demo-group .dice [aria-label="Đang tung"]');
  await finish.waitForSelector('.demo-tabs button:enabled',{timeout:11000});
  assert.match(await finish.locator('.demo-caption').textContent(),/tiến 5 ô/);
+ await finish.goto(origin+'/?demo=kick&preview=sound');
+ await finish.waitForSelector('.demo-tabs button[aria-pressed=true]');
+ assert.equal(await finish.locator('.demo-tabs button[aria-pressed=true]').textContent(),'Âm thanh');
+ for(const name of ['Ra đôi','Ra đôi 6','Ra 1–6','Đá đôi · Cú thứ hai','Kẹt · Mất lượt','Kẹt · Tung lại']){
+  await finish.getByRole('button',{name,exact:true}).click();
+  assert.equal(await finish.locator('.demo-caption').textContent(),name);
+ }
  for(const rank of [1,2,3]){
   await finish.goto(origin+'/?demo=kick&preview=top'+rank);
   await finish.waitForSelector('.podium .race-crest');

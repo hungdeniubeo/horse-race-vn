@@ -14,7 +14,7 @@ import {isCapture,presentationPlan} from './presentation.js';
 import {phoneQuery,setupPhone,bindRollPress} from './phone.js';
 import {RoomFeed} from './live.js';
 import {OnlineClient,roomUpdate} from './online.js';
-import {unlockSound,soundEnabled,toggleSound,podiumSound,homeSound} from './effects.js';
+import {unlockSound,soundEnabled,toggleSound,podiumSound,homeSound,rollResultSound,captureSound} from './effects.js';
 import {describeMove,motionOverrides,motionPieces,pieceKey} from './motion.js';
 import {homeShortcut,previewGroups,previewRoute,routeDots,arrowPlacement,approachAngle,destinationArt} from './move-preview.js';
 import {playMotion,turnEffect,kickCue} from './animation.js';
@@ -415,6 +415,7 @@ function render(){
      make('span',steps.includes(step)?'occupied':'',lane,String(step));
    }
  });
+ chat.restoreBubbles();
 
  if(!busy&&room?.status!=='lobby'){
    const turnKey=(room?.code||'local')+':'+state.turn;
@@ -477,6 +478,7 @@ async function runAnimation(){
    if(job.type==='roll'){
      const playback=diceDisplay.roll(job.dice,job.force,job.at?client.serverNow()-job.at:0);render();await playback;
      if(generation!==animationId)return;
+     rollResultSound(job.dice,job.outcome,animationAbort.signal);
      if(job.outcome&&job.outcome!=='move'){job.revealed=true;render();await new Promise(resolve=>setTimeout(resolve,revealDelay(job.outcome,!!room)));}
    }else{render();await playMotion($('board'),job.motion,animationAbort.signal,turnsForView(),{id:job.id,startAt:job.startAt,now:()=>client.serverNow()});}
  }catch(e){console.warn('Không thể hiển thị hiệu ứng:',e);}
@@ -1085,7 +1087,7 @@ function setupKickDemo(){
     item.tab.setAttribute('aria-pressed',String(item.tab===tab));
    }
    controls.querySelector('.selected')?.classList.remove('selected');
-   caption.textContent=title==='Âm thanh'?'Bật loa để nghe từng bậc.':'Chọn một hiệu ứng để chạy thử.';
+   caption.textContent=title==='Âm thanh'?'Chọn tình huống để nghe thử.':'Chọn một hiệu ứng để chạy thử.';
   };
   for(const [text,fn] of items)action(panel,text,fn);
   return panel;
@@ -1095,9 +1097,19 @@ function setupKickDemo(){
  ['Đi 5 ô',()=>motion(moveExample('track'))],['Đến cửa chuồng',()=>motion(moveExample('gate'))],['Vào chuồng',()=>motion(moveExample('entry'))],['Lên bậc 6',()=>motion(milestoneExample(true))]]);
  group('Đá ngựa',[
  ['Ra quân',()=>motion(milestoneExample(false))],['Ra quân đá ngay',()=>motion(milestoneExample(false,true))],['Đá một quân',()=>motion(kickExample(false))],['Đá đôi',()=>motion(kickExample(true))]]);
- const roll=async(dice)=>{load(moveExample('track').before);$('dice').scrollIntoView({block:'nearest'});await diceDisplay.roll(dice,.5,0);$('round').textContent=dice.join(' + ');};
+ const roll=async(dice,outcome='move')=>{
+  load(moveExample('track').before);
+  $('dice').scrollIntoView({block:'nearest'});
+  await diceDisplay.roll(dice,.5,0);
+  $('round').textContent=dice.join(' + ');
+  rollResultSound(dice,outcome);
+ };
  const rolls=group('Xúc xắc',[
- ['Tung thường',()=>roll([2,3])],['Tung đôi',()=>roll([6,6])],['Tung 1–6',()=>roll([1,6])],['Chuyển lượt',async()=>{turnEffect(controls);caption.textContent='Đến lượt người chơi tiếp theo';}],['Không có nước đi',async()=>{await roll([2,3]);caption.textContent='Không có nước đi · chuyển lượt';}],['Tung tiếp',async()=>{await roll([1,6]);caption.textContent='Kẹt nước · Gieo lại…';await new Promise(r=>setTimeout(r,revealDelay('reroll',true)));await roll([3,4]);}]]);
+  ['Tung thường',()=>roll([2,3])],['Tung đôi',()=>roll([3,3])],
+  ['Đôi 6',()=>roll([6,6])],['Tung 1–6',()=>roll([1,6])],
+  ['Không có nước đi',async()=>{await roll([2,3],'advance');caption.textContent='Không có nước đi · chuyển lượt';}],
+  ['Tung tiếp',async()=>{await roll([1,6],'reroll');caption.textContent='Kẹt nước · Gieo lại…';await pause(revealDelay('reroll',true));await roll([3,4]);}],
+  ['Chuyển lượt',async()=>{turnEffect(controls);caption.textContent='Đến lượt người chơi tiếp theo';}]]);
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  action(rolls,'Bảo hiểm ra quân',async()=>{
   const example=insuranceExample();
@@ -1114,7 +1126,12 @@ function setupKickDemo(){
   await motion(example.move);
  });
  rolls.prepend($('dice'));
- group('Âm thanh',Array.from({length:6},(_,i)=>['Bậc '+(i+1),()=>homeSound(i+1)]));
+ const sounds=group('Âm thanh',[
+  ['Ra đôi',()=>rollResultSound([3,3])],['Ra đôi 6',()=>rollResultSound([6,6])],
+  ['Ra 1–6',()=>rollResultSound([1,6])],['Đá đôi · Cú thứ hai',()=>captureSound(true)],
+  ['Kẹt · Mất lượt',()=>rollResultSound([2,3],'advance')],['Kẹt · Tung lại',()=>rollResultSound([1,6],'reroll')],
+  ...Array.from({length:6},(_,i)=>['Bậc '+(i+1),()=>homeSound(i+1)])
+ ]);
  const previewResults=thirdName=>{
   const match=moveExample('rank',3).after;
   if(thirdName)match.players[0].name=fitName(thirdName);
@@ -1130,9 +1147,11 @@ function setupKickDemo(){
   button.insertAdjacentHTML('afterbegin',crest(rank,'sample-'+rank));
  }
  action(actions,'Bảng xếp hạng',previewResults,'primary').setAttribute('aria-haspopup','dialog');
- groups[0].tab.click();
- load(moveExample('track').before);
  const preview=params.get('preview');
+ const panel=preview==='sound'?sounds:preview==='dice'?rolls:null;
+ (groups.find(g=>g.panel===panel)||groups[0]).tab.click();
+ load(moveExample('track').before);
+ if(panel)controls.scrollIntoView({block:'nearest'});
  if(preview==='results')previewResults();
  else if(/^top[123]$/.test(preview)){
   showStage();
