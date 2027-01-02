@@ -43,7 +43,6 @@ async function checkDialogs(p,phone){
  }
 }
 async function checkDesktop(p,count){
- // Chat is visible in the lobby too. Wait for the game snapshot before measuring.
  await p.waitForSelector('html.at-table #side > #chatDock #chatInput');
  await p.waitForSelector('#players .player-card:nth-child('+count+'):last-child');
  for(const [width,height] of [[1024,640],[1280,720],[1366,768],[1440,846],[1440,861],[1520,916],[1920,1080]]){
@@ -84,15 +83,19 @@ try{
  await b.goto(url);await b.waitForSelector('#joinRoom:enabled');await shot(b,'join');
  await b.click('#joinRoom');await b.waitForSelector('#roomCode');
  assert.ok((await b.inputValue('#lobbyName')).trim().length>0);
+ for(const p of [a,b]){
+  assert.equal(await p.locator('#lobby #chatDock, #lobbyChat, #lobbyChatButton').count(),0);
+  assert.equal(await p.locator('#chatDock:visible, #chatButton:visible, #chatInput:visible').count(),0);
+ }
+ await shot(a,'lobby');await a.click('#startRoom');
+ await a.waitForSelector('#chatInput');
+ await b.waitForSelector('html.at-table #chatButton');
  assert.equal(await b.locator('#chatInput').isVisible(),false);
- await b.click('#lobbyChatButton');await b.waitForSelector('#chatInput');
+ await b.tap('#chatButton');await b.waitForSelector('#chatInput');
  await b.tap('#chatSmile');await checkStickers(b);await b.tap('#emojiTab');await b.tap('#emojiGrid button');
  assert.equal(await b.inputValue('#chatInput'),'😂');
  await b.fill('#chatInput','');
- await b.click('#lobbyChatButton');assert.equal(await b.locator('#chatInput').isVisible(),false);
- assert.equal(await a.locator('#chatInput').isVisible(),true);
- await shot(a,'lobby');await a.click('#startRoom');
- await a.waitForSelector('#chatInput');
+ await b.tap('#chatClose');assert.equal(await b.locator('#chatInput').isVisible(),false);
  await checkDesktop(a,2);
  await v.goto(url);await v.waitForSelector('#joinRoom:enabled');await shot(v,'watch');
  assert.equal(await v.locator('#joinRoom').textContent(),'Vào xem');

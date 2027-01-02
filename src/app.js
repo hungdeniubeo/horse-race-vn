@@ -747,7 +747,7 @@ async function postAudience(action,body){
   if(id===epoch&&!refreshNeeded)accept(next);
  }catch(e){if(id===epoch&&action!=='presence')notifyRoom(e.message);}
 }
-const chat=setupChat(()=>room,client,()=>onPhone(),()=>feed.connected,openInfo);
+const chat=setupChat(()=>room?.game?room:null,client,()=>onPhone(),()=>feed.connected);
 const updateAudience=setupAudience(()=>room,postAudience,openInfo);
 function changeQueue(){
  if(!watching(room)||pending||refreshNeeded)return;
@@ -763,7 +763,7 @@ function accept(next,refresh=false){
  const {initial,reset,snap,events}=update;
  const old=room,previous=state;
  room=next;
- updateAudience(room);chat.sync(room,initial||refresh);
+ updateAudience(room);chat.sync(initial||refresh);
  if(room.status==='closed'){resetOnline(true);notifyRoom('Chủ phòng đã đóng phòng.');return;}
  if(old&&!refresh&&!document.hidden)reportRoom(old,room);
  if(!initial&&!refresh&&old.eventId===room.eventId&&old.status===room.status&&room.status!=='lobby'&&
@@ -919,7 +919,7 @@ function resetOnline(forget){
  if(!forget&&room?.game)recentRoom=room.code;
  else if(recentRoom===room?.code)recentRoom=null;
  epoch++;cancelPoll();clearTimeout(restoreTimer);restoreTimer=null;refreshNeeded=false;stopAnimations();pending=false;finishCharge(false);
- playError='';if(forget)client.forget();client.use(null,null);room=null;updateAudience(null);chat.sync(null,true);seatColor=-1;lobbyIdentity='';setURL(null);
+ playError='';if(forget)client.forget();client.use(null,null);room=null;updateAudience(null);chat.sync(true);seatColor=-1;lobbyIdentity='';setURL(null);
  const local=localGame();state=local.state;preset=local.preset;boardSignature='';$('onlineButton').textContent='Chơi online';$('new').textContent='Ván mới';
  if($('onlineDialog').open)$('onlineDialog').close();render();
 }

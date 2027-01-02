@@ -59,7 +59,8 @@ export function setupAudience(current,post,info){
   document.documentElement.classList.toggle('at-table',visible);
   $('audienceBar').hidden=!visible;
   $('audienceCount').hidden=!room;
-  $('chatButton').hidden=!room;
+  $('chatButton').hidden=!visible;
+  $('openHistory').hidden=!!room&&!visible;
   document.documentElement.classList.toggle('online',!!room);
   if(!visible)toggle(false);
   const count=room?.viewers?.length||0;

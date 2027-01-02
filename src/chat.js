@@ -5,7 +5,7 @@ import {notifyRoom} from './room-ui.js';
 import {COLORS} from './board.js';
 const $=id=>document.getElementById(id);
 
-export function setupChat(current,client,phone,connected,openInfo){
+export function setupChat(current,client,phone,connected){
  const dock=$('chatDock'),input=$('chatInput'),list=$('messages'),log=$('turnHistory');
  let identity='',items=[],unread=0,interval,reading=false,previousLog='',outbox=Promise.resolve();
  const picker=setupIcons(input,phone,reactTo,send);
@@ -13,8 +13,6 @@ export function setupChat(current,client,phone,connected,openInfo){
  function toggleLabel(){
   const expanded=dock.classList.contains('expanded');
   $('chatButton').setAttribute('aria-expanded',String(expanded));
-  $('lobbyChatButton').setAttribute('aria-expanded',String(expanded));
-  $('lobbyChatButton').textContent=expanded?'Thu gọn trò chuyện':'Trò chuyện'+(unread?' ('+unread+')':'');
  }
  function counter(n){
   unread=n;toggleLabel();$('unread').hidden=!n;$('unread').textContent=n>99?'99+':String(n);
@@ -29,16 +27,11 @@ export function setupChat(current,client,phone,connected,openInfo){
   if(!history){counter(0);bottom();}
  }
  function layout(){
-  const lobby=current()?.status==='lobby';
   // Keep the phone sheet outside the board's touch-action:none container.
-  const target=lobby?$('lobbyChat'):phone()?document.body:$('side');
+  const target=phone()?document.body:$('side');
   if(dock.parentElement!==target){picker.close();target.append(dock);}
-  dock.classList.toggle('lobby-chat',lobby);
-  dock.classList.toggle('quick-chat',!lobby&&phone());
+  dock.classList.toggle('quick-chat',phone());
   dock.hidden=!current();
-  $('lobbyChatButton').hidden=!lobby||!phone();
-  $('logTab').hidden=lobby;
-  if(lobby&&!log.hidden)tab(false);
   toggleLabel();
   fitKeyboard();
   if(!dock.hidden)requestAnimationFrame(bottom);
@@ -48,15 +41,14 @@ export function setupChat(current,client,phone,connected,openInfo){
   $('talkTab').hidden=!current();$('chatForm').hidden=!current();
   dock.hidden=false;dock.classList.add('expanded');
   tab(history);toggleLabel();fitKeyboard();
-  if(!phone()||dock.classList.contains('lobby-chat'))dock.scrollIntoView({block:'nearest'});
+  if(!phone())dock.scrollIntoView({block:'nearest'});
  }
  function collapse(){
   input.blur();dock.classList.remove('expanded');
   if(!current())dock.hidden=true;
   tab(false);
  }
- $('lobbyChatButton').onclick=$('chatButton').onclick=()=>{
-  if(current()?.status==='lobby'&&!$('onlineDialog').open){openInfo();expand(false);return;}
+ $('chatButton').onclick=()=>{
   if(phone()&&dock.classList.contains('expanded'))collapse();
   else expand(false);
  };
@@ -132,9 +124,12 @@ export function setupChat(current,client,phone,connected,openInfo){
   }catch{}finally{if(identity===id)reading=false;}
  }
  let synced=false;
- function sync(room,reset=false){
+ function sync(reset=false){
+  const room=current();
   const id=room?room.code+':'+room.me:'';
-  if(id!==identity){
+  const changed=id!==identity;
+  if(changed){
+   if(document.activeElement===input)input.blur();
    identity=id;items=[];reading=false;synced=false;outbox=Promise.resolve();
    list.replaceChildren();input.value='';counter(0);tab(false);
    dock.classList.remove('expanded');
@@ -142,11 +137,10 @@ export function setupChat(current,client,phone,connected,openInfo){
    if(id)interval=setInterval(()=>{if(!connected()||!synced)read();},2200);
   }
   $('chatForm').hidden=!room||!log.hidden;$('talkTab').hidden=!room;
-  if(reset||dock.classList.contains('lobby-chat')!==(room?.status==='lobby')){
-   if(dock.classList.contains('lobby-chat')!==(room?.status==='lobby')){picker.close();dock.classList.remove('expanded');input.blur();}
+  if(reset||changed){
    layout();
+   if(room)read();
   }
-  if(reset&&room)read();
  }
  function reactTo(messageId,emoji){
   const id=identity;
@@ -198,7 +192,6 @@ export function setupChat(current,client,phone,connected,openInfo){
   dock.classList.toggle('compact',typing&&height<175);
   dock.style.setProperty('--visible-height',height+'px');
   dock.style.setProperty('--keyboard',Math.max(0,window.innerHeight-height-(vp?.offsetTop||0))+'px');
-  if(active&&dock.classList.contains('lobby-chat'))input.scrollIntoView({block:'nearest'});
   if(atEnd&&active)requestAnimationFrame(bottom);
  }
  window.visualViewport?.addEventListener('resize',fitKeyboard);
